@@ -16,6 +16,31 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Un solo paso, vaya el ciudadano a donde vaya
+
+**2026-08-18** · presentación · 1828 pruebas superadas
+
+Un Citizen que iba a construir se movía más despacio que uno que iba a recolectar,
+y no eran dos velocidades: las dos rutas usan el mismo paso de 4 px a la misma
+cadencia de caminar. Lo que difería era que una de ellas **reparte los pasos de la
+ruta uniformemente** sobre la ventana de tiempo del dominio, y ese reparto trataba
+como equivalentes dos movimientos que no lo son.
+
+Cruzar una columna de fachada cuesta 8 pasos de 4 px y el dominio le concede media
+tick: cuadra. Cambiar de calle costaba **un** paso mientras el dominio le concedía
+1,5 ticks —96 px de profundidad, 24 pasos—, así que cada cambio de fila inflaba el
+presupuesto 24 veces y estiraba el recorrido entero. Un árbol suele estar en la
+propia calle del héroe; una obra suele estar en otra fila. De ahí la asimetría.
+
+Ahora el presupuesto cobra cada movimiento por lo que cuesta, así que dos rutas a
+las que el dominio concede el mismo tiempo cuestan los mismos pasos, sea el tiempo
+lateral o vertical. La velocidad pertenece al movimiento y el destino no la toca.
+
+Lo que sigue pendiente es la otra mitad: recolectar es todavía instantáneo —llegar
+y el recurso desaparece— en vez de una actividad con duración y progreso como una
+obra ([#75](https://github.com/3FE3LE/world-of-goses/issues/75)). Cierra
+[#74](https://github.com/3FE3LE/world-of-goses/issues/74).
+
 ## Ve, explora, consigue lo que necesitamos y vuelve
 
 **2026-08-18** · expediciones · ciudad · presentación · schema v37 → v38 · 1824 pruebas superadas

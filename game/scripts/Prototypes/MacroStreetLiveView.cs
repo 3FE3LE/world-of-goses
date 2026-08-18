@@ -2518,11 +2518,17 @@ public partial class MacroStreetLiveView : Node2D
             int routeIndex = _journeys.RouteIndex;
             int heroStreet = _journeys.HeroStreet;
             float heroLateral = _journeys.HeroLateral;
-            AdvanceReconstructedRouteStep(_journeys.Route, ref heroStreet, ref heroLateral, ref routeIndex);
+            int stepCost = AdvanceReconstructedRouteStep(
+                _journeys.Route,
+                ref heroStreet,
+                ref heroLateral,
+                ref routeIndex);
             _journeys.HeroStreet = heroStreet;
             _journeys.HeroLateral = heroLateral;
             _journeys.RouteIndex = routeIndex;
-            _journeys.RouteStepsApplied++;
+            // Same budget rule as every other walker: a street change costs what it
+            // costs, so the founder's paced route and their cadence route are one speed.
+            _journeys.RouteStepsApplied += Math.Max(1, stepCost);
             if (_journeys.HeroStreet != previousStreet)
             {
                 _journeys.HeroCarrier?.Walk(_journeys.HeroStreet > previousStreet ? Vector2.Up : Vector2.Down);
@@ -3464,10 +3470,11 @@ public partial class MacroStreetLiveView : Node2D
         float lateral = startLateral;
         int routeIndex = 0;
         int applied = 0;
-        for (int step = 0; step < stepsToApply && routeIndex < route.Count; step++)
+        while (applied < stepsToApply && routeIndex < route.Count)
         {
-            AdvanceReconstructedRouteStep(route, ref street, ref lateral, ref routeIndex);
-            applied++;
+            applied += Math.Max(
+                1,
+                AdvanceReconstructedRouteStep(route, ref street, ref lateral, ref routeIndex));
         }
         return new ReconstructedRoutePosition(street, lateral, routeIndex, applied);
     }
@@ -3526,7 +3533,7 @@ public partial class MacroStreetLiveView : Node2D
         return Math.Min(totalSteps, (int)Math.Floor(totalSteps * progress));
     }
 
-    private static int CountRouteSteps(
+    internal static int CountRouteSteps(
         IReadOnlyList<StreetRoutePlanner.Waypoint> route,
         int startStreet,
         float startLateral)
@@ -3537,13 +3544,34 @@ public partial class MacroStreetLiveView : Node2D
         int steps = 0;
         while (routeIndex < route.Count)
         {
-            AdvanceReconstructedRouteStep(route, ref street, ref lateral, ref routeIndex);
-            steps++;
+            steps += AdvanceReconstructedRouteStep(route, ref street, ref lateral, ref routeIndex);
         }
         return steps;
     }
 
-    private static void AdvanceReconstructedRouteStep(
+    /// <summary>
+    /// What one street change costs in walking steps: the depth of a street in
+    /// pixels, walked 4 px at a time.
+    /// </summary>
+    /// <remarks>
+    /// The paced budget used to charge a street change <em>one</em> step, the same as
+    /// a 4 px sidestep, while the domain charged it
+    /// <see cref="CityTravel.TicksPerRow"/> — 96 px at walking pace, 1.5 ticks, which
+    /// is 24 steps. Spreading a route's steps uniformly over its window therefore
+    /// drew any journey that crossed a street slower than its own gait, in proportion
+    /// to how much of it was street changes. That is the whole reason a citizen
+    /// walking to a worksite (usually another row) crawled while one walking to a
+    /// tree (usually the same row) looked right: not two speeds, one speed and a
+    /// budget that mis-priced the vertical step.
+    /// </remarks>
+    internal static readonly int StepsPerStreetChange =
+        (int)Math.Round(CityTravel.RowPx / PixelMotion.StepPixels);
+
+    /// <summary>
+    /// Advances one route step and reports what it cost, so a caller pacing against a
+    /// time budget spends the same number the walk actually takes.
+    /// </summary>
+    private static int AdvanceReconstructedRouteStep(
         IReadOnlyList<StreetRoutePlanner.Waypoint> route,
         ref int street,
         ref float lateral,
@@ -3553,14 +3581,15 @@ public partial class MacroStreetLiveView : Node2D
         if (waypoint.Street != street)
         {
             street += Math.Sign(waypoint.Street - street);
-            return;
+            return StepsPerStreetChange;
         }
         if (Mathf.Abs(waypoint.Lateral - lateral) >= 1f)
         {
             lateral = Mathf.MoveToward(lateral, waypoint.Lateral, PixelMotion.StepPixels);
-            return;
+            return 1;
         }
         routeIndex++;
+        return 0;
     }
 
     private void AdvanceCitizenJourneysTick()
@@ -3606,11 +3635,17 @@ public partial class MacroStreetLiveView : Node2D
             int street = journey.Street;
             float lateral = journey.Lateral;
             int routeIndex = journey.RouteIndex;
-            AdvanceReconstructedRouteStep(journey.Route, ref street, ref lateral, ref routeIndex);
+            int stepCost = AdvanceReconstructedRouteStep(
+                journey.Route,
+                ref street,
+                ref lateral,
+                ref routeIndex);
             journey.Street = street;
             journey.Lateral = lateral;
             journey.RouteIndex = routeIndex;
-            journey.StepsApplied++;
+            // Charged what the movement costs, not one per route step: a street change
+            // is 24 steps of walking and a sidestep is one.
+            journey.StepsApplied += Math.Max(1, stepCost);
             if (journey.Street != previousStreet)
             {
                 journey.Carrier.Walk(journey.Street > previousStreet ? Vector2.Up : Vector2.Down);
