@@ -13,7 +13,7 @@ public sealed class Expedition
         string displayName,
         IReadOnlyList<CitizenId> memberIds,
         int startTick,
-        int endTick,
+        int estimatedArrivalTick,
         ExpeditionSupplyRequirement supplyRequirement,
         ExpeditionReward reward,
         ResourceReservationId? reservationId,
@@ -32,8 +32,16 @@ public sealed class Expedition
         int carryCapacity = 0,
         int? objectiveReachedAtTick = null,
         int combatRulesVersion = ExpeditionCombatSessionFactory.CurrentRulesVersion,
-        int? estimatedEndTick = null,
-        IReadOnlyList<ExpeditionTimeEvent>? timeEvents = null)
+        int? dispatchEstimateTick = null,
+        IReadOnlyList<ExpeditionTimeEvent>? timeEvents = null,
+        double? turnaroundPositionX = null,
+        double positionX = 0,
+        bool hasTurnedAround = false,
+        ExpeditionObjective? objective = null,
+        int collectedAmount = 0,
+        int lastRolledStretchIndex = -1,
+        int memberTicksAway = 0,
+        ExpeditionTurnaroundReason turnaroundReason = ExpeditionTurnaroundReason.None)
     {
         if (id.Value <= 0) throw new ArgumentOutOfRangeException(nameof(id));
         if (string.IsNullOrWhiteSpace(displayName)) throw new ArgumentException("Display name is required.", nameof(displayName));
@@ -49,11 +57,11 @@ public sealed class Expedition
         {
             throw new ArgumentException("An expedition cannot list the same citizen twice.", nameof(memberIds));
         }
-        if (startTick < 0 || endTick < startTick) throw new ArgumentOutOfRangeException(nameof(endTick));
+        if (startTick < 0 || estimatedArrivalTick < startTick) throw new ArgumentOutOfRangeException(nameof(estimatedArrivalTick));
         if (supplyRequirement.IsNone != !reservationId.HasValue)
             throw new ArgumentException("Only a material supply requirement owns a reservation.");
         if (objectiveReachedAtTick is int objectiveTick
-            && (objectiveTick < startTick || objectiveTick > endTick))
+            && (objectiveTick < startTick || objectiveTick > estimatedArrivalTick))
             throw new ArgumentOutOfRangeException(nameof(objectiveReachedAtTick));
         if (combatRulesVersion < ExpeditionCombatSessionFactory.LegacyRulesVersion
             || combatRulesVersion > ExpeditionCombatSessionFactory.CurrentRulesVersion)
@@ -90,9 +98,28 @@ public sealed class Expedition
         DisplayName = displayName;
         MemberIds = memberIds.ToArray();
         StartTick = startTick;
-        EndTick = endTick;
-        EstimatedEndTick = estimatedEndTick ?? endTick;
-        if (timeEvents is { Count: > 0 }) _timeEvents.AddRange(timeEvents);
+        EstimatedArrivalTick = estimatedArrivalTick;
+        DispatchEstimateTick = dispatchEstimateTick ?? estimatedArrivalTick;
+        if (timeEvents is { Count: > 0 })
+        {
+            _timeEvents.AddRange(timeEvents);
+            foreach (ExpeditionTimeEvent recorded in _timeEvents)
+            {
+                EstimateDeltaTicks += recorded.Ticks;
+            }
+        }
+        TurnaroundPositionX = turnaroundPositionX;
+        PositionX = positionX;
+        HasTurnedAround = hasTurnedAround || turnaroundPositionX.HasValue;
+        // No objective given means a route from before objectives were conditions:
+        // it walked to a waypoint half its projected length out, and it still does.
+        Objective = objective ?? ExpeditionObjective.Waypoint(
+            Math.Max(1, (DispatchEstimateTick - startTick) / 2.0)
+                * CityTravel.WalkPixelsPerTick);
+        CollectedAmount = Math.Max(0, collectedAmount);
+        LastRolledStretchIndex = Math.Max(-1, lastRolledStretchIndex);
+        MemberTicksAway = Math.Max(0, memberTicksAway);
+        TurnaroundReason = turnaroundReason;
         SupplyRequirement = supplyRequirement;
         Reward = reward;
         ReservationId = reservationId;
@@ -124,43 +151,208 @@ public sealed class Expedition
     public int StartTick { get; }
 
     /// <summary>
-    /// When the expedition is now expected back. It moves: the estimate is a
-    /// projection of pure travel, and what happens on the road is added to it.
+    /// When the party is currently <em>expected</em> back — an estimate, never a
+    /// promise and never a deadline. It is refreshed from the distance still to
+    /// walk and moved by everything the road charges, so it is the answer to
+    /// "about when?" and to nothing else.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Nothing binds the expedition to it. A journey that has turned around ends
+    /// when it runs out of distance (<see cref="IsComplete"/> asks
+    /// <see cref="HasWalkedHome"/>), so this number can move every tick
+    /// without the arrival moving at all, and the party will not wait for it. The
+    /// name is the contract: presentation that shows it must show it as an
+    /// estimate.
+    /// </para>
+    /// <para>
     /// It used to be fixed at dispatch, which made an expedition a timer with a
     /// known end rather than a journey. A fight that dragged could not cost
     /// anything, and an empty road could not save anything — the only thing an
     /// encounter could change was its own outcome.
+    /// </para>
     /// </remarks>
-    public int EndTick { get; private set; }
+    public int EstimatedArrivalTick { get; private set; }
 
     /// <summary>
-    /// What the journey was projected to take at dispatch, from its distance
-    /// and the party's pace alone. Never moves, so the difference against
-    /// <see cref="EndTick"/> is exactly what the road cost.
+    /// What the journey was projected to take <em>at dispatch</em>, from its
+    /// distance and the party's pace alone. Never moves, so the difference
+    /// against <see cref="EstimatedArrivalTick"/> is what the road has cost so
+    /// far. A route whose objective is still a waypoint also still completes on
+    /// it — the last piece of the older model, and the point of
+    /// <see href="https://github.com/3FE3LE/world-of-goses/issues/62">#62</see>.
     /// </summary>
-    public int EstimatedEndTick { get; }
+    public int DispatchEstimateTick { get; }
 
-    /// <summary>Ticks the road added (positive) or saved (negative).</summary>
-    public int EstimateDeltaTicks => EndTick - EstimatedEndTick;
+    /// <summary>
+    /// Ticks the road charged (positive) or saved (negative): the sum of every
+    /// recorded <see cref="ExpeditionTimeEvent"/>, and therefore exactly the
+    /// time the party spent not walking.
+    /// </summary>
+    /// <remarks>
+    /// It used to be computed as <c>EstimatedArrivalTick - DispatchEstimateTick</c>,
+    /// which held
+    /// only while the return was a fraction of a duration fixed at dispatch.
+    /// Once the walk home is a distance being spent
+    /// (<see cref="DistanceRemainingPx"/>), <see cref="EstimatedArrivalTick"/> is a projection
+    /// that moves whenever the remaining distance or the pace does, and reading
+    /// the road's charge off it reported a retreat as a road that saved time.
+    /// Ticks walked is the number the outbound leg boundaries are measured in, so
+    /// it cannot be derived from a number that means two things.
+    /// </remarks>
+    public int EstimateDeltaTicks { get; private set; }
+
+    /// <summary>
+    /// Where the party is, in pixels from the city. It is <em>the</em> geometry of
+    /// the journey: it rises as the party walks out, falls as it walks home, and
+    /// is moved by nothing but real displacement (<see cref="AdvanceWalk"/>).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One number for the whole trip, deliberately. Position used to be
+    /// reconstructed per leg from fractions of a duration, which meant the drawn
+    /// walk and the domain's idea of where the party was could only agree by
+    /// arithmetic coincidence — and stopped agreeing the moment a leg was not the
+    /// share of the trip its duration said it was.
+    /// </para>
+    /// <para>
+    /// Deliberately a distance and never a tick count. Ticks walked on the way out
+    /// impose nothing on the way back: the two legs cover the same kilometre and
+    /// may take completely different amounts of time, because what a leg costs is
+    /// decided by the pace it is walked at and by what happens on it. Storing
+    /// displacement and spending it makes that independence structural rather than
+    /// a promise — the moment a party walks at a different pace, its arrival moves
+    /// and nothing else has to be told.
+    /// </para>
+    /// </remarks>
+    public double PositionX { get; private set; }
+
+    /// <summary>
+    /// True once the party is walking home, whichever reason turned it around.
+    /// It is what gives <see cref="AdvanceWalk"/> its sign.
+    /// </summary>
+    public bool HasTurnedAround { get; private set; }
+
+    /// <summary>
+    /// How far out the party was when it turned around, or <c>null</c> while it is
+    /// still heading out. Kept as the record of the depth reached; the distance
+    /// still owed is <see cref="PositionX"/> itself.
+    /// </summary>
+    public double? TurnaroundPositionX { get; private set; }
+
+    /// <summary>
+    /// True once the walk home has run out of distance. It is the only thing that
+    /// ends a journey that has turned around — no estimate, no duration.
+    /// </summary>
+    public bool HasWalkedHome => HasTurnedAround && PositionX <= 0;
+
+    /// <summary>
+    /// The condition that ends the outbound leg. A gathering objective turns the
+    /// party around when it has what it came for; the authored route still turns
+    /// around at its waypoint.
+    /// </summary>
+    public ExpeditionObjective Objective { get; }
+
+    /// <summary>How much of the objective's resource the party is carrying.</summary>
+    public int CollectedAmount { get; private set; }
+
+    /// <summary>
+    /// Member-ticks spent away: one member for one tick is one. The stored unit is
+    /// an integer for a reason — rations are fractional (a four-hour route eats a
+    /// sixth of a day's food) and accumulating that as a double made a live session
+    /// and a batched offline catch-up disagree in the sixteenth decimal, which is a
+    /// divergence however small it is.
+    /// </summary>
+    public int MemberTicksAway { get; private set; }
+
+    /// <summary>
+    /// Rations eaten so far, derived from <see cref="MemberTicksAway"/> and the
+    /// city's own appetite. Fractional on purpose: rounding a partial ration would
+    /// either feed the party for free or starve it for arithmetic.
+    /// </summary>
+    public double SuppliesConsumed =>
+        MemberTicksAway / (double)GameClock.TicksPerInGameDay;
+
+    /// <summary>What the party still has to eat, in rations.</summary>
+    public double SuppliesRemaining => Math.Max(0, SupplyAmount - SuppliesConsumed);
+
+    /// <summary>Why the party turned for home, or <c>None</c> while still heading out.</summary>
+    public ExpeditionTurnaroundReason TurnaroundReason { get; private set; }
+
+    /// <summary>
+    /// Charges <paramref name="tickCount"/> ticks of being away to every member.
+    /// </summary>
+    internal void ConsumeSupplies(int tickCount)
+    {
+        if (tickCount <= 0) return;
+        MemberTicksAway = checked(MemberTicksAway + (tickCount * MemberIds.Count));
+    }
+
+    /// <summary>
+    /// Whether the party can still walk home fed from where it stands.
+    /// </summary>
+    /// <remarks>
+    /// A route with no material supply requirement is not answering this question
+    /// at all — the authored trail carries none by contract (DEC-0022) — so it is
+    /// never turned back for food it was never given.
+    /// </remarks>
+    public bool CanStillReturnFed =>
+        SupplyAmount <= 0
+        || ExpeditionSupplyRules.CanStillReturn(
+            SuppliesRemaining,
+            PositionX,
+            MemberIds.Count);
+
+    /// <summary>
+    /// The last stretch of road already diced, so a stretch is never rolled twice
+    /// and never skipped. <c>-1</c> means the party has not left the city gate.
+    /// </summary>
+    /// <remarks>
+    /// Persisted, and the reason a batched offline jump produces the same road a
+    /// live session does: the catch-up rolls every stretch it crossed rather than
+    /// only the one it landed in.
+    /// </remarks>
+    public int LastRolledStretchIndex { get; private set; } = -1;
+
+    /// <summary>Picks up what a stretch of road held.</summary>
+    internal void RecordFind(int amount)
+    {
+        if (amount <= 0) return;
+        CollectedAmount += amount;
+    }
+
+    /// <summary>Marks a stretch as diced. Monotonic: a stretch cannot be re-rolled.</summary>
+    internal bool TryClaimStretch(int stretchIndex)
+    {
+        if (stretchIndex <= LastRolledStretchIndex) return false;
+        LastRolledStretchIndex = stretchIndex;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the party has what it came for, or has gone as far as this route
+    /// allows.
+    /// </summary>
+    public bool IsObjectiveMet => Objective.IsMet(PositionX, CollectedAmount);
 
     /// <summary>Everything that moved the return, in the order it happened.</summary>
     public IReadOnlyList<ExpeditionTimeEvent> TimeEvents => _timeEvents;
 
     /// <summary>
-    /// Records something that cost or saved time, and moves the return with it.
+    /// Records something the road cost or saved in time.
     /// </summary>
     /// <remarks>
-    /// The return can be pushed but never pulled before the tick the event was
-    /// recorded on: an expedition cannot arrive in its own past, however
-    /// generous the road was.
+    /// It no longer pushes <see cref="EstimatedArrivalTick"/>, and it no longer has
+    /// to: the estimate is re-derived from the distance still to walk, so a fight
+    /// slides it forward on its own simply because the clock moved while the party
+    /// did not. An event that also moved the estimate by hand was charging the same
+    /// delay twice as soon as the estimate stopped being a fixed schedule.
     /// </remarks>
     public void RecordTimeEvent(ExpeditionTimeEventKind kind, int ticks, int atTick)
     {
         if (ticks == 0) return;
         _timeEvents.Add(new ExpeditionTimeEvent(kind, ticks, atTick));
-        EndTick = Math.Max(atTick, EndTick + ticks);
+        EstimateDeltaTicks += ticks;
     }
     public ExpeditionSupplyRequirement SupplyRequirement { get; }
     public ResourceType? SupplyResource => SupplyRequirement.Resource;
@@ -186,9 +378,26 @@ public sealed class Expedition
     public int? ObjectiveReachedAtTick { get; private set; }
     public int CombatRulesVersion { get; }
 
+    /// <summary>
+    /// What comes home. For a gathering objective it is what the party actually
+    /// picked up, capped by what it can carry — not a planned amount scaled by how a
+    /// fight went.
+    /// </summary>
+    /// <remarks>
+    /// The scaling did not disappear, it became a consequence: a party that turns
+    /// back early carries less because it collected less, and one that never found
+    /// what it was sent for comes home with what it found. A reward the road cannot
+    /// change is the resource button this pillar exists not to be.
+    /// </remarks>
     public int ReturnFor(ExpeditionEncounterOutcome outcome)
     {
         if (!Reward.IsMaterial) return 0;
+        if (Objective.Kind == ExpeditionObjectiveKind.Gather)
+        {
+            return CarryCapacity > 0
+                ? Math.Min(CollectedAmount, CarryCapacity)
+                : CollectedAmount;
+        }
         int planned = ResourceOpportunityId.HasValue
             ? outcome switch
             {
@@ -219,20 +428,42 @@ public sealed class Expedition
         return false;
     }
 
-    public bool IsComplete(int currentTick) =>
-        Status == ExpeditionStatus.Active && currentTick >= EndTick;
+    /// <summary>
+    /// An expedition is complete when it has walked back to the city, and at no
+    /// other moment: the geometry ends the journey and the clock only says when.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="currentTick"/> is unused and kept deliberately. Every caller
+    /// asks this question while holding the world tick, and a signature that stops
+    /// taking it invites the next reader to conclude the clock still has a say
+    /// somewhere else.
+    /// </remarks>
+    public bool IsComplete(int currentTick)
+    {
+        _ = currentTick;
+        return Status == ExpeditionStatus.Active && HasWalkedHome;
+    }
 
     internal void SetDispatchEventId(WorldEventId id) => DispatchEventId = id;
 
     /// <summary>
-    /// One-way, one-time transition into the encounter. The incremental combat
-    /// session may then span several world ticks before storing its outcome.
+    /// Stops the party to fight. The incremental combat session may then span
+    /// several world ticks before storing its outcome.
     /// </summary>
+    /// <remarks>
+    /// Once one-way and once-only, because a route held exactly one authored
+    /// encounter. A diced road can hold several, so this is enterable from either
+    /// exploring phase and clears the previous outcome as it goes:
+    /// <see cref="EncounterOutcome"/> is how the meeting the party is in went, not a
+    /// verdict on the whole trip. What the earlier fights cost is already recorded
+    /// where cost belongs, in <see cref="TimeEvents"/>.
+    /// </remarks>
     internal bool BeginEncounter(int atTick)
     {
-        if (Phase != ExpeditionPhase.Outbound) return false;
+        if (Phase is not (ExpeditionPhase.Outbound or ExpeditionPhase.Objective)) return false;
         Phase = ExpeditionPhase.Encounter;
         EncounterStartedAtTick = atTick;
+        EncounterOutcome = null;
         return true;
     }
 
@@ -269,8 +500,14 @@ public sealed class Expedition
         {
             (ExpeditionPhase.Encounter, ExpeditionPhase.Objective) => true,
             (ExpeditionPhase.Encounter, ExpeditionPhase.Retreating) => true,
-            (ExpeditionPhase.Retreating, ExpeditionPhase.Returning) => true,
             (ExpeditionPhase.Objective, ExpeditionPhase.Returning) => true,
+            // A diced road can hold more than one meeting, so exploring after a
+            // fight is a place the next fight can interrupt again.
+            (ExpeditionPhase.Objective, ExpeditionPhase.Encounter) => true,
+            // And a gathering route can have what it came for before it ever met
+            // anything, which is the whole point of an objective that is not a place.
+            (ExpeditionPhase.Outbound, ExpeditionPhase.Returning) => true,
+            (ExpeditionPhase.Outbound, ExpeditionPhase.Retreating) => true,
             _ => false,
         };
         if (!legal) return false;
@@ -278,15 +515,108 @@ public sealed class Expedition
         return true;
     }
 
-    internal bool BeginRetreat() => TryAdvancePhase(ExpeditionPhase.Retreating);
-
-    internal bool ReachObjectiveAndBeginReturn(int currentTick)
+    /// <summary>
+    /// Turns the party around at the distance it actually reached and begins the
+    /// walk home. <see cref="ExpeditionPhase.Retreating"/> and
+    /// <see cref="ExpeditionPhase.Returning"/> are both homeward walks; which
+    /// one it is says <em>why</em> the party turned, not how far it has to go.
+    /// </summary>
+    internal bool BeginRetreat()
     {
-        if (Phase != ExpeditionPhase.Objective || currentTick < StartTick) return false;
-        ObjectiveReachedAtTick = currentTick;
-        Phase = ExpeditionPhase.Returning;
+        if (!TryAdvancePhase(ExpeditionPhase.Retreating)) return false;
+        TurnAround(ExpeditionTurnaroundReason.ObjectiveMet);
         return true;
     }
+
+    /// <summary>
+    /// Reached the objective and turned around there. The party stops <em>at</em> it
+    /// rather than wherever the last step happened to land, so the distance it owes
+    /// home is the objective's, not a step's worth of overshoot — a short route
+    /// otherwise paid its way home for ground it never meant to cover.
+    /// </summary>
+    internal bool ReachObjectiveAndBeginReturn(
+        int currentTick,
+        double objectiveDistancePx,
+        ExpeditionTurnaroundReason reason = ExpeditionTurnaroundReason.ObjectiveMet)
+    {
+        if (Phase is not (ExpeditionPhase.Objective or ExpeditionPhase.Outbound)) return false;
+        if (currentTick < StartTick) return false;
+        ObjectiveReachedAtTick = currentTick;
+        Phase = ExpeditionPhase.Returning;
+        if (reason == ExpeditionTurnaroundReason.ObjectiveMet
+            && double.IsFinite(objectiveDistancePx)
+            && objectiveDistancePx > 0)
+        {
+            // Only a party that walked all the way to a *waypoint* stops at it. One
+            // that turned back early is standing wherever it turned, and pretending
+            // otherwise would move it outward for free.
+            //
+            // Strictly greater than zero, and that is load-bearing: a gathering route
+            // has no waypoint and passes zero, and clamping to that put the party at
+            // the city gate the instant it filled its bag — a free ride home, and the
+            // walk back this whole model exists to make real.
+            PositionX = Math.Min(PositionX, objectiveDistancePx);
+        }
+        TurnAround(reason);
+        return true;
+    }
+
+    /// <summary>
+    /// Points the walk back at the city. Nothing is calculated: the party is
+    /// already standing at <see cref="PositionX"/>, and that is both the depth it
+    /// reached and the distance it now owes.
+    /// </summary>
+    /// <remarks>
+    /// What the way home will cost is not decided here and is not decided
+    /// anywhere. <see cref="AdvanceWalk"/> spends the distance and the party
+    /// arrives on whatever tick the last pixel falls on. The arrival used to be
+    /// fixed at dispatch, which only held while every expedition turned around at
+    /// the same waypoint: a retreat kept the full-length arrival, stood still until
+    /// the second half of its original duration began, and then covered the real
+    /// distance at a third of its own pace. Fixing it at the turn instead was the
+    /// same mistake one step later — it made the way home owe exactly what the way
+    /// out had cost in time. World time is still the only authority that ends the
+    /// journey (<c>DEC-0023</c>).
+    /// </remarks>
+    private void TurnAround(ExpeditionTurnaroundReason reason)
+    {
+        if (HasTurnedAround) return;
+        HasTurnedAround = true;
+        TurnaroundPositionX = PositionX;
+        TurnaroundReason = reason;
+    }
+
+    /// <summary>
+    /// Walks <paramref name="displacementPx"/>: outwards until the party has turned
+    /// around, homewards afterwards. This is the only thing that moves an
+    /// expedition.
+    /// </summary>
+    /// <returns>True on the tick the party reaches the city.</returns>
+    internal bool AdvanceWalk(double displacementPx)
+    {
+        if (!double.IsFinite(displacementPx) || displacementPx <= 0) return false;
+        if (HasWalkedHome) return false;
+        PositionX = HasTurnedAround
+            ? Math.Max(0, PositionX - displacementPx)
+            : PositionX + displacementPx;
+        return HasWalkedHome;
+    }
+
+    /// <summary>
+    /// Refreshes the shown estimate: <paramref name="remainingJourneyPx"/> is what
+    /// is left to walk, and this is how long that would take at walking pace if
+    /// nothing else happened. Something else usually happens.
+    /// </summary>
+    /// <remarks>
+    /// Injected rather than computed here, and recomputed from scratch every tick,
+    /// so it can never harden into the duration this model exists to remove. The
+    /// expedition does not consult it: a journey that has turned around ends on
+    /// <see cref="HasWalkedHome"/>. It exists because a player asking "about when?"
+    /// deserves an answer, and the answer has to be labelled as an estimate
+    /// wherever it is shown.
+    /// </remarks>
+    internal void ProjectArrival(int currentTick, double remainingJourneyPx) =>
+        EstimatedArrivalTick = currentTick + CityTravel.WalkTicksFor(remainingJourneyPx);
 
     internal void MarkReturnedSupplies(int amount)
     {

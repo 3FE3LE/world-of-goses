@@ -123,10 +123,10 @@ public class CitizenAutonomyTests
         Assert.Equal(quarry.Id, restored.Hero!.CurrentAssignment);
         Assert.Equal(CitizenCommitmentKind.Expedition, restored.Hero.Commitment.Kind);
 
-        for (int tick = 0; tick < request.DurationTicks; tick++)
-        {
-            restored.AdvanceWorldTick();
-        }
+        TestHelpers.AdvanceUntilExpeditionSettles(
+            restored,
+            restored.Expeditions.Keys.First(),
+            stepped: true);
 
         Assert.Equal(quarry.Id, restored.Hero.CurrentAssignment);
         Assert.Equal(CitizenCommitmentKind.BuildingWork, restored.Hero.Commitment.Kind);

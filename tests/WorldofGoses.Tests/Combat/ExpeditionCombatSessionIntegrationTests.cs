@@ -87,7 +87,7 @@ public sealed class ExpeditionCombatSessionIntegrationTests
             live.GetCombatSessionSnapshot(expeditionId)!,
             offline.GetCombatSessionSnapshot(expeditionId)!);
 
-        int remainingTicks = live.Expeditions[expeditionId].EndTick - live.CurrentTick;
+        int remainingTicks = live.Expeditions[expeditionId].EstimatedArrivalTick - live.CurrentTick;
         for (int tick = 0; tick < remainingTicks; tick++) live.AdvanceWorldTick();
         WorldTimeAdvance.Advance(offline, remainingTicks);
 
@@ -142,8 +142,13 @@ public sealed class ExpeditionCombatSessionIntegrationTests
             ExpeditionRequest.Reconnaissance(founder.Id));
         Assert.True(started.IsSuccess, started.Outcome.ToString());
 
-        int encounterTick = ExpeditionRequest.FirstLoopDurationTicks / 4;
-        for (int tick = 0; tick < encounterTick; tick++) world.AdvanceWorldTick();
+        // Walked to the encounter and stood in it: an abstract fight takes world
+        // ticks like any other, so the outcome exists once it has been fought rather
+        // than on the tick the party arrived.
+        TestHelpers.AdvanceUntilEncounterResolves(
+            world,
+            started.ExpeditionId!.Value,
+            stepped: true);
 
         Expedition expedition = world.Expeditions[started.ExpeditionId!.Value];
         Assert.Null(world.GetCombatSessionSnapshot(expedition.Id));

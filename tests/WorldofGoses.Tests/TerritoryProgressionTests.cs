@@ -112,10 +112,7 @@ public sealed class TerritoryProgressionTests
         ExpeditionRequest request = ExpeditionRequest.Reconnaissance(hero.Id);
         ExpeditionStartResult result = world.StartExpedition(request);
         Assert.True(result.IsSuccess);
-        for (int tick = 0; tick < request.DurationTicks; tick++)
-        {
-            world.AdvanceWorldTick();
-        }
+        TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
         Assert.NotEqual(ExpeditionEncounterOutcome.Setback, expedition.EncounterOutcome);

@@ -351,7 +351,8 @@ public sealed class CityWorld
             resourceOpportunityKind: request.ResourceOpportunityKind,
             setbackReturn: request.SetbackReturn,
             partialReturn: request.PartialReturn,
-            carryCapacity: carryCapacity);
+            carryCapacity: carryCapacity,
+            objective: ObjectiveFor(request));
 
         // Dispatch is all-or-nothing: if any member becomes unavailable
         // between validation above and here (there is no reentrancy in this
@@ -3180,23 +3181,68 @@ public sealed class CityWorld
     /// in a single call still cascades through all of them in order rather
     /// than getting stuck one phase behind.
     /// </summary>
-    private void AdvanceExpeditionPhases()
+    private void AdvanceExpeditionPhases(int tickCount = 1)
     {
         if (_expeditions.Count == 0) return;
         foreach (Expedition expedition in _expeditions.Values)
         {
             if (expedition.Status != ExpeditionStatus.Active) continue;
-            int duration = expedition.EndTick - expedition.StartTick;
-            if (duration <= 0) continue;
-            // Ticks walked, not ticks since dispatch. A leg boundary is a place
-            // on the road, and the party does not get closer to it while it is
-            // standing still fighting — so whatever the road charged comes off
-            // before comparing against the leg offsets, exactly as
-            // ExpeditionTiming.TravelPositionX does when it draws the same walk.
-            int elapsed = _tick - expedition.StartTick - expedition.EstimateDeltaTicks;
+            // Walk first, then ask where that put the party. Displacement is the
+            // only thing that moves an expedition, and a leg boundary is a place on
+            // the road: a party standing still fighting does not get closer to the
+            // next one, which is why the walk is skipped outright rather than
+            // discounted from a clock afterwards. A batched offline jump spends the
+            // whole batch — the same pixels either way, which is what makes an
+            // offline journey land where a live one does.
+            //
+            // The gate is the *unresolved* encounter, not the presence of a combat
+            // session: the session outlives the fight (it is kept for replay until
+            // the expedition resolves), so keying on it left the party standing at
+            // the encounter site for the rest of the game.
+            bool standingStill = expedition.Phase == ExpeditionPhase.Encounter
+                && !expedition.EncounterOutcome.HasValue;
+            if (!standingStill)
+            {
+                expedition.AdvanceWalk(tickCount * CityTravel.WalkPixelsPerTick);
+            }
+            // Being away costs food whether the party walks, fights or waits, so the
+            // ration is charged before anything else asks how it is doing.
+            expedition.ConsumeSupplies(tickCount);
 
-            if (expedition.Phase == ExpeditionPhase.Outbound
-                && elapsed >= ExpeditionTiming.EncounterOffsetTicks(expedition))
+            // Re-derived every tick from what is left to walk, for the surfaces
+            // that show an estimate. Nothing here consults it.
+            expedition.ProjectArrival(
+                _tick,
+                ExpeditionTiming.RemainingJourneyPx(expedition));
+
+            // The squadron's own judgement, asked every tick and against the depth it
+            // is at right now: if what is left would not feed the walk home, going one
+            // stretch further is not a risk, it is a plan to starve. It is the only
+            // turnaround that is a decision rather than a limit.
+            // No event of its own: the return is logged where every return is, and
+            // *why* it turned back is persisted on the expedition
+            // (`TurnaroundReason`) for the summary that reads it — #59. Inventing a
+            // second "retreated" event here would double-log the same journey.
+            if (!expedition.HasTurnedAround && !expedition.CanStillReturnFed)
+            {
+                expedition.ReachObjectiveAndBeginReturn(
+                    _tick,
+                    ExpeditionTiming.WaypointDistancePx(expedition),
+                    ExpeditionTurnaroundReason.SuppliesLow);
+            }
+
+            // A gathering route's road is diced, not authored: every stretch it has
+            // newly crossed is rolled, in order, so a batched offline jump meets the
+            // same things a live session would have met on the way.
+            if (expedition.Objective.Kind == ExpeditionObjectiveKind.Gather
+                && !expedition.HasTurnedAround)
+            {
+                RollExploredStretches(expedition);
+            }
+
+            if (expedition.Objective.Kind == ExpeditionObjectiveKind.ReachWaypoint
+                && expedition.Phase == ExpeditionPhase.Outbound
+                && expedition.PositionX >= ExpeditionTiming.EncounterDistancePx(expedition))
             {
                 expedition.BeginEncounter(_tick);
                 if (UsesObservableCombat(expedition))
@@ -3204,12 +3250,11 @@ public sealed class CityWorld
                     _combatSessions[expedition.Id] =
                         ExpeditionCombatSessionFactory.Create(expedition, _citizens);
                 }
-                else
-                {
-                    CompleteExpeditionEncounter(
-                        expedition,
-                        ResolveEncounterOutcome(expedition));
-                }
+                // An abstract fight is not resolved here any more. It used to close in
+                // the same tick it opened, which meant the authored waypoint route
+                // charged nothing for meeting something: the party stopped and started
+                // walking again inside one tick. It now stands in the fight like every
+                // other party and the road is charged for the ticks that pass.
                 ExpeditionChanged?.Invoke(
                     this,
                     new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
@@ -3226,27 +3271,124 @@ public sealed class CityWorld
                         ToExpeditionOutcome(advance.Outcome));
                 }
             }
+            // A fight nobody watches still takes time. It is resolved once the party
+            // has stood in it long enough, and `CompleteEncounter` charges the road
+            // for exactly the ticks that passed — the same rule the observable fight
+            // already lived by, rather than a second one for the abstract case.
+            if (expedition.Phase == ExpeditionPhase.Encounter
+                && !expedition.EncounterOutcome.HasValue
+                && !_combatSessions.ContainsKey(expedition.Id)
+                && _tick - (expedition.EncounterStartedAtTick ?? _tick)
+                    >= ExpeditionExplorationConfig.Default.AbstractEncounterTicks)
+            {
+                CompleteExpeditionEncounter(expedition, ResolveEncounterOutcome(expedition));
+            }
             if (expedition.Phase == ExpeditionPhase.Encounter
                 && expedition.RetreatTriggered)
             {
+                // Turning around here is the whole decision: the party walks
+                // home from where it stands, so the distance it owes is the
+                // distance it covered. There is no second gate afterwards —
+                // Retreating *is* the homeward walk.
                 expedition.BeginRetreat();
             }
-            if (expedition.Phase == ExpeditionPhase.Retreating && elapsed >= duration / 2)
-            {
-                expedition.TryAdvancePhase(ExpeditionPhase.Returning);
-            }
             if (expedition.Phase == ExpeditionPhase.Encounter
-                && expedition.EncounterOutcome.HasValue
-                && (ExpeditionTiming.IsSpiritTrail(expedition) || elapsed >= duration / 2))
+                && expedition.EncounterOutcome.HasValue)
             {
+                // A resolved encounter releases the road immediately. It used to
+                // wait for the halfway tick, which held the party standing at the
+                // encounter site for a quarter of the trip after a fight that had
+                // already ended — time nothing charged and distance nobody walked.
                 expedition.TryAdvancePhase(ExpeditionPhase.Objective);
             }
-            if (expedition.Phase == ExpeditionPhase.Objective
-                && elapsed >= ExpeditionTiming.ObjectiveOffsetTicks(expedition))
+            // The condition ends the exploring, whatever it is: the waypoint reached,
+            // the amount collected, or the route's depth spent. Then, and only then,
+            // the party turns around.
+            if (!expedition.HasTurnedAround
+                && expedition.Phase is ExpeditionPhase.Outbound or ExpeditionPhase.Objective
+                && expedition.IsObjectiveMet)
             {
-                expedition.ReachObjectiveAndBeginReturn(_tick);
+                expedition.ReachObjectiveAndBeginReturn(
+                    _tick,
+                    ExpeditionTiming.WaypointDistancePx(expedition),
+                    ExpeditionTurnaroundReason.ObjectiveMet);
             }
         }
+    }
+
+    /// <summary>
+    /// Dices every stretch of road the party has newly crossed and applies what it
+    /// held. Rolls are deterministic from the expedition's own seed and the
+    /// stretch's index, so the road survives a save and an offline catch-up meets
+    /// the same things in the same order.
+    /// </summary>
+    private void RollExploredStretches(Expedition expedition)
+    {
+        int reached = ExpeditionExploration.StretchIndexAt(expedition.PositionX);
+        int seed = StableExpeditionSeed(expedition.Id.Value, expedition.StartTick);
+        for (int index = expedition.LastRolledStretchIndex + 1; index <= reached; index++)
+        {
+            if (!expedition.TryClaimStretch(index)) continue;
+            ExpeditionStretchOutcome held = ExpeditionExploration.Roll(
+                seed,
+                index,
+                index * ExpeditionExplorationConfig.Default.StretchPx);
+            switch (held)
+            {
+                case ExpeditionStretchOutcome.Find:
+                    // Picked up in passing: a find costs no time, because walking
+                    // past something and bending down for it is the same walk.
+                    expedition.RecordFind(1);
+                    break;
+                case ExpeditionStretchOutcome.Encounter:
+                    // Begun here, resolved later: the party stands and fights for as
+                    // long as the fight takes, and the standing still is what the
+                    // encounter costs. Resolving it in the same tick would have made
+                    // a dangerous road exactly as fast as an empty one.
+                    if (!expedition.BeginEncounter(_tick)) break;
+                    ExpeditionChanged?.Invoke(
+                        this,
+                        new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
+                    return;
+            }
+            // Stop diving into the road once the party has what it came for: the
+            // stretches beyond are ones it never walked.
+            if (expedition.IsObjectiveMet) break;
+        }
+    }
+
+    /// <summary>
+    /// What ends this route's exploring. A sortie against a material resource
+    /// opportunity is out for an <em>amount</em> of it; everything else still walks
+    /// to a place.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The depth bound and the waypoint are both derived from the length the request
+    /// was dispatched with — half of it out, half of it back — so converting a route
+    /// to a condition does not silently change how far a party is willing to go. A
+    /// gathering route may of course come home sooner, and that is the point:
+    /// distance and time became consequences of finding the thing.
+    /// </para>
+    /// <para>
+    /// Only opportunity-backed sorties gather, and that boundary is deliberate.
+    /// A reconnaissance and a migrant contact are not out for a quantity of anything:
+    /// giving them the amount stored in their reward turned "one stone" into a trip
+    /// that ended on the first lucky stretch, which is not a shorter route — it is a
+    /// different route. The authored Spirit Trail keeps a waypoint for its own reason
+    /// (DEC-0022): its purpose is a story beat at a known place.
+    /// </para>
+    /// </remarks>
+    private static ExpeditionObjective ObjectiveFor(ExpeditionRequest request)
+    {
+        double outboundLengthPx =
+            Math.Max(1, request.DurationTicks / 2.0) * CityTravel.WalkPixelsPerTick;
+        return request.ResourceOpportunityId.HasValue
+            && request.RewardKind == ExpeditionRewardKind.Supplies
+            && request.Reward.Resource is ResourceType resource
+            && request.Reward.Amount > 0
+                ? ExpeditionObjective.Gather(resource, request.Reward.Amount)
+                : ExpeditionObjective.Waypoint(outboundLengthPx);
     }
 
     private bool UsesObservableCombat(Expedition expedition) =>
@@ -4602,7 +4744,7 @@ public sealed class CityWorld
         _tick += tickCount;
         AdvanceCultivationSites();
         AdvanceWoundRecoveries(tickCount);
-        AdvanceExpeditionPhases();
+        AdvanceExpeditionPhases(tickCount);
         CompleteFinishedExpeditions();
         return tickCount;
     }
@@ -4611,33 +4753,66 @@ public sealed class CityWorld
     /// The next tick this expedition needs the world to stop skipping on.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Offline catch-up batches over quiescent stretches, so a boundary this
     /// misses is a boundary that gets stamped late — and a live run and an
     /// offline run then disagree about when the objective was reached.
+    /// </para>
     /// <para>
-    /// The leg offsets are measured in ticks <em>walked</em>, so whatever the
-    /// road charged has to be added back to land on the wall-clock tick the
-    /// boundary actually falls on. Without it a delayed expedition reports a
-    /// boundary already in its past, the batcher skips straight over it, and
-    /// offline drifts from live by the length of a leg.
+    /// Every boundary is now a <em>distance</em> away, so the question is how many
+    /// ticks of walking separate the party from it. Asked fresh each time and never
+    /// stored: if the pace changes the answer changes, and the per-tick walk is
+    /// what actually decides the boundary either way. The old version added the
+    /// road's charge back onto tick offsets to land on the right wall-clock tick;
+    /// there is nothing to add back once the batcher measures the gap in pixels.
     /// </para>
     /// </remarks>
     private int ExpeditionTicksUntilNextBoundary(Expedition expedition)
     {
-        int charged = expedition.EstimateDeltaTicks;
-        int travelDuration = Math.Max(1, expedition.EstimatedEndTick - expedition.StartTick);
-        int boundaryTick = expedition.Phase switch
+        // A fight nobody watches ends on a tick, not at a place, and it is the one
+        // boundary in this model that is measured in time — because standing still is
+        // what it costs. Batching past it would resolve it late and the return would
+        // slide by the overshoot.
+        if (expedition.Phase == ExpeditionPhase.Encounter
+            && !expedition.EncounterOutcome.HasValue
+            && !_combatSessions.ContainsKey(expedition.Id)
+            && expedition.EncounterStartedAtTick is int fightStartedAt)
         {
-            ExpeditionPhase.Outbound => expedition.StartTick + charged
-                + ExpeditionTiming.EncounterOffsetTicks(expedition),
-            ExpeditionPhase.Encounter or ExpeditionPhase.Retreating =>
-                expedition.StartTick + charged + (travelDuration / 2),
-            ExpeditionPhase.Objective => expedition.StartTick + charged
-                + ExpeditionTiming.ObjectiveOffsetTicks(expedition),
-            ExpeditionPhase.Returning => expedition.EndTick,
-            _ => _tick,
+            return Math.Max(
+                0,
+                fightStartedAt
+                    + ExpeditionExplorationConfig.Default.AbstractEncounterTicks
+                    - _tick);
+        }
+
+        // A diced road makes every stretch edge a boundary. Batching past one would
+        // roll it late: the find would land at the end of the jump instead of where
+        // the party met it, and a fight would start after the party had already
+        // walked past it — so an offline catch-up would arrive at a different tick
+        // than a live run with the same road. This is the whole reason the batcher
+        // asks.
+        if (expedition.Objective.Kind == ExpeditionObjectiveKind.Gather
+            && !expedition.HasTurnedAround)
+        {
+            double nextStretchEdge =
+                (expedition.LastRolledStretchIndex + 1)
+                * ExpeditionExplorationConfig.Default.StretchPx;
+            return CityTravel.WalkTicksFor(nextStretchEdge - expedition.PositionX);
+        }
+
+        double distanceToBoundary = expedition.Phase switch
+        {
+            ExpeditionPhase.Outbound =>
+                ExpeditionTiming.EncounterDistancePx(expedition) - expedition.PositionX,
+            ExpeditionPhase.Objective =>
+                ExpeditionTiming.WaypointDistancePx(expedition) - expedition.PositionX,
+            // Both homeward phases end at the city gate.
+            ExpeditionPhase.Returning or ExpeditionPhase.Retreating => expedition.PositionX,
+            // An open encounter is resolved by the session, not by arriving
+            // anywhere, so the batcher must not skip past this tick.
+            _ => 0,
         };
-        return Math.Max(0, boundaryTick - _tick);
+        return CityTravel.WalkTicksFor(distanceToBoundary);
     }
 
     private void ApplyUpkeepBatch(int tickCount)

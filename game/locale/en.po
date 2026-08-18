@@ -737,10 +737,10 @@ msgid "ui.expedition.dispatch_member_unavailable"
 msgstr "Selected citizen cannot join: wounded, recovering, or already committed."
 
 msgid "ui.expedition.schedule"
-msgstr "{0} departed {1} and returns {2}."
+msgstr "{0} departed {1}. Estimated return {2} — an estimate, not a deadline."
 
 msgid "ui.expedition.schedule_with_team"
-msgstr "{0} ({1}) departed {2} and returns {3}."
+msgstr "{0} ({1}) departed {2}. Estimated return {3} — an estimate, not a deadline."
 
 msgid "ui.expedition.team_hint"
 msgstr "Pick 1-2 incorporated heroes for the team, then dispatch."
@@ -2906,6 +2906,21 @@ msgstr "No meaningful events yet."
 
 msgid "ui.expedition_rail.activity_row"
 msgstr "• {0} · {1}"
+
+msgid "ui.expedition_rail.objective_progress"
+msgstr "{0} of {1}"
+
+msgid "ui.expedition_rail.depth"
+msgstr "{0} m"
+
+msgid "ui.expedition_rail.depth_tooltip"
+msgstr "How far out the party is from the settlement. The way home has to cover exactly that."
+
+msgid "ui.expedition_rail.estimated_remaining"
+msgstr "~{0}"
+
+msgid "ui.expedition_rail.estimated_remaining_tooltip"
+msgstr "Estimated time left on the road. It moves with whatever happens on the way and is not the exact return hour: an expedition arrives when it finishes walking its distance."
 
 msgid "ui.expedition_rail.more"
 msgstr "VIEW MORE"

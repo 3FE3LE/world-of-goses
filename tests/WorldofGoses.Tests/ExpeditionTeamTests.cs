@@ -1,3 +1,4 @@
+using System.Linq;
 using WorldofGoses.Domain;
 using WorldofGoses.Persistence;
 using Xunit;
@@ -150,7 +151,10 @@ public class ExpeditionTeamTests
         var request = ExpeditionRequest.Reconnaissance(new[] { memberA, memberB });
         world.StartExpedition(request);
 
-        for (int i = 0; i < request.DurationTicks; i++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilExpeditionSettles(
+            world,
+            world.Expeditions.Keys.Single(),
+            stepped: true);
 
         Assert.False(world.IsCitizenOnActiveExpedition(memberA));
         Assert.False(world.IsCitizenOnActiveExpedition(memberB));

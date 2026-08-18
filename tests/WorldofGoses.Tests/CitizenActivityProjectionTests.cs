@@ -162,7 +162,10 @@ public sealed class CitizenActivityProjectionTests
         ExpeditionRequest request = ExpeditionRequest.Reconnaissance(hero.Id);
         world.StartExpedition(request);
 
-        for (int tick = 0; tick < request.DurationTicks; tick++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilExpeditionSettles(
+            world,
+            world.Expeditions.Keys.Single(),
+            stepped: true);
 
         Assert.Equal(CitizenCommitmentKind.None, hero.Commitment.Kind);
         Assert.NotEqual(

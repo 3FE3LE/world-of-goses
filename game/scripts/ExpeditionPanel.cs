@@ -430,7 +430,7 @@ public partial class ExpeditionPanel : Control
                 UiText.Get(active.DisplayName),
                 DescribeTeam(active),
                 SimulationTimeText.FormatLocalized(active.StartTick),
-                SimulationTimeText.FormatLocalized(active.EndTick))
+                SimulationTimeText.FormatLocalized(active.EstimatedArrivalTick))
                 + "\n" + UiText.Format(
                     "ui.expedition.active_posture",
                     UiText.Get(active.RetreatPosture switch

@@ -21,7 +21,7 @@ public class ExpeditionElapsedTimeTests
             ExpeditionCombatSessionIntegrationTests.StartSpiritTrail();
         Expedition expedition = world.Expeditions[expeditionId];
 
-        Assert.Equal(expedition.EstimatedEndTick, expedition.EndTick);
+        Assert.Equal(expedition.DispatchEstimateTick, expedition.EstimatedArrivalTick);
         Assert.Equal(0, expedition.EstimateDeltaTicks);
         Assert.Empty(expedition.TimeEvents);
     }
@@ -39,7 +39,7 @@ public class ExpeditionElapsedTimeTests
 
         Assert.Equal(
             (int)(ExpeditionTiming.SpiritTrailLengthPx / CityTravel.WalkPixelsPerTick),
-            expedition.EstimatedEndTick - expedition.StartTick);
+            expedition.DispatchEstimateTick - expedition.StartTick);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public class ExpeditionElapsedTimeTests
     {
         (CityWorld world, ExpeditionId expeditionId) =
             ExpeditionCombatSessionIntegrationTests.StartSpiritTrail();
-        int estimated = world.Expeditions[expeditionId].EstimatedEndTick;
+        int estimated = world.Expeditions[expeditionId].DispatchEstimateTick;
 
         TestHelpers.AdvanceUntilExpeditionSettles(world, expeditionId);
         Expedition expedition = world.Expeditions[expeditionId];
@@ -60,9 +60,9 @@ public class ExpeditionElapsedTimeTests
             expedition.TimeEvents.Where(
                 entry => entry.Kind == ExpeditionTimeEventKind.Encounter));
         Assert.True(encounter.Ticks > 0, "an encounter that took no time is not an encounter");
-        Assert.Equal(estimated, expedition.EstimatedEndTick);
+        Assert.Equal(estimated, expedition.DispatchEstimateTick);
         Assert.Equal(encounter.Ticks, expedition.EstimateDeltaTicks);
-        Assert.True(expedition.EndTick > expedition.EstimatedEndTick);
+        Assert.True(expedition.EstimatedArrivalTick > expedition.DispatchEstimateTick);
     }
 
     /// <summary>
@@ -80,8 +80,8 @@ public class ExpeditionElapsedTimeTests
         CityWorld restored = WorldPersistence.FromSave(WorldPersistence.Capture(world));
         Expedition after = restored.Expeditions[expeditionId];
 
-        Assert.Equal(before.EstimatedEndTick, after.EstimatedEndTick);
-        Assert.Equal(before.EndTick, after.EndTick);
+        Assert.Equal(before.DispatchEstimateTick, after.DispatchEstimateTick);
+        Assert.Equal(before.EstimatedArrivalTick, after.EstimatedArrivalTick);
         Assert.Equal(before.EstimateDeltaTicks, after.EstimateDeltaTicks);
         Assert.Equal(
             before.TimeEvents.Select(entry => (entry.Kind, entry.Ticks, entry.AtTick)),
@@ -109,7 +109,7 @@ public class ExpeditionElapsedTimeTests
         CityWorld restored = WorldPersistence.FromSave(WorldPersistence.MigrateToCurrent(save));
         Expedition migrated = restored.Expeditions[expeditionId];
 
-        Assert.Equal(migrated.EndTick, migrated.EstimatedEndTick);
+        Assert.Equal(migrated.EstimatedArrivalTick, migrated.DispatchEstimateTick);
         Assert.Equal(0, migrated.EstimateDeltaTicks);
         Assert.Empty(migrated.TimeEvents);
     }

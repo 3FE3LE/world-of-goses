@@ -76,64 +76,138 @@ public static class ExpeditionTiming
             ? SpiritTrailDurationTicks
             : Math.Max(1, (int)Math.Ceiling(SpiritTrailLengthPx / pixelsPerTick));
 
-    public static int EncounterOffsetTicks(Expedition expedition)
+    /// <summary>
+    /// How far out this route's objective sits, in pixels. The authored trail
+    /// declares it; any other route derives it from the length it was dispatched
+    /// with, halved, because the party walks there and walks back.
+    /// </summary>
+    /// <remarks>
+    /// This is the seam the objective-condition work replaces: a route whose
+    /// objective is "four stone" has no objective distance at all, and stops
+    /// exploring when the condition is met rather than when a waypoint is reached
+    /// (<see href="https://github.com/3FE3LE/world-of-goses/issues/62">#62</see>).
+    /// Until then the waypoint is derived from a length rather than from a
+    /// duration, which is at least the right kind of number.
+    /// </remarks>
+    /// <summary>
+    /// How far out this route's waypoint sits, or <c>0</c> for a gathering route —
+    /// which has no waypoint, because its objective is an amount and the distance is
+    /// whatever the road turns out to make it.
+    /// </summary>
+    public static double WaypointDistancePx(Expedition expedition)
     {
         ArgumentNullException.ThrowIfNull(expedition);
-        return IsSpiritTrail(expedition)
-            ? SpiritTrailEncounterOffsetTicks
-            : TravelDuration(expedition) / 4;
+        return expedition.Objective.WaypointDistancePx;
     }
 
-    public static int ObjectiveOffsetTicks(Expedition expedition)
+    /// <summary>
+    /// How far out an authored encounter waits, in pixels. A gathering route has no
+    /// authored encounter — what it meets, it meets by rolling the road.
+    /// </summary>
+    public static double EncounterDistancePx(Expedition expedition)
     {
         ArgumentNullException.ThrowIfNull(expedition);
         return IsSpiritTrail(expedition)
-            ? SpiritTrailObjectiveOffsetTicks
-            : TravelDuration(expedition) * 3 / 4;
+            ? EncounterPositionX
+            : WaypointDistancePx(expedition) / 2;
+    }
+
+    /// <summary>
+    /// What is left to walk. Feeds the shown estimate and nothing else.
+    /// </summary>
+    /// <remarks>
+    /// For a party walking home this is simply where it is. For one still heading out
+    /// it is a <em>projection</em>: a waypoint route knows what it has left, and a
+    /// gathering route projects how much further it should have to walk to finish
+    /// collecting at the chances the road is rolled with, plus that whole distance
+    /// again to get home. Being a projection is the point — it changes as the party's
+    /// luck does, which is what an estimate is supposed to do.
+    /// </remarks>
+    public static double RemainingJourneyPx(Expedition expedition)
+    {
+        ArgumentNullException.ThrowIfNull(expedition);
+        if (expedition.HasTurnedAround) return Math.Max(0, expedition.PositionX);
+        if (expedition.Objective.Kind == ExpeditionObjectiveKind.Gather)
+        {
+            double stretchesLeft = ExpeditionExploration.ExpectedStretchesToFind(
+                expedition.Objective.Amount - expedition.CollectedAmount,
+                expedition.PositionX);
+            double outboundLeft =
+                stretchesLeft * ExpeditionExplorationConfig.Default.StretchPx;
+            return outboundLeft + expedition.PositionX + outboundLeft;
+        }
+        double waypoint = WaypointDistancePx(expedition);
+        return Math.Max(0, waypoint - expedition.PositionX) + waypoint;
     }
 
     public static bool IsSpiritTrail(Expedition expedition) =>
         expedition.ResourceOpportunityKind == ResourceOpportunityKind.SpiritTrailSearch;
 
+    /// <summary>
+    /// Where the party is, in pixels from the city. A read, not a calculation: the
+    /// domain walks the expedition (<c>Expedition.AdvanceWalk</c>) and stores the
+    /// result, so the live view, the macro and an offline catch-up all answer this
+    /// question identically without any of them reconstructing the journey from a
+    /// clock.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It used to interpolate each leg from fractions of the expedition's duration.
+    /// That made the drawn walk agree with the domain only by arithmetic
+    /// coincidence, and the coincidence broke wherever a leg was not the share of
+    /// the trip its duration claimed: a retreating party covered its real distance
+    /// at a third of its own pace, and stood still for the difference.
+    /// </para>
+    /// <para>
+    /// <paramref name="currentTick"/> is unused and kept on purpose. Every caller
+    /// holds the tick, and a signature that drops it reads as though some other code
+    /// path still derives position from time.
+    /// </para>
+    /// </remarks>
     public static double TravelPositionX(Expedition expedition, int currentTick)
     {
         ArgumentNullException.ThrowIfNull(expedition);
-        // Ticks spent *walking*, which is not the same as ticks since dispatch:
-        // whatever the road charged — a fight, a detour — was time the party
-        // stood still. Subtracting it shifts every leg later instead of
-        // stretching the remaining ones, so the walk holds one pace from the
-        // city gate to the city gate and a delay reads as a delay rather than
-        // as everyone suddenly walking slower on the way home.
-        int elapsed = Math.Clamp(
-            currentTick - expedition.StartTick - expedition.EstimateDeltaTicks,
-            0,
-            TravelDuration(expedition));
-        if (expedition.Phase is ExpeditionPhase.Returning or ExpeditionPhase.Retreating)
+        _ = currentTick;
+        return Math.Max(CityPositionX, expedition.PositionX);
+    }
+
+    /// <summary>
+    /// Where a v37 expedition in flight must have been standing, on the model it
+    /// was dispatched under. The migration calls this once so the geometry lives in
+    /// one place; it goes away with v37 support.
+    /// </summary>
+    public static double LegacyPositionAt(
+        int startTick,
+        int currentTick,
+        int chargedTicks,
+        int travelDurationTicks,
+        bool isSpiritTrail,
+        ExpeditionPhase phase,
+        bool retreatTriggered)
+    {
+        int duration = Math.Max(1, travelDurationTicks);
+        int elapsed = Math.Clamp(currentTick - startTick - chargedTicks, 0, duration);
+        int encounterOffset = isSpiritTrail
+            ? SpiritTrailEncounterOffsetTicks
+            : duration / 4;
+        int objectiveOffset = isSpiritTrail
+            ? SpiritTrailObjectiveOffsetTicks
+            : duration * 3 / 4;
+
+        if (phase is ExpeditionPhase.Returning or ExpeditionPhase.Retreating)
         {
-            int returnStart = expedition.RetreatTriggered
-                ? TravelDuration(expedition) / 2
-                : ObjectiveOffsetTicks(expedition);
-            double from = expedition.RetreatTriggered
-                ? EncounterPositionX
-                : SpiritTrailObjectivePositionX;
-            return Lerp(
-                from,
-                CityPositionX,
-                Ratio(elapsed - returnStart, TravelDuration(expedition) - returnStart));
+            int returnStart = retreatTriggered ? duration / 2 : objectiveOffset;
+            double from = retreatTriggered ? EncounterPositionX : SpiritTrailObjectivePositionX;
+            return Lerp(from, CityPositionX, Ratio(elapsed - returnStart, duration - returnStart));
         }
-        if (expedition.Phase == ExpeditionPhase.Objective)
+        if (phase == ExpeditionPhase.Objective)
         {
             return Lerp(
                 EncounterPositionX,
                 SpiritTrailObjectivePositionX,
-                Ratio(
-                    elapsed - EncounterOffsetTicks(expedition),
-                    ObjectiveOffsetTicks(expedition) - EncounterOffsetTicks(expedition)));
+                Ratio(elapsed - encounterOffset, objectiveOffset - encounterOffset));
         }
-        return Lerp(
-            CityPositionX,
-            EncounterPositionX,
-            Ratio(elapsed, EncounterOffsetTicks(expedition)));
+        return Lerp(CityPositionX, EncounterPositionX, Ratio(elapsed, encounterOffset));
     }
 
     private static double Ratio(int elapsed, int duration) =>
@@ -147,5 +221,5 @@ public static class ExpeditionTiming
     /// charged. It is the estimate, which is exactly the distance at pace.
     /// </summary>
     private static int TravelDuration(Expedition expedition) =>
-        Math.Max(1, expedition.EstimatedEndTick - expedition.StartTick);
+        Math.Max(1, expedition.DispatchEstimateTick - expedition.StartTick);
 }

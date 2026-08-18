@@ -94,7 +94,7 @@ public sealed class CausalFeedbackTests
         ExpeditionStartResult started = world.StartExpedition(request);
         Assert.True(started.IsSuccess, $"Expedition dispatch failed: {started.Outcome}");
 
-        WorldTimeAdvance.Advance(world, request.DurationTicks);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, started.ExpeditionId!.Value);
 
         Assert.Contains(
             world.Log.Events,
@@ -117,7 +117,7 @@ public sealed class CausalFeedbackTests
         ExpeditionStartResult started = world.StartExpedition(request);
         Assert.True(started.IsSuccess);
 
-        WorldTimeAdvance.Advance(world, request.DurationTicks);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, started.ExpeditionId!.Value);
 
         var persisted = WorldEventRetention.SelectForPersistence(world.Log.Events);
         Assert.Contains(

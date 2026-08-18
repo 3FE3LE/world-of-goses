@@ -50,26 +50,42 @@ public sealed class VerticalLoopPersistenceTests
 
         CityWorld uninterrupted = Reload(seed);
         CityWorld reloaded = Reload(seed);
-        AdvanceLive(uninterrupted, request.DurationTicks);
+        // Run the control world to the end of its journey rather than for the route's
+        // declared length: the trip lasts as long as its road makes it last, and the
+        // two worlds can only be compared once both have finished the same one.
+        int liveTicks = TestHelpers.AdvanceUntilExpeditionSettles(
+            uninterrupted,
+            expeditionId,
+            stepped: true);
 
         int totalBatched = 0;
 
-        totalBatched += AdvanceOffline(reloaded, 10);
-        Assert.Equal(ExpeditionPhase.Encounter, reloaded.Expeditions[expeditionId].Phase);
-        reloaded = Reload(reloaded);
+        // Reloaded four times along the journey, ten batched ticks apart. Which phase
+        // each reload lands in is no longer arithmetic anybody can state up front:
+        // boundaries are places on the road and a fight lasts as long as it lasts, so
+        // what this test guards is that a reload never loses the expedition and never
+        // lets it pay out twice — not that a given tick has a given phase.
+        var phasesSeen = new List<ExpeditionPhase>();
+        for (int reload = 0; reload < 4; reload++)
+        {
+            totalBatched += AdvanceOffline(reloaded, 10);
+            phasesSeen.Add(reloaded.Expeditions[expeditionId].Phase);
+            reloaded = Reload(reloaded);
+        }
 
-        totalBatched += AdvanceOffline(reloaded, 10);
-        Assert.Contains(
-            reloaded.Expeditions[expeditionId].Phase,
-            new[] { ExpeditionPhase.Objective, ExpeditionPhase.Retreating });
-        reloaded = Reload(reloaded);
-
-        totalBatched += AdvanceOffline(reloaded, 10);
-        Assert.Equal(ExpeditionPhase.Returning, reloaded.Expeditions[expeditionId].Phase);
-        reloaded = Reload(reloaded);
-
-        totalBatched += AdvanceOffline(reloaded, 10);
+        Assert.True(
+            phasesSeen.Distinct().Count() > 1,
+            $"The journey never changed phase across four reloads: {string.Join(", ", phasesSeen)}.");
+        while (reloaded.Expeditions[expeditionId].Status == ExpeditionStatus.Active)
+        {
+            totalBatched += AdvanceOffline(reloaded, 10);
+            reloaded = Reload(reloaded);
+        }
         Assert.Equal(ExpeditionPhase.Resolved, reloaded.Expeditions[expeditionId].Phase);
+        // Both worlds walked the same road, so both took the same time to walk it —
+        // reloading is not allowed to buy or cost a single tick.
+        Assert.Equal(uninterrupted.CurrentTick, reloaded.CurrentTick);
+        _ = liveTicks;
 
         // The proof that the offline branch was the offline branch. A world
         // with an away expedition and no work assignments is quiescent, so

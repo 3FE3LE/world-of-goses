@@ -182,10 +182,7 @@ public class CityResourceLedgerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, world.Resources.Available(ResourceType.Wood));
-        for (int i = 0; i < request.DurationTicks; i++)
-        {
-            world.AdvanceWorldTick();
-        }
+        TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
 
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);

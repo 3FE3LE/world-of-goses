@@ -90,6 +90,23 @@ public static class CityTravel
     public const int MaximumTravelTicks = 240;
 
     /// <summary>
+    /// Ticks to walk a straight distance, in pixels, at base walking pace.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately unclamped, unlike <see cref="TravelTicks"/>: a journey
+    /// outside the city is not bounded by
+    /// <see cref="MaximumTravelTicks"/> — the walk home from an expedition's
+    /// turnaround is several times longer than the widest city crossing, and
+    /// clamping it would put the party back at the city gate for free. Ceiling
+    /// for the same reason as everywhere else: a partial tick is a tick still
+    /// being walked.
+    /// </remarks>
+    public static int WalkTicksFor(double pixels) =>
+        pixels <= 0 || !double.IsFinite(pixels)
+            ? 0
+            : (int)Math.Ceiling(pixels / WalkPixelsPerTick);
+
+    /// <summary>
     /// Cardinal grid distance between two placements, in abstract units where
     /// one unit is one column of frontage.
     /// </summary>

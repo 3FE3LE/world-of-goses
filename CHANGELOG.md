@@ -16,6 +16,60 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Ve, explora, consigue lo que necesitamos y vuelve
+
+**2026-08-18** · expediciones · ciudad · presentación · schema v37 → v38 · 1824 pruebas superadas
+
+Una expedición ya no es «ve durante ocho horas hasta el punto X». Ahora el jugador
+la manda a por **una cantidad** —ocho de madera— y el grupo explora hasta tenerla,
+por lejos que resulte estar, y vuelve andando la distancia que recorrió. Lo que
+llega a la ciudad es lo que se recogió.
+
+**La distancia es el invariante y el tiempo es su medición**, y no al revés. El
+viaje entero es una sola posición en píxeles: sube al alejarse, baja al volver, y
+sólo la mueve desplazamiento real. La llegada es el tick en que se anda el último
+píxel; nada la espera. Que la ida haya costado 150 ticks no obliga a nada a la
+vuelta, porque el coste pertenece al paso y a lo que pase en el camino.
+
+Eso hizo visibles tres cosas que estaban rotas y no se veían. Una **retirada** se
+quedaba clavada 192 ticks en el sitio del encuentro y después volvía a 23 px/tick
+—un tercio de su propio paso— porque el retorno era «la segunda mitad de la
+duración» y no una distancia. Un **combate que nadie mira** se abría y se cerraba
+en el mismo tick, así que encontrarse algo no costaba nada y un camino peligroso
+era exactamente igual de rápido que uno vacío; ahora el grupo se planta y pelea, y
+estar parado es lo que cuesta. Y las fases eran **cuartos de una duración**, lo que
+tenía a la party esperando un cuarto del viaje después de una pelea ya terminada;
+ahora cada frontera es un lugar del camino al que se llega andando.
+
+**El camino no se anuncia.** Cada tramo de 512 px se tira desde la semilla de la
+expedición y el índice del tramo, con hallazgo, enemigo o nada, y con el peligro y
+la recompensa creciendo con la profundidad medida en distancia de mundo. Un save
+reabierto encuentra el camino que ya andaba y una puesta al día offline encuentra lo
+mismo, en el mismo orden, tick a tick.
+
+**No hay techo de distancia.** El que había —derivado de la longitud declarada de la
+ruta— era, medido, lo único que terminaba una salida jamás: una expedición pedida
+para 8 volvía con 5,17 y once de doce corridas volvían por agotar la ruta. Sin él
+vuelven con **8 de 8** y **7 de 7**, girando a unos 15.900 px de casa. Lo que limita
+hasta dónde se puede llegar es la supervivencia: estar fuera come la ración de la
+propia ciudad y el escuadrón se pregunta cada tick si lo que queda cubre el camino
+de vuelta desde donde está. Con las cifras de hoy esa pregunta nunca dice no —una
+salida se come 0,154 de una ración—, y eso queda escrito y asegurado por pruebas en
+vez de descubrirse más tarde.
+
+**Y el rail muestra lo que el jugador decidió**: la cantidad (`5 de 8`) y la
+profundidad primero, el suministro después, y la hora de vuelta última y marcada
+como estimación (`~2 h`), porque es el único número ahí que no promete nada. La barra
+de progreso pasa a ser el objetivo y no el reloj: con tiempo transcurrido sobre
+tiempo estimado, una expedición retrasada llegaba al 100 % mientras el grupo seguía
+plantado en una pelea.
+
+`DEC-0025` a `DEC-0028` recogen las cuatro reglas que esto fija. Cierra
+[#67](https://github.com/3FE3LE/world-of-goses/issues/67) y avanza
+[#62](https://github.com/3FE3LE/world-of-goses/issues/62),
+[#63](https://github.com/3FE3LE/world-of-goses/issues/63) y
+[#68](https://github.com/3FE3LE/world-of-goses/issues/68).
+
 ## Los píxeles por tick, y una expedición que llega cuando llega
 
 **2026-08-17** · ciudadanos · expediciones · schema v36 → v37 · 1797 pruebas superadas

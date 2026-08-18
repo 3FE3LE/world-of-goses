@@ -38,6 +38,64 @@ public sealed class ExpeditionSave
 
     /// <summary>The tick an in-flight encounter began, if one is open.</summary>
     public int? EncounterStartedAtTick { get; set; }
+
+    /// <summary>
+    /// Where the party is, in pixels from the city, and whether it is already
+    /// walking home. Geometry, with no time in it: this pair is what the whole
+    /// journey is made of, and the arrival is whatever tick
+    /// <see cref="PositionX"/> reaches zero on. A v37 save carried neither —
+    /// position was interpolated from fractions of a duration — so
+    /// <c>MigrateV37ToV38</c> reconstructs both from the model that save was
+    /// dispatched under.
+    /// </summary>
+    public double PositionX { get; set; }
+
+    /// <inheritdoc cref="PositionX"/>
+    public bool HasTurnedAround { get; set; }
+
+    /// <summary>
+    /// How far out the party got when it turned around. The record of the depth
+    /// reached; what it still owes is <see cref="PositionX"/>.
+    /// </summary>
+    public double? TurnaroundPositionX { get; set; }
+
+    /// <summary>
+    /// The condition that ends the outbound leg: <c>Gather</c> with a resource and
+    /// an amount, or <c>ReachWaypoint</c> with only a depth. Empty on saves written
+    /// before objectives were conditions, where a route always walked to a waypoint
+    /// half its projected length out; the domain derives exactly that when this is
+    /// absent.
+    /// </summary>
+    public string ObjectiveKind { get; set; } = string.Empty;
+
+    /// <inheritdoc cref="ObjectiveKind"/>
+    public double ObjectiveWaypointDistancePx { get; set; }
+
+    /// <inheritdoc cref="ObjectiveKind"/>
+    public string? ObjectiveResource { get; set; }
+
+    /// <inheritdoc cref="ObjectiveKind"/>
+    public int ObjectiveAmount { get; set; }
+
+    /// <summary>
+    /// How much of the objective's resource the party is carrying, and the last
+    /// stretch of road already diced. The pair is what makes a reopened save meet
+    /// the road it was already on instead of a fresh one.
+    /// </summary>
+    public int CollectedAmount { get; set; }
+
+    /// <inheritdoc cref="CollectedAmount"/>
+    public int LastRolledStretchIndex { get; set; } = -1;
+
+    /// <summary>
+    /// Rations eaten so far, and why the party turned for home. Fractional because
+    /// a four-hour route eats a fraction of a day's food. Zero and <c>None</c> on
+    /// saves written before supplies were spent at all.
+    /// </summary>
+    public int MemberTicksAway { get; set; }
+
+    /// <inheritdoc cref="MemberTicksAway"/>
+    public string TurnaroundReason { get; set; } = string.Empty;
     public string? SupplyResource { get; set; }
     public int SupplyAmount { get; set; }
     public string? RewardResource { get; set; }

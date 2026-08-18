@@ -239,6 +239,163 @@ authorities for one fact, and it meant an animation that never ran could hold a
 citizen in transit indefinitely, with their workplace reporting
 `WorkersInTransit` forever.
 
+## DEC-0024 — Nobody runs in the city, and the run gait waits for combat
+
+**Accepted** 2026-08-18 · presentation, citizens
+
+A citizen walks. There is no gait switch based on how far the destination is:
+the proposed "run when the trip is longer than three tiles" rule is rejected,
+and the city never shows a running person. `CitizenSpriteCarrier.Run` and
+`LineageSpritePlayer.PlayRun` stay in the codebase with **no callers**, waiting
+for a combat trigger that will ask for them by name.
+
+*Why it is not obvious:* an authored gait with no callers reads as an oversight,
+so the next reader either wires it up or deletes it, and both are wrong. The
+animation is listed among the priority set in `docs/systems/expeditions.md`, and
+combat is where a burst of speed means something — closing distance, breaking
+away. Distance travelled is not a reason to run; it is a reason to take longer.
+The forced-march seam already exists in the domain with nothing running for it:
+`ExpeditionTiming.DurationTicksAt(pixelsPerTick)` prices the same route at any
+pace, and `ExpeditionTimeEventKind.ForcedMarch` records what it cost.
+
+## DEC-0025 — Distance and time are independent, and the way home is a distance
+
+**Accepted** 2026-08-18 · expeditions, persistence · amends DEC-0023
+
+An expedition's distance and its duration are separate variables, and neither
+derives the other:
+
+- **Geometry is the fact.** The whole journey is one stored position in pixels
+  from the city (`Expedition.PositionX`): it rises as the party walks out, falls as
+  it walks home, and nothing but real displacement moves it (`AdvanceWalk`).
+  Position is read from it rather than reconstructed from a clock, which is why the
+  live view, the macro and an offline catch-up agree without any of them re-deriving
+  the journey. Every phase boundary is a place on that line, crossed by walking to
+  it; a party standing still fighting costs time and no distance.
+- **Time is the measurement.** The party arrives on whatever tick its last pixel
+  is walked. Nothing is written down in advance for it to reach:
+  `Expedition.IsComplete` asks the distance, not the clock. World time is still
+  the only authority that *ends* the journey (DEC-0023) — it simply is no longer
+  told when to.
+- **A leg out costing 150 ticks obliges the leg home to nothing.** The same
+  kilometre walked twice can cost completely different amounts of time, because
+  cost belongs to the pace and to what happens on the road.
+
+*Why it needed amending twice in one day:* DEC-0023 is about who ends a journey,
+and that is unchanged. What it assumed is that the arrival tick could be known at
+dispatch, which holds only while every expedition turns around at the same
+waypoint. It did not: a retreat turned around at the encounter site and kept the
+arrival of a full-length trip, so the party stood still until the second half of
+its original duration began and then covered the real distance at about a third of
+its own pace. Fixing the arrival at the turn instead was the same mistake one step
+later — it made the way home owe exactly what the way out had cost, which is a
+duration wearing a distance's clothes. Only spending displacement removes the
+dependency instead of relocating it.
+
+`EndTick` survives as a projection refreshed from the remaining distance every
+tick, for surfaces that still show a time. It decides nothing, and removing it
+from those surfaces belongs to the objective-condition work
+([#62](https://github.com/3FE3LE/world-of-goses/issues/62)).
+
+A route whose objective is still a waypoint keeps the older arithmetic, and so
+does any expedition already in flight in a save: `TurnaroundPositionX` is absent
+there, and an absent turn is drawn and completed the way it was dispatched rather
+than retrofitted mid-journey.
+
+## DEC-0027 — Supplies are survival capacity, and the squadron does the arithmetic
+
+**Accepted** 2026-08-18 · expeditions, citizens, city
+
+Being away eats the city's own ration — one unit per person per in-game day
+(`Upkeep.FoodPerResidentPerDay`) — whether the party walks, fights or waits. Every
+tick the squadron asks whether what is left would still feed the walk home from
+where it stands; if not, it turns around and the reason is recorded
+(`ExpeditionTurnaroundReason.SuppliesLow`). Supplies are never a trip length: food
+for two days does not make a two-day expedition, it makes one that can be away for
+up to two days.
+
+*Why the ration is the city's and not the expedition's:* a person away eats what a
+person at home eats, and two numbers for one appetite drift apart the first time
+either moves.
+
+*Why the count is an integer:* rations are fractional — a four-hour route eats a
+sixteenth of a day's food — and accumulating that as a double made a live session
+and a batched offline catch-up disagree in the sixteenth decimal.
+`MemberTicksAway` is exact and batch-invariant; `SuppliesConsumed` derives from it.
+
+**Measured, the rule does not bite yet, and that is written down on purpose.** A
+Fallen Wood sortie eats 0.072 of the single ration it carries; walking home from the
+route's deepest point costs 0.025; the ration would fund a depth 32× what the route
+allows. Eleven of twelve runs turned back because the route ran out, none because
+the food did. The mechanism is correct and slack: what would make it bind is deeper
+routes or a ration that means a meal rather than a day, and that is a balance
+decision, not a bug. `ExpeditionSupplyTests` asserts the slack so the day it closes
+is visible.
+
+## DEC-0028 — There is no maximum expedition distance
+
+**Accepted** 2026-08-18 · expeditions, presentation
+
+Distance is a magnitude the world grows into — village, region, another biome — and
+nothing in the implementation caps it. A gathering objective names an amount and no
+distance; the party walks until it has it. What limits how far an expedition can
+really go is **survival**: supplies, then stamina, then health (DEC-0027).
+
+*Why removing the bound was the fix and not a risk:* the bound was
+`MaximumDepthPx`, derived from the route's declared length, and measured it was the
+only thing that ever ended a sortie. It capped a route at about a thirtieth of what
+its own food could fund, so coming home short of the objective was the normal
+outcome: a Fallen Wood sortie sent for 8 brought 5.17, eleven of twelve runs turning
+back because the route ran out. With it gone the same sortie brings **8 of 8** in
+about 379 ticks, turning around some 15,900 px out having eaten 0.154 of one ration.
+A four-hour walk now yields what a four-hour walk should.
+
+*Why depth is measured in world distance now:* the roll used the route's own maximum
+as its depth scale, so a short errand and a week-long march were "equally deep" at
+their respective ends and a road's danger depended on its paperwork rather than on
+where it went. `ExpeditionExplorationConfig.DeepDistancePx` is an absolute distance
+instead — half an in-game day of walking — clamped rather than extrapolated.
+
+The renderer was already built for this and needed nothing:
+`ExpeditionPathChunkPool` recycles seven parcel-wide chunks around a focus and **no
+chunk is persisted**, so a road of any length costs what a short one costs. Distance
+is unbounded; render is one segment; time is the consequence.
+
+## DEC-0026 — What comes home is what was picked up
+
+**Accepted** 2026-08-18 · expeditions, city
+
+An expedition against a material opportunity is sent for an **amount**, not to a
+place: it explores until it has that amount or until the route gives no more
+depth, and then it turns around. What it delivers is what it actually collected,
+capped by what it can carry — `Expedition.ReturnFor` reads
+`CollectedAmount`, not a planned reward scaled by how a fight went.
+
+*Why it is not obvious:* the encounter-scaled reward it replaces was doing real
+work — a setback used to pay less — so removing the scaling looks like removing
+the consequence. It moves it. A party that turns back early carries less because
+it collected less, and one whose road was empty comes home nearly empty-handed,
+which is the same pressure arriving through the fiction instead of through a
+multiplier. Measured on the provisional tuning, a Fallen Wood sortie sent for 8
+comes home with about 5 and meets two fights on the way; it used to come home
+with exactly 8 or exactly half of it.
+
+Two consequences worth stating, because both look like bugs otherwise:
+
+- **A fight nobody watches still takes world ticks.** It used to open and close
+  inside one tick, so meeting something cost nothing at all and a dangerous road
+  was exactly as fast as an empty one. The party now stands in it, and standing
+  still is the cost. Declared route lengths are therefore no longer trip
+  durations — which is the point of DEC-0025.
+- **`EncounterOutcome` is the meeting the party is in, not a verdict on the
+  trip.** A diced road holds as many encounters as it holds; each clears the
+  previous outcome as it begins. What the earlier fights cost is already recorded
+  where cost belongs, in `TimeEvents`.
+
+Only opportunity-backed sorties gather. A reconnaissance and a migrant contact are
+not out for a quantity of anything, and reading their reward as a target turned
+"one stone" into a trip that ended on the first lucky stretch.
+
 ---
 
 ## Infrastructure

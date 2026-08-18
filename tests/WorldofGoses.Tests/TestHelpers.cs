@@ -425,7 +425,7 @@ internal static class TestHelpers
     /// </summary>
     /// <remarks>
     /// An expedition's return moves now: an encounter charges the road for
-    /// however long it took. Reading EndTick once and advancing that many ticks
+    /// however long it took. Reading EstimatedArrivalTick once and advancing that many ticks
     /// stops short by exactly the delay, which is the behaviour these tests
     /// exist to allow rather than to forbid.
     /// </remarks>
@@ -444,5 +444,34 @@ internal static class TestHelpers
         }
         throw new InvalidOperationException(
             $"Expedition {expeditionId.Value} still active after {safetyTicks} ticks.");
+    }
+
+    /// <summary>
+    /// Advances until the expedition's current encounter has a stored outcome.
+    /// </summary>
+    /// <remarks>
+    /// A fight now takes world ticks even when nobody watches it: the party stands
+    /// in it, and standing still is what an encounter costs. Walking to the encounter
+    /// site therefore no longer means the encounter has happened, and a test that
+    /// advanced exactly as far as the site used to find the outcome already stored
+    /// because the fight opened and closed inside one tick.
+    /// </remarks>
+    /// <returns>Ticks spent.</returns>
+    public static int AdvanceUntilEncounterResolves(
+        CityWorld world,
+        ExpeditionId expeditionId,
+        int safetyTicks = 4000,
+        bool stepped = false)
+    {
+        for (int spent = 0; spent < safetyTicks; spent++)
+        {
+            Expedition expedition = world.Expeditions[expeditionId];
+            if (expedition.EncounterOutcome.HasValue) return spent;
+            if (expedition.Status != ExpeditionStatus.Active) return spent;
+            if (stepped) world.AdvanceWorldTick();
+            else WorldTimeAdvance.Advance(world, 1);
+        }
+        throw new InvalidOperationException(
+            $"Expedition {expeditionId.Value} had no encounter outcome after {safetyTicks} ticks.");
     }
 }

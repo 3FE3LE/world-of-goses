@@ -18,7 +18,7 @@ public sealed record ExpeditionLiveSnapshot(
     ResourceOpportunityKind? ObjectiveKind,
     int CurrentTick,
     int StartTick,
-    int EndTick,
+    int EstimatedArrivalTick,
     ExpeditionEncounterOutcome? EncounterOutcome,
     bool RetreatTriggered,
     IReadOnlyList<ExpeditionLiveSnapshot.Member> Members,
@@ -89,7 +89,7 @@ public sealed record ExpeditionLiveSnapshot(
     {
         get
         {
-            int duration = EndTick - StartTick;
+            int duration = EstimatedArrivalTick - StartTick;
             return duration <= 0
                 ? 1d
                 : Math.Clamp((CurrentTick - StartTick) / (double)duration, 0d, 1d);
@@ -239,7 +239,7 @@ public sealed record ExpeditionLiveSnapshot(
             expedition.ResourceOpportunityKind,
             world.CurrentTick,
             expedition.StartTick,
-            expedition.EndTick,
+            expedition.EstimatedArrivalTick,
             expedition.EncounterOutcome,
             expedition.RetreatTriggered,
             members,

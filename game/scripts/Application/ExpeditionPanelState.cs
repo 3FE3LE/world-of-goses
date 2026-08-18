@@ -27,7 +27,7 @@ public sealed record ExpeditionPanelState(
         ExpeditionRetreatPosture RetreatPosture,
         ExpeditionEncounterOutcome? EncounterOutcome,
         int StartTick,
-        int EndTick,
+        int EstimatedArrivalTick,
         IReadOnlyList<CitizenId> MemberIds,
         IReadOnlyList<string> MemberNames);
 
@@ -79,7 +79,7 @@ public sealed record ExpeditionPanelState(
                     expedition.RetreatPosture,
                     expedition.EncounterOutcome,
                     expedition.StartTick,
-                    expedition.EndTick,
+                    expedition.EstimatedArrivalTick,
                     expedition.MemberIds.ToArray(),
                     memberNames);
                 break;

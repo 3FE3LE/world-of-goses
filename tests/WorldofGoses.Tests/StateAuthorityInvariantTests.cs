@@ -516,7 +516,7 @@ public sealed class StateAuthorityInvariantTests
     }
 
     /// <summary>
-    /// Every <see cref="ExpeditionPhase"/> pair that is not one of the six
+    /// Every <see cref="ExpeditionPhase"/> pair that is not one of the
     /// legal hops must be rejected, not merely undocumented. Enumerating the
     /// whole matrix is what makes this a guard rather than a sample.
     /// </summary>
@@ -528,8 +528,18 @@ public sealed class StateAuthorityInvariantTests
             (ExpeditionPhase.Outbound, ExpeditionPhase.Encounter),
             (ExpeditionPhase.Encounter, ExpeditionPhase.Objective),
             (ExpeditionPhase.Encounter, ExpeditionPhase.Retreating),
-            (ExpeditionPhase.Retreating, ExpeditionPhase.Returning),
+            // Retreating no longer hands over to Returning. It *is* the walk
+            // home — the turn fixes the distance owed and the party covers it
+            // without a second gate — so the hop became unreachable and a legal
+            // hop nothing can take is a seam waiting to be miswired.
             (ExpeditionPhase.Objective, ExpeditionPhase.Returning),
+            // A diced road holds as many meetings as it holds, so exploring after a
+            // fight can be interrupted by the next one.
+            (ExpeditionPhase.Objective, ExpeditionPhase.Encounter),
+            // And a gathering objective can be met before the party meets anything
+            // at all, so both ways home open directly off the outbound leg.
+            (ExpeditionPhase.Outbound, ExpeditionPhase.Returning),
+            (ExpeditionPhase.Outbound, ExpeditionPhase.Retreating),
         ];
 
         foreach (ExpeditionPhase from in Enum.GetValues<ExpeditionPhase>())
@@ -553,7 +563,7 @@ public sealed class StateAuthorityInvariantTests
         "Route",
         [new CitizenId(1)],
         startTick: 0,
-        endTick: 100,
+        estimatedArrivalTick: 100,
         ExpeditionSupplyRequirement.None,
         ExpeditionReward.Discovery,
         reservationId: null,

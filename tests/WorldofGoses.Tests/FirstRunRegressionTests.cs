@@ -231,7 +231,10 @@ public sealed class FirstRunRegressionTests
 
         ExpeditionStartResult started = world.StartExpedition(request);
         Assert.True(started.IsSuccess);
-        world.AdvanceWorldTick();
+        // A route cannot be shorter than its own geometry: even this deliberately
+        // tiny one has to be walked out and walked back, so it settles on its own
+        // terms rather than on a tick count this test would have to keep in sync.
+        TestHelpers.AdvanceUntilExpeditionSettles(world, started.ExpeditionId!.Value);
 
         Expedition expedition = world.Expeditions[started.ExpeditionId!.Value];
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);

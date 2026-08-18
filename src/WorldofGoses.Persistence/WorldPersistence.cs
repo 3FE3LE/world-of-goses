@@ -376,9 +376,22 @@ public static class WorldPersistence
                 MemberCitizenIds = expedition.MemberIds.Select(member => member.Value).ToList(),
                 LeadCitizenId = expedition.LeadCitizenId.Value,
                 StartTick = expedition.StartTick,
-                EndTick = expedition.EndTick,
-                EstimatedEndTick = expedition.EstimatedEndTick,
+                EndTick = expedition.EstimatedArrivalTick,
+                EstimatedEndTick = expedition.DispatchEstimateTick,
                 EncounterStartedAtTick = expedition.EncounterStartedAtTick,
+                TurnaroundPositionX = expedition.TurnaroundPositionX,
+                PositionX = expedition.PositionX,
+                HasTurnedAround = expedition.HasTurnedAround,
+                ObjectiveKind = expedition.Objective.Kind.ToString(),
+                ObjectiveWaypointDistancePx = expedition.Objective.WaypointDistancePx,
+                ObjectiveResource = expedition.Objective.Resource is ResourceType objectiveResource
+                    ? ResourceTypeSaveIds.ToId(objectiveResource)
+                    : null,
+                ObjectiveAmount = expedition.Objective.Amount,
+                CollectedAmount = expedition.CollectedAmount,
+                LastRolledStretchIndex = expedition.LastRolledStretchIndex,
+                MemberTicksAway = expedition.MemberTicksAway,
+                TurnaroundReason = expedition.TurnaroundReason.ToString(),
                 TimeEvents = expedition.TimeEvents
                     .Select(entry => new ExpeditionTimeEventSave
                     {
@@ -2189,6 +2202,7 @@ public static class WorldPersistence
                 34 => MigrateV34ToV35(save),
                 35 => MigrateV35ToV36(save),
                 36 => MigrateV36ToV37(save),
+                37 => MigrateV37ToV38(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3267,6 +3281,58 @@ public static class WorldPersistence
     /// its estimate: copying <c>EndTick</c> across loses nothing and leaves the
     /// delta at zero, which is the truth for a journey that never had events.
     /// </remarks>
+    /// <summary>
+    /// v37 → v38. An expedition becomes a position walking a distance instead of a
+    /// clock interpolating one, so every in-flight journey is given the position it
+    /// was already standing at.
+    /// </summary>
+    /// <remarks>
+    /// The reconstruction has to happen, and it has to happen here. A v37 save
+    /// stored no position at all — it was recomputed from fractions of the
+    /// expedition's duration every time anyone asked — so a migration that wrote
+    /// nothing would put every party in flight back at the city gate. The
+    /// arithmetic is not duplicated: <c>ExpeditionTiming.LegacyPositionAt</c> is the
+    /// old formula itself, called once from here, and it goes away when v37 support
+    /// does.
+    /// </remarks>
+    public static WorldSave MigrateV37ToV38(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 37)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV37ToV38 expects version 37 but found {save.Version}.");
+        }
+        foreach (ExpeditionSave expedition in save.Expeditions)
+        {
+            _ = ExpeditionPhaseSaveIds.TryParse(expedition.Phase, out ExpeditionPhase phase);
+            bool retreating = phase == ExpeditionPhase.Retreating;
+            bool homeward = retreating || phase == ExpeditionPhase.Returning;
+            int charged = expedition.TimeEvents.Sum(entry => entry.Ticks);
+            int travelDuration = (expedition.EstimatedEndTick != 0
+                ? expedition.EstimatedEndTick
+                : expedition.EndTick) - expedition.StartTick;
+
+            expedition.PositionX = ExpeditionTiming.LegacyPositionAt(
+                expedition.StartTick,
+                save.CurrentTick,
+                charged,
+                travelDuration,
+                isSpiritTrail: string.Equals(
+                    expedition.ResourceOpportunityKind,
+                    nameof(ResourceOpportunityKind.SpiritTrailSearch),
+                    StringComparison.OrdinalIgnoreCase),
+                phase,
+                retreatTriggered: retreating);
+            expedition.HasTurnedAround = homeward;
+            // The depth reached is only knowable for a party already walking back,
+            // and for those it is where the old model turned them around.
+            expedition.TurnaroundPositionX = homeward ? expedition.PositionX : null;
+        }
+        save.Version = 38;
+        return save;
+    }
+
     public static WorldSave MigrateV36ToV37(WorldSave save)
     {
         ArgumentNullException.ThrowIfNull(save);

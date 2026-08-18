@@ -75,13 +75,16 @@ public sealed class Eg4ResourceExpeditionTests
             ExpeditionRetreatPosture.ContinueAfterSetback);
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
 
-        for (int tick = 0; tick < ResourceExpeditionRules.Definition(food.Kind).DurationTicks; tick++)
-        {
-            world.AdvanceWorldTick();
-        }
+        TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
 
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
-        Assert.Equal(expedition.ReturnFor(expedition.EncounterOutcome!.Value), expedition.ReturnedAmount);
+        // What came home is what was picked up, capped by the carry (DEC-0026). The
+        // encounter outcome no longer scales it, and a lucky short trip may not have
+        // met anything at all to have an outcome — which is why this used to read
+        // `EncounterOutcome!.Value` and now must not.
+        Assert.Equal(
+            System.Math.Min(expedition.CollectedAmount, expedition.CarryCapacity),
+            expedition.ReturnedAmount);
         Assert.Equal(expedition.ReturnedAmount, world.Resources.Total(ResourceType.Food));
         Assert.Equal(ResourceOpportunityState.Depleted, food.State);
         Assert.False(food.TryReserve(new ExpeditionId(999)));
@@ -122,9 +125,18 @@ public sealed class Eg4ResourceExpeditionTests
         Assert.Equal(ResourceOpportunityState.Reserved, restored.State);
         Assert.Equal(started.ExpeditionId, restored.ReservedByExpeditionId);
 
-        int duration = ResourceExpeditionRules.Definition(wood.Kind).DurationTicks;
-        for (int tick = 0; tick < duration; tick++) live.AdvanceWorldTick();
-        WorldTimeAdvance.Advance(offline, duration);
+        // Advanced until each settles rather than for a declared length: a sortie's
+        // duration is a consequence now — of what it found and what it met — so a
+        // fixed tick count would only be asserting the old model's arithmetic. That
+        // the two take the *same* number of ticks is the equivalence claim itself.
+        int liveTicks = TestHelpers.AdvanceUntilExpeditionSettles(
+            live,
+            started.ExpeditionId!.Value,
+            stepped: true);
+        int offlineTicks = TestHelpers.AdvanceUntilExpeditionSettles(
+            offline,
+            started.ExpeditionId.Value);
+        Assert.Equal(liveTicks, offlineTicks);
 
         Expedition liveExpedition = live.Expeditions[started.ExpeditionId!.Value];
         Expedition offlineExpedition = offline.Expeditions[started.ExpeditionId.Value];
@@ -135,6 +147,13 @@ public sealed class Eg4ResourceExpeditionTests
             live.Resources.Total(ResourceType.Wood),
             offline.Resources.Total(ResourceType.Wood));
     }
+
+    /// <summary>
+    /// A city that has unlocked its resource sorties, shared with
+    /// <see cref="ExpeditionExplorationTests"/> so the exploration model is exercised
+    /// against the same real unlock path rather than a hand-built world.
+    /// </summary>
+    internal static CityWorld NewOpportunityWorldForTests() => NewOpportunityWorld();
 
     private static CityWorld NewOpportunityWorld(bool unlockResourceSorties = true)
     {

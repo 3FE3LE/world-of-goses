@@ -667,7 +667,20 @@ internal static class WorldSaveApplier
                             : ExpeditionTimeEventKind.Encounter,
                         entry.Ticks,
                         entry.AtTick))
-                    .ToArray());
+                    .ToArray(),
+                expedition.TurnaroundPositionX,
+                expedition.PositionX,
+                expedition.HasTurnedAround,
+                RestoreObjective(expedition),
+                expedition.CollectedAmount,
+                expedition.LastRolledStretchIndex,
+                expedition.MemberTicksAway,
+                Enum.TryParse(
+                    expedition.TurnaroundReason,
+                    ignoreCase: true,
+                    out ExpeditionTurnaroundReason turnaroundReason)
+                        ? turnaroundReason
+                        : ExpeditionTurnaroundReason.None);
             restored.RestoreEncounterStart(expedition.EncounterStartedAtTick);
             world._expeditions.Add(restored.Id, restored);
             if (expedition.HasCombatSession)
@@ -785,5 +798,39 @@ internal static class WorldSaveApplier
             ? CitizenCommitmentKind.Construction
             : CitizenCommitmentKind.BuildingWork;
         return new CitizenWorkOrder(inferredKind, new BuildingId(assignmentId));
+    }
+
+    /// <summary>
+    /// Rebuilds the stored objective, or returns <c>null</c> so the domain applies
+    /// the pre-objective default — a waypoint half the projected length out, which is
+    /// what those routes actually did.
+    /// </summary>
+    private static ExpeditionObjective? RestoreObjective(ExpeditionSave expedition)
+    {
+        if (!Enum.TryParse(
+                expedition.ObjectiveKind,
+                ignoreCase: true,
+                out ExpeditionObjectiveKind kind))
+        {
+            return null;
+        }
+        if (kind != ExpeditionObjectiveKind.Gather)
+        {
+            // A waypoint with no distance is not a waypoint, so those fall back to the
+            // pre-objective default rather than being restored as a route that ends
+            // the moment it starts.
+            return expedition.ObjectiveWaypointDistancePx > 0
+                ? ExpeditionObjective.Waypoint(expedition.ObjectiveWaypointDistancePx)
+                : null;
+        }
+        if (expedition.ObjectiveAmount <= 0
+            || expedition.ObjectiveResource is null
+            || !ResourceTypeSaveIds.TryParse(
+                expedition.ObjectiveResource,
+                out ResourceType resource))
+        {
+            return null;
+        }
+        return ExpeditionObjective.Gather(resource, expedition.ObjectiveAmount);
     }
 }

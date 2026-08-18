@@ -49,7 +49,7 @@ public sealed class VerticalSliceRepetitionTests
         ExpeditionStartResult result = world.StartExpedition(request);
         Assert.True(result.IsSuccess);
 
-        WorldTimeAdvance.Advance(world, request.DurationTicks);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
 
         return world.Expeditions[result.ExpeditionId!.Value];
     }

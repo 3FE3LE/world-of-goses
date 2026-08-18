@@ -736,10 +736,10 @@ msgid "ui.expedition.dispatch_member_unavailable"
 msgstr "El ciudadano seleccionado no puede unirse: herido, en recuperación o ya comprometido."
 
 msgid "ui.expedition.schedule"
-msgstr "{0} partió el {1} y regresa el {2}."
+msgstr "{0} partió el {1}. Regreso estimado el {2}: es una estimación, no una hora fija."
 
 msgid "ui.expedition.schedule_with_team"
-msgstr "{0} ({1}) partió el {2} y regresa el {3}."
+msgstr "{0} ({1}) partió el {2}. Regreso estimado el {3}: es una estimación, no una hora fija."
 
 msgid "ui.expedition.team_hint"
 msgstr "Elige de 1 a 2 héroes incorporados para el equipo y luego envía la expedición."
@@ -3059,6 +3059,21 @@ msgstr "Aún no hay eventos relevantes."
 
 msgid "ui.expedition_rail.activity_row"
 msgstr "• {0} · {1}"
+
+msgid "ui.expedition_rail.objective_progress"
+msgstr "{0} de {1}"
+
+msgid "ui.expedition_rail.depth"
+msgstr "{0} m"
+
+msgid "ui.expedition_rail.depth_tooltip"
+msgstr "Distancia a la que está el grupo del asentamiento. La vuelta tiene que recorrer exactamente eso."
+
+msgid "ui.expedition_rail.estimated_remaining"
+msgstr "~{0}"
+
+msgid "ui.expedition_rail.estimated_remaining_tooltip"
+msgstr "Tiempo estimado que queda de viaje. Cambia con lo que pase en el camino y no es la hora exacta de regreso: la expedición vuelve cuando termina de recorrer su distancia."
 
 msgid "ui.expedition_rail.more"
 msgstr "VER MÁS"

@@ -466,7 +466,7 @@ public partial class HudComponentShowcase : Control
             ResourceType.Food,
             2,
             StartTick: 0,
-            EndTick: GameClock.TicksPerInGameDay,
+            EstimatedArrivalTick: GameClock.TicksPerInGameDay,
             CanCancel: true),
             currentTick: 0));
         column.AddChild(new ExpeditionCompactCard(new ExpeditionRailSnapshot.Item(
@@ -477,7 +477,7 @@ public partial class HudComponentShowcase : Control
             ResourceType.Wood,
             1,
             StartTick: 0,
-            EndTick: GameClock.TicksPerInGameDay,
+            EstimatedArrivalTick: GameClock.TicksPerInGameDay,
             CanCancel: false),
             currentTick: GameClock.TicksPerInGameDay * 3 / 4));
         column.AddChild(new ExpeditionCompactCard(new ExpeditionRailSnapshot.Item(
@@ -488,7 +488,7 @@ public partial class HudComponentShowcase : Control
             ResourceType.Wood,
             1,
             StartTick: 0,
-            EndTick: GameClock.TicksPerInGameDay,
+            EstimatedArrivalTick: GameClock.TicksPerInGameDay,
             CanCancel: false),
             currentTick: GameClock.TicksPerInGameDay / 2));
         column.AddChild(new ExpeditionCompactCard(new ExpeditionRailSnapshot.Item(
@@ -499,7 +499,7 @@ public partial class HudComponentShowcase : Control
             ResourceType.Food,
             2,
             StartTick: 0,
-            EndTick: GameClock.TicksPerInGameDay,
+            EstimatedArrivalTick: GameClock.TicksPerInGameDay,
             CanCancel: false),
             currentTick: GameClock.TicksPerInGameDay));
 

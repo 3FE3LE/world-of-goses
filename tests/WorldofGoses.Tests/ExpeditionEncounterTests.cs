@@ -49,8 +49,14 @@ public class ExpeditionEncounterTests
         Assert.Null(expedition.EncounterOutcome);
     }
 
+    /// <summary>
+    /// The phases are places on the road, not quarters of a duration (DEC-0025).
+    /// Each boundary is crossed by walking to it, and a route without an observable
+    /// fight never stands still, so the whole trip is exactly its length at walking
+    /// pace — which for this route is the same total the quarters used to produce.
+    /// </summary>
     [Fact]
-    public void Phase_AdvancesThroughAllQuartersInOrder()
+    public void Phase_AdvancesByWalkingToEachBoundary()
     {
         CityWorld world = TestHelpers.NewHeroWorld();
         world.SeedStartingForests();
@@ -59,23 +65,44 @@ public class ExpeditionEncounterTests
         ExpeditionStartResult result = world.StartExpedition(request);
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
 
-        int quarter = request.DurationTicks / 4;
-        for (int i = 0; i < quarter - 1; i++) world.AdvanceWorldTick();
-        Assert.Equal(ExpeditionPhase.Outbound, expedition.Phase);
+        double encounterAt = ExpeditionTiming.EncounterDistancePx(expedition);
+        double objectiveAt = ExpeditionTiming.WaypointDistancePx(expedition);
+        int toEncounter = CityTravel.WalkTicksFor(encounterAt);
 
+        for (int i = 0; i < toEncounter - 1; i++) world.AdvanceWorldTick();
+        Assert.Equal(ExpeditionPhase.Outbound, expedition.Phase);
+        Assert.True(expedition.PositionX < encounterAt);
+
+        // Meeting something stops the party where it stands. The fight takes world
+        // ticks even though nobody watches it, and while it lasts the position does
+        // not move at all: an encounter costs time and no distance.
         world.AdvanceWorldTick();
         Assert.Equal(ExpeditionPhase.Encounter, expedition.Phase);
-        Assert.NotNull(expedition.EncounterOutcome);
+        Assert.Equal(encounterAt, expedition.PositionX, 0);
 
-        for (int i = 0; i < quarter; i++) world.AdvanceWorldTick();
+        int fightTicks = TestHelpers.AdvanceUntilEncounterResolves(
+            world,
+            expedition.Id,
+            stepped: true);
+        Assert.True(fightTicks > 0, "A fight that costs nothing did not happen.");
         Assert.Equal(ExpeditionPhase.Objective, expedition.Phase);
+        Assert.Equal(encounterAt, expedition.PositionX, 0);
 
-        for (int i = 0; i < quarter; i++) world.AdvanceWorldTick();
+        for (int i = 0; i < CityTravel.WalkTicksFor(objectiveAt - encounterAt); i++)
+        {
+            world.AdvanceWorldTick();
+        }
         Assert.Equal(ExpeditionPhase.Returning, expedition.Phase);
+        Assert.Equal(objectiveAt, expedition.TurnaroundPositionX);
 
-        for (int i = 0; i < quarter; i++) world.AdvanceWorldTick();
+        for (int i = 0; i < CityTravel.WalkTicksFor(objectiveAt); i++) world.AdvanceWorldTick();
         Assert.Equal(ExpeditionPhase.Resolved, expedition.Phase);
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
+        // The declared length is what the *walking* cost. The trip took longer, and
+        // the difference is exactly what the road charged — which is the model.
+        Assert.Equal(
+            request.DurationTicks + expedition.EstimateDeltaTicks,
+            world.CurrentTick - expedition.StartTick);
     }
 
     [Fact]
@@ -88,10 +115,10 @@ public class ExpeditionEncounterTests
         ExpeditionStartResult result = world.StartExpedition(request);
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
 
-        for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
         ExpeditionEncounterOutcome firstRead = expedition.EncounterOutcome!.Value;
 
-        for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
 
         Assert.Equal(firstRead, expedition.EncounterOutcome);
     }
@@ -108,14 +135,14 @@ public class ExpeditionEncounterTests
         worldA.GatherWood(new BuildingId(100), 2);
         var requestA = ExpeditionRequest.Reconnaissance(worldA.Hero!.Id);
         ExpeditionStartResult resultA = worldA.StartExpedition(requestA);
-        for (int i = 0; i < requestA.DurationTicks / 4; i++) worldA.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(worldA, resultA.ExpeditionId!.Value, stepped: true);
 
         CityWorld worldB = TestHelpers.NewHeroWorld();
         worldB.SeedStartingForests();
         worldB.GatherWood(new BuildingId(100), 2);
         var requestB = ExpeditionRequest.Reconnaissance(worldB.Hero!.Id);
         ExpeditionStartResult resultB = worldB.StartExpedition(requestB);
-        for (int i = 0; i < requestB.DurationTicks / 4; i++) worldB.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(worldB, resultB.ExpeditionId!.Value, stepped: true);
 
         Assert.Equal(
             worldA.Expeditions[resultA.ExpeditionId!.Value].EncounterOutcome,
@@ -136,11 +163,11 @@ public class ExpeditionEncounterTests
         CityWorld restored = WorldPersistence.FromSave(
             WorldPersistence.DeserializeFromJson(
                 WorldPersistence.SerializeToJson(WorldPersistence.Capture(world))));
-        for (int i = 0; i < request.DurationTicks / 4; i++) restored.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(restored, result.ExpeditionId!.Value, stepped: true);
         ExpeditionEncounterOutcome fromRestored =
             restored.Expeditions[result.ExpeditionId!.Value].EncounterOutcome!.Value;
 
-        for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
         ExpeditionEncounterOutcome fromOriginal =
             world.Expeditions[result.ExpeditionId!.Value].EncounterOutcome!.Value;
 
@@ -167,7 +194,7 @@ public class ExpeditionEncounterTests
             var request = ExpeditionRequest.Reconnaissance(world.Hero!.Id);
             ExpeditionStartResult result = world.StartExpedition(request);
             Assert.True(result.IsSuccess);
-            for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+            TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
 
             outcomes.Add(world.Expeditions[result.ExpeditionId!.Value].EncounterOutcome!.Value);
         }
@@ -184,7 +211,7 @@ public class ExpeditionEncounterTests
         var request = ExpeditionRequest.Reconnaissance(world.Hero!.Id);
         ExpeditionStartResult result = world.StartExpedition(request);
 
-        for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+        TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
 
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
         WorldEvent evt = world.Log.Events.Last(e => e.Kind == WorldEventKind.ExpeditionEncounterResolved);
@@ -224,11 +251,21 @@ public class ExpeditionEncounterTests
         (CityWorld world, ExpeditionRequest request, Expedition expedition) =
             StartGuaranteedSetback(ExpeditionRetreatPosture.ContinueAfterSetback);
 
-        Assert.Equal(ExpeditionPhase.Encounter, expedition.Phase);
-        for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
-
+        // A setback the party continues through releases the road on the same tick
+        // it resolves: the phase is a place, and this party is still walking out.
         Assert.Equal(ExpeditionPhase.Objective, expedition.Phase);
         Assert.False(expedition.RetreatTriggered);
+        Assert.False(expedition.HasTurnedAround);
+
+        TestHelpers.AdvanceUntilExpeditionSettles(world, expedition.Id, stepped: true);
+
+        // It walked the rest of the way out and turned around *at the objective*,
+        // which is the thing this test guards: a setback the player chose to push
+        // through does not cut the trip short.
+        Assert.Equal(
+            ExpeditionTiming.WaypointDistancePx(expedition),
+            expedition.TurnaroundPositionX);
+        Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
     }
 
     [Fact]
@@ -434,7 +471,7 @@ public class ExpeditionEncounterTests
             hero.ConsumeStamina(hero.CurrentStamina - 1);
             ExpeditionRequest request = ExpeditionRequest.Reconnaissance(hero.Id, posture);
             ExpeditionStartResult result = world.StartExpedition(request);
-            for (int i = 0; i < request.DurationTicks / 4; i++) world.AdvanceWorldTick();
+            TestHelpers.AdvanceUntilEncounterResolves(world, result.ExpeditionId!.Value, stepped: true);
             Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
             if (expedition.EncounterOutcome == ExpeditionEncounterOutcome.Setback)
             {

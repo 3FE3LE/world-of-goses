@@ -76,6 +76,15 @@ Source shorthand: a citation like *(systems/citizens)* means `docs/systems/citiz
 - The expedition includes the outbound leg **and** the return. It does not end
   on reaching the objective; it must return or trigger emergency return.
   *(systems/expeditions)*
+- An expedition's distance and its duration are independent variables. The journey
+  is one stored position in pixels, moved only by real displacement; every phase
+  boundary is a place on that line; distance out equals distance home; and the party
+  arrives on whatever tick its last pixel is walked. No fraction of a duration fixed
+  at dispatch, no event that puts the party back at the city gate, and no obligation
+  from what the outbound leg cost in time. A shown arrival hour is an estimate
+  re-derived from the distance left, binds nothing, and must be labelled as an
+  estimate. Supplies are survival capacity, never a trip length.
+  *(systems/expeditions, DEC-0025)*
 - The player prepares teams but does not manually control movement. *(systems/expeditions)*
 - The first Spirit Trail is Founder-only, reaches its first visual encounter
   within roughly the first five minutes of gameplay, continues to its objective,
@@ -106,6 +115,17 @@ Source shorthand: a citation like *(systems/citizens)* means `docs/systems/citiz
   raise. *(systems/statistics-and-combat §4.3)*
 - An expedition must affect the city, its citizens, or the territory.
 - Rewards cannot be limited to a timed conversion of resources.
+- A sortie sent for an amount comes home with what it collected, capped by what it
+  can carry — never a planned amount scaled by an encounter outcome. What a stretch
+  of road holds is rolled deterministically from the expedition's seed and the
+  stretch index, danger and reward both rise with depth, and neither ever reaches
+  certainty. A fight costs time and no distance, including one nobody watches.
+  *(systems/expeditions, DEC-0026)*
+- **No maximum expedition distance.** A gathering objective names an amount and no
+  distance, and how far the party goes to get it is a fact about the road. What
+  limits reach is survival — supplies, then stamina, then health — never a bound in
+  the implementation. Render stays bounded by recycling chunks, so distance and
+  memory are unrelated. *(systems/expeditions, DEC-0028)*
 - Survivors return without equipment and with their wounds. The city must treat
   them. *(systems/expeditions, world/vision pillar 6)*
 

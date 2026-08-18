@@ -136,7 +136,7 @@ public sealed class MigrateV32ToV33Tests
 
         WorldTimeAdvance.Advance(
             restored,
-            restored.Expeditions[expeditionId].EndTick - restored.CurrentTick);
+            restored.Expeditions[expeditionId].EstimatedArrivalTick - restored.CurrentTick);
 
         Assert.Equal(ExpeditionStatus.Returned, restored.Expeditions[expeditionId].Status);
         Assert.Null(restored.Hero.EquipmentLoadout.Weapon);

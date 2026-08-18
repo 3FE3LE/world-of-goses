@@ -213,7 +213,7 @@ public sealed class SpiritTrailVerticalTests
         Assert.True(returning.TravelState.ObjectiveVisible);
         Assert.True(returning.TravelState.ObjectiveReached);
 
-        WorldTimeAdvance.Advance(world, expedition.EndTick - world.CurrentTick);
+        WorldTimeAdvance.Advance(world, expedition.EstimatedArrivalTick - world.CurrentTick);
 
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
         Assert.Equal(ExpeditionPhase.Resolved, expedition.Phase);
@@ -265,7 +265,7 @@ public sealed class SpiritTrailVerticalTests
         world = RoundTrip(world);
 
         expedition = world.Expeditions[expeditionId];
-        WorldTimeAdvance.Advance(world, expedition.EndTick - world.CurrentTick);
+        WorldTimeAdvance.Advance(world, expedition.EstimatedArrivalTick - world.CurrentTick);
 
         Assert.Equal(ExpeditionStatus.Returned, world.Expeditions[expeditionId].Status);
         Assert.Equal(1, world.Log.Events.Count(evt =>
@@ -286,7 +286,7 @@ public sealed class SpiritTrailVerticalTests
         CityWorld live = WorldPersistence.FromSave(start);
         CityWorld offline = WorldPersistence.FromSave(start);
         Expedition liveExpedition = live.Expeditions[expeditionId];
-        int duration = liveExpedition.EndTick - live.CurrentTick;
+        int duration = liveExpedition.EstimatedArrivalTick - live.CurrentTick;
 
         for (int tick = 0; tick < duration; tick++) live.AdvanceWorldTick();
         WorldTimeAdvance.Advance(offline, duration);

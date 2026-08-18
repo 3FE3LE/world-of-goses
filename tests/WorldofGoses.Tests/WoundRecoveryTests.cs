@@ -131,10 +131,7 @@ public sealed class WoundRecoveryTests
                 ExpeditionRetreatPosture.RetreatAfterSetback);
             ExpeditionStartResult result = world.StartExpedition(request);
             Assert.True(result.IsSuccess);
-            for (int tick = 0; tick < request.DurationTicks; tick++)
-            {
-                world.AdvanceWorldTick();
-            }
+            TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
             Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
             if (expedition.EncounterOutcome == ExpeditionEncounterOutcome.Setback)
             {

@@ -30,12 +30,123 @@ El jugador la configura; no la pilota.
 ## Cadena de fases
 
 ```text
-Outbound → Encounter → Objective | Retreating → Returning → Resolved
+Outbound → Encounter → Objective → Returning  → Resolved
+                     ↘ Retreating ────────────↗
 ```
 
 La expedición no termina al alcanzar el objetivo: el regreso es parte del
 contrato y puede encontrar enemigos, rutas modificadas, escasez, heridos y
 pérdida de carga.
+
+`Retreating` y `Returning` son los dos el camino de vuelta, y ninguno pasa al
+otro: cuál de los dos es dice **por qué** el grupo dio la vuelta, no cuánto le
+queda por andar.
+
+## Distancia y tiempo son independientes
+
+Son dos variables, y ninguna determina a la otra (`DEC-0025`).
+
+- **La distancia es geometría.** El viaje entero es una sola posición en píxeles
+  desde la ciudad: sube mientras el grupo se aleja, baja mientras vuelve, y no la
+  mueve nada que no sea desplazamiento real. La distancia de ida es la distancia
+  de retorno, porque en el giro el grupo ya está donde está. La posición **se
+  lee** de ese estado; no se reconstruye desde el reloj, y por eso la vista
+  detallada, el macro y una puesta al día offline responden lo mismo.
+- **Las fases son lugares del camino.** Cada frontera se cruza andando hasta
+  ella, no cumpliendo una fracción de la duración. Un grupo parado peleando no se
+  acerca a la siguiente: el combate cuesta tiempo y **cero distancia**.
+- **El tiempo es medición.** El grupo llega el tick en que se anda su último
+  píxel. No hay ningún número escrito de antemano al que llegar, y no existe
+  duración estimada de recorrido. El reloj de mundo sigue siendo la única
+  autoridad que **termina** un viaje (`DEC-0023`); lo que ya no hace es decidirlo
+  por adelantado.
+- **Que la ida cueste 150 ticks no obliga a nada a la vuelta.** El mismo kilómetro
+  andado dos veces puede costar tiempos completamente distintos, porque el coste
+  pertenece al paso y a lo que pase en el camino.
+
+No existe un evento de retorno que lleve al grupo a la ciudad: llega cuando
+termina de andar.
+
+## Los suministros son capacidad de supervivencia
+
+No son duración de viaje. Tener comida para dos días no convierte la expedición en
+una expedición de dos días: se gastan por estar fuera —andando, peleando o
+esperando— a la **ración de la propia ciudad**, una unidad por persona y día
+(`Upkeep.FoodPerResidentPerDay`). Un ausente come lo que come alguien en casa.
+
+El escuadrón se pregunta cada tick, contra la profundidad a la que está ahora
+mismo: *si sigo, ¿me queda comida para volver?* Si no, da la vuelta, y el motivo
+queda registrado (`ExpeditionTurnaroundReason.SuppliesLow`). Es el único giro que
+es un juicio y no un límite. Cada paso hacia afuera se paga dos veces —uno para
+darlo y otro para deshacerlo—, y eso es lo que hace de la profundidad una
+decisión.
+
+**Medido hoy, el mecanismo está holgado**: una salida de madera se come 0,072 de
+la única ración que lleva, volver desde la profundidad máxima de la ruta cuesta
+0,025, y esa ración daría para una profundidad **32 veces mayor** que la que la
+ruta permite. De doce corridas, once volvieron por agotar la ruta y ninguna por
+comida. El límite real sigue siendo la profundidad de la ruta; para que la comida
+apriete hace falta que las rutas sean mucho más profundas o que la ración sea una
+comida en vez de un día. `ExpeditionSupplyTests` fija ese hecho, así que el día
+que cambie se ve.
+
+Todavía no ocurre: el suministro reservado se compromete entero al volver, así que
+lo que no se comió no regresa a la ciudad.
+
+## El objetivo es una condición, y no hay techo de distancia
+
+Una salida contra una oportunidad material va a por **una cantidad**, no a un
+punto: explora hasta tenerla, **por lejos que resulte estar**, y entonces vuelve.
+La ruta autoral conserva su punto en el mapa, que es su motivo (`DEC-0022`).
+
+No existe distancia máxima (`DEC-0028`). Lo que limita hasta dónde puede llegar
+una expedición es la **supervivencia**, no un número de la implementación. La
+distancia es una magnitud en la que el mundo va a crecer —aldea, región, otro
+bioma— y el render ya está preparado: `ExpeditionPathChunkPool` recicla siete
+chunks del ancho de una parcela alrededor de un foco y **ninguno se persiste**, así
+que un camino largo cuesta lo que cuesta uno corto.
+
+La profundidad se mide en **distancia de mundo** (`DeepDistancePx`, media jornada
+de camino), no como fracción de la ruta: si no, una recadería corta y una marcha de
+una semana serían «igual de profundas» en sus respectivos extremos y el peligro de
+un camino dependería de su papeleo en vez de de dónde va.
+
+Medido con estas cifras: una salida de madera pedida para 8 vuelve con **8 de 8**,
+da la vuelta a unos 15.900 px y tarda unos 379 ticks. Con el techo que había antes
+volvía con 5,17 y once de doce corridas volvían por agotar la ruta.
+
+Lo que llega a la ciudad es **lo que se recogió**, acotado por lo que el grupo
+puede cargar. No es una cantidad planificada escalada por cómo fue una pelea: un
+grupo que vuelve antes trae menos porque recogió menos, y uno que no encontró lo
+que buscaba trae lo que encontró. Ver `DEC-0026`.
+
+## El camino no se anuncia
+
+El recorrido de una salida de recolección se **tira**, tramo a tramo, desde la
+semilla de la expedición y el índice del tramo. Un tramo puede tener un hallazgo,
+un enemigo o nada, y *nada* es el caso más frecuente.
+
+- **Peligro y recompensa crecen con la profundidad**, y ninguno llega a ser
+  seguro. Un camino donde el hallazgo está garantizado es un botón de recursos
+  con pasos intermedios; uno donde el peligro está garantizado es un peaje.
+- **Un encuentro cuesta tiempo y cero distancia.** El grupo se para a pelear, y
+  estar parado es exactamente lo que cuesta. Un combate que nadie mira también
+  dura ticks de mundo: si se resolviera en el mismo tick, un camino peligroso
+  sería igual de rápido que uno vacío.
+- **Determinista**: el mismo tramo tiene siempre lo mismo, así que un save
+  reabierto encuentra el camino que ya andaba y la puesta al día offline
+  encuentra lo mismo que una sesión abierta, en el mismo orden.
+- Los números viven en `ExpeditionExplorationConfig` y son **provisionales**. Lo
+  que fija el diseño es la forma, no los valores.
+
+Fuera del modelo inicial, explícitamente: que los enemigos aprendan recorridos,
+que su aparición reaccione al comportamiento del jugador, o que algo recuerde
+dónde estuvo una expedición.
+
+Una ruta cuyo objetivo sigue siendo un punto del mapa y no una condición conserva
+el modelo anterior, donde ida y vuelta cubren la misma distancia por
+construcción. Convertir el objetivo en una condición es
+[#62](https://github.com/3FE3LE/world-of-goses/issues/62).
 
 ## Un solo reloj
 
@@ -206,10 +317,15 @@ logra transportarla.
 
 ## Cómo se manifiesta para el jugador
 
-- **`ExpeditionRail`**, persistente a la derecha, proyecta fase, miembros,
-  suministro y tiempos reales de las expediciones activas, más las cuatro
-  entradas significativas más recientes de la crónica. No muestra cola porque
-  no existe cola.
+- **`ExpeditionRail`**, persistente a la derecha, proyecta fase, miembros y
+  suministro de las expediciones activas, más las cuatro entradas significativas
+  más recientes de la crónica. No muestra cola porque no existe cola.
+  Lo primero que muestra es **lo que el jugador decidió**: la cantidad que la
+  party salió a buscar (`3 de 8`) y la profundidad a la que está. El progreso de
+  la barra es el objetivo, no el reloj — con tiempo transcurrido sobre tiempo
+  estimado, una expedición retrasada llegaba al 100 % mientras el grupo seguía
+  plantado en una pelea. La hora de vuelta va última y marcada como estimación
+  (`~2 h`), porque es el único número ahí que no promete nada.
 - **`ExpeditionLiveView`** ocupa la pantalla cuando el jugador elige `VER`
   sobre una expedición activa: oculta el macro, ambos resúmenes laterales y los
   docks sin liberarlos, y conserva la barra de estado global. Proyecta ruta,

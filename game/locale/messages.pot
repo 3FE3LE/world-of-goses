@@ -757,10 +757,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
 msgid "Forest"
@@ -1522,10 +1522,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1621,10 +1621,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
 msgid "Strength"
@@ -2326,7 +2326,19 @@ msgstr ""
 msgid "ui.expedition_rail.cancel_tooltip"
 msgstr ""
 
+msgid "ui.expedition_rail.depth"
+msgstr ""
+
+msgid "ui.expedition_rail.depth_tooltip"
+msgstr ""
+
 msgid "ui.expedition_rail.details_tooltip"
+msgstr ""
+
+msgid "ui.expedition_rail.estimated_remaining"
+msgstr ""
+
+msgid "ui.expedition_rail.estimated_remaining_tooltip"
 msgstr ""
 
 msgid "ui.expedition_rail.header"
@@ -2354,6 +2366,9 @@ msgid "ui.expedition_rail.no_activity"
 msgstr ""
 
 msgid "ui.expedition_rail.none_active"
+msgstr ""
+
+msgid "ui.expedition_rail.objective_progress"
 msgstr ""
 
 msgid "ui.expedition_rail.phase.encounter"
