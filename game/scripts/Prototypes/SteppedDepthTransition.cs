@@ -36,18 +36,26 @@ internal static class SteppedDepthTransition
     /// once it is reached. A null target is a completed transition and does
     /// nothing.
     /// </summary>
+    /// <param name="cadenceSeconds">
+    /// How often a step arrives. Defaults to the shared cadence, which is what the
+    /// camera moves on. A <em>walker</em> crossing a street is not panning a camera:
+    /// it is walking 96 px of depth, so it passes its own walking cadence and a step
+    /// size of one twenty-fourth, and the crossing then costs exactly what
+    /// <c>CityTravel.TicksPerRow</c> charges for it.
+    /// </param>
     public static void Advance(
         ref float anchor,
         ref float? target,
         ref float accumulator,
         double delta,
-        float stepSize)
+        float stepSize,
+        float cadenceSeconds = PixelMotion.CadenceSeconds)
     {
         if (!target.HasValue) return;
         accumulator += (float)delta;
-        while (accumulator >= PixelMotion.CadenceSeconds && target.HasValue)
+        while (accumulator >= cadenceSeconds && target.HasValue)
         {
-            accumulator -= PixelMotion.CadenceSeconds;
+            accumulator -= cadenceSeconds;
             float value = target.Value;
             if (Mathf.Abs(value - anchor) <= stepSize)
             {

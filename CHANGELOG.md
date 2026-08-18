@@ -36,6 +36,14 @@ Ahora el presupuesto cobra cada movimiento por lo que cuesta, así que dos rutas
 las que el dominio concede el mismo tiempo cuestan los mismos pasos, sea el tiempo
 lateral o vertical. La velocidad pertenece al movimiento y el destino no la toca.
 
+Y el cruce **tarda en pantalla lo que se le cobra**. La animación de profundidad
+pedía prestada la transición de la cámara —diez pasos a la cadencia compartida, unos
+0,42 s— mientras el presupuesto retenía al caminante 1,5 s: el ciudadano aparecía en
+la calle siguiente en menos de medio segundo y luego se quedaba ahí. Y una ruta sin
+pacear, que espera esa animación y no el presupuesto, cruzaba calles más de tres
+veces más rápido que una paceada. Esa era la diferencia mínima pero perceptible que
+sobrevivió al primer arreglo.
+
 Lo que sigue pendiente es la otra mitad: recolectar es todavía instantáneo —llegar
 y el recurso desaparece— en vez de una actividad con duración y progreso como una
 obra ([#75](https://github.com/3FE3LE/world-of-goses/issues/75)). Cierra

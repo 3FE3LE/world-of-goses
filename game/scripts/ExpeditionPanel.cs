@@ -421,6 +421,12 @@ public partial class ExpeditionPanel : Control
             && active.Phase == ExpeditionPhase.Outbound
             && panelState.CurrentTick == active.StartTick;
         string territoryStatus = DescribeTerritory(panelState);
+        // The caveat belongs here, not in the sentence. The body copy used to end
+        // "…: es una estimación, no una hora fija", which is true and is also a
+        // disclaimer sitting in the middle of the panel's only paragraph.
+        _statusLabel.TooltipText = active is null
+            ? string.Empty
+            : UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
         _statusLabel.Text = (active is null
             ? (_lastDispatchFailure.Length > 0
                 ? _lastDispatchFailure

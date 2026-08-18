@@ -60,4 +60,39 @@ public sealed class MacroWalkingPaceTests
             (int)(ticks * CityTravel.WalkPixelsPerTick / PixelMotion.StepPixels),
             streetSteps);
     }
+    /// <summary>
+    /// And the crossing takes on screen exactly what the budget charges for it. The
+    /// depth transition used to borrow the camera's ten steps at the shared cadence —
+    /// about 0.42 s — so a walker appeared on the next street in under half a second
+    /// and then stood there while the budget ran down, and an unpaced walk (a gather)
+    /// crossed streets more than three times faster than a paced one. That gap is the
+    /// perceptible difference that survived the first fix.
+    /// </summary>
+    [Fact]
+    public void ACrossingTakesOnScreenWhatTheBudgetChargesForIt()
+    {
+        float anchor = 0f;
+        float? target = 1f;
+        float accumulator = 0f;
+        int steps = 0;
+        while (target.HasValue && steps < 1000)
+        {
+            SteppedDepthTransition.Advance(
+                ref anchor,
+                ref target,
+                ref accumulator,
+                PixelMotion.WalkCadenceSeconds,
+                stepSize: 1f / MacroStreetLiveView.StepsPerStreetChange,
+                cadenceSeconds: PixelMotion.WalkCadenceSeconds);
+            steps++;
+        }
+
+        Assert.Equal(MacroStreetLiveView.StepsPerStreetChange, steps);
+        Assert.Equal(1f, anchor, 3);
+        // Which is the domain's own price for a street, in seconds of walking.
+        Assert.Equal(
+            CityTravel.TicksPerRow,
+            steps * PixelMotion.WalkCadenceSeconds,
+            3);
+    }
 }

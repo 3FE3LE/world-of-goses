@@ -1549,7 +1549,11 @@ public partial class MacroStreetLiveView : Node2D
         float heroDepthAnchor = _journeys.DepthAnchor;
         float? heroDepthTarget = _journeys.DepthTarget;
         float heroTransitionAccumulator = _journeys.TransitionAccumulator;
-        AdvanceTransition(ref heroDepthAnchor, ref heroDepthTarget, ref heroTransitionAccumulator, delta);
+        AdvanceWalkerTransition(
+            ref heroDepthAnchor,
+            ref heroDepthTarget,
+            ref heroTransitionAccumulator,
+            delta);
         _journeys.UpdateFounderTransition(heroDepthAnchor, heroDepthTarget, heroTransitionAccumulator);
         // The controller advances its own state. This used to read the three
         // properties into locals, step those, and drop them — so the anchor
@@ -2911,6 +2915,33 @@ public partial class MacroStreetLiveView : Node2D
         float stepSize = DepthStepSize) =>
         SteppedDepthTransition.Advance(ref anchor, ref target, ref accumulator, delta, stepSize);
 
+    /// <summary>
+    /// A walker crossing a street, as opposed to a camera panning across one. The
+    /// crossing is <see cref="StepsPerStreetChange"/> walking steps long, at the
+    /// walking cadence, so it takes exactly what the domain charges for a street
+    /// (<see cref="CityTravel.TicksPerRow"/>).
+    /// </summary>
+    /// <remarks>
+    /// It used to borrow the camera's transition — ten steps at the shared cadence,
+    /// about 0.42 s — while the paced step budget held the walker for 1.5 s. The
+    /// citizen therefore appeared on the new street in under half a second and then
+    /// stood there for another second, and a walk that was never paced (a gather)
+    /// crossed streets more than three times faster than one that was. One pace means
+    /// one crossing cost, in the budget and on screen.
+    /// </remarks>
+    private static void AdvanceWalkerTransition(
+        ref float anchor,
+        ref float? target,
+        ref float accumulator,
+        double delta) =>
+        SteppedDepthTransition.Advance(
+            ref anchor,
+            ref target,
+            ref accumulator,
+            delta,
+            stepSize: 1f / StepsPerStreetChange,
+            cadenceSeconds: PixelMotion.WalkCadenceSeconds);
+
     /// <summary>Manual lateral input pans only the camera.</summary>
     private bool TryPanCameraLateral()
     {
@@ -3771,7 +3802,7 @@ public partial class MacroStreetLiveView : Node2D
         float anchor = journey.DepthAnchor;
         float? target = journey.DepthTarget;
         float accumulator = journey.TransitionAccumulator;
-        AdvanceTransition(ref anchor, ref target, ref accumulator, delta);
+        AdvanceWalkerTransition(ref anchor, ref target, ref accumulator, delta);
         journey.DepthAnchor = anchor;
         journey.DepthTarget = target;
         journey.TransitionAccumulator = accumulator;

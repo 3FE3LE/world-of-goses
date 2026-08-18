@@ -1576,6 +1576,9 @@ msgstr ""
 msgid "Security-oriented"
 msgstr ""
 
+msgid "Seek a prospect"
+msgstr ""
+
 msgid "Select a citizen."
 msgstr ""
 
@@ -1621,10 +1624,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"

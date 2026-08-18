@@ -737,10 +737,10 @@ msgid "ui.expedition.dispatch_member_unavailable"
 msgstr "Selected citizen cannot join: wounded, recovering, or already committed."
 
 msgid "ui.expedition.schedule"
-msgstr "{0} departed {1}. Estimated return {2} — an estimate, not a deadline."
+msgstr "{0} departed {1}. Estimated return {2}."
 
 msgid "ui.expedition.schedule_with_team"
-msgstr "{0} ({1}) departed {2}. Estimated return {3} — an estimate, not a deadline."
+msgstr "{0} ({1}) departed {2}. Estimated return {3}."
 
 msgid "ui.expedition.team_hint"
 msgstr "Pick 1-2 incorporated heroes for the team, then dispatch."
