@@ -290,7 +290,13 @@ public sealed class CityWorld
             int returnHeadroom = definition.Reward.IsMaterial
                 ? AvailableFoundingStorageCapacity()
                 : 0;
-            if (definition.Reward.IsMaterial && returnHeadroom < definition.SetbackReturn)
+            // Room for *something*, not room for a minimum tier. The old gate asked
+            // for `SetbackReturn` — the worst of three planned outcomes — because a
+            // sortie used to come home with one of three fixed amounts. It comes home
+            // with what it picked up now (DEC-0026), so a store with two free units is
+            // a store worth walking out for, and demanding four locked the player out
+            // of the only other opportunity they had left.
+            if (definition.Reward.IsMaterial && returnHeadroom < 1)
             {
                 return ExpeditionStartResult.Fail(
                     ExpeditionStartOutcome.InsufficientReturnCapacity);
@@ -352,7 +358,7 @@ public sealed class CityWorld
             setbackReturn: request.SetbackReturn,
             partialReturn: request.PartialReturn,
             carryCapacity: carryCapacity,
-            objective: ObjectiveFor(request));
+            objective: ObjectiveFor(request, carryCapacity));
 
         // Dispatch is all-or-nothing: if any member becomes unavailable
         // between validation above and here (there is no reentrancy in this
@@ -3379,7 +3385,7 @@ public sealed class CityWorld
     /// (DEC-0022): its purpose is a story beat at a known place.
     /// </para>
     /// </remarks>
-    private static ExpeditionObjective ObjectiveFor(ExpeditionRequest request)
+    private static ExpeditionObjective ObjectiveFor(ExpeditionRequest request, int carryCapacity)
     {
         double outboundLengthPx =
             Math.Max(1, request.DurationTicks / 2.0) * CityTravel.WalkPixelsPerTick;
@@ -3387,7 +3393,14 @@ public sealed class CityWorld
             && request.RewardKind == ExpeditionRewardKind.Supplies
             && request.Reward.Resource is ResourceType resource
             && request.Reward.Amount > 0
-                ? ExpeditionObjective.Gather(resource, request.Reward.Amount)
+                ? ExpeditionObjective.Gather(
+                    resource,
+                    // Never sent for more than it could carry home. With no distance
+                    // ceiling, a party asked for eight while the store only has room
+                    // for two would keep walking outward for six it can never deliver.
+                    carryCapacity > 0
+                        ? Math.Min(request.Reward.Amount, carryCapacity)
+                        : request.Reward.Amount)
                 : ExpeditionObjective.Waypoint(outboundLengthPx);
     }
 

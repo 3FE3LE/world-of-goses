@@ -16,6 +16,27 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El almacén lleno ya no cancela la siguiente salida
+
+**2026-08-18** · expediciones · ciudad · 1830 pruebas superadas
+
+Una salida volvía con lo que fue a buscar —7 de 7— y llenaba el almacén de la Caché,
+que tiene doce huecos. La siguiente se rechazaba con *«Libera espacio en el Almacén
+para al menos el retorno mínimo»*, porque la puerta de despacho pedía sitio para el
+**retorno mínimo**: el peor de los tres resultados planificados que `DEC-0026`
+eliminó cuando una salida pasó a volver con lo que recogió. Con la oportunidad aún
+disponible y el héroe descansado, el jugador se quedaba sin nada que hacer.
+
+Ahora basta con que quepa **algo**: con dos huecos libres la salida se despacha, y se
+la manda a por dos en vez de a por ocho — porque sin techo de distancia, una party
+enviada a por ocho con sitio para dos caminaría hacia afuera por seis que no podría
+entregar jamás.
+
+Medido en cadena: comida 7/7 en 272 ticks, el héroe vuelve a estar disponible un tick
+después, y la salida de madera —antes bloqueada— sale a por 3 y vuelve con 3 en 132
+ticks. Después de eso las dos oportunidades quedan agotadas y no hay más: eso es
+[#76](https://github.com/3FE3LE/world-of-goses/issues/76) y sigue abierto.
+
 ## Un solo paso, vaya el ciudadano a donde vaya
 
 **2026-08-18** · presentación · 1828 pruebas superadas

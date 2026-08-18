@@ -90,11 +90,15 @@ public sealed class Eg4ResourceExpeditionTests
         Assert.False(food.TryReserve(new ExpeditionId(999)));
     }
 
+    /// <summary>
+    /// A store with no room at all refuses the dispatch — there is nowhere to put
+    /// what the party would bring.
+    /// </summary>
     [Fact]
-    public void Dispatch_RejectsWhenMinimumReturnCannotFit()
+    public void Dispatch_RejectsWhenTheStoreIsFull()
     {
         CityWorld world = NewOpportunityWorld();
-        world.Resources.DepositToCityInventory(ResourceType.Food, 10);
+        world.Resources.DepositToCityInventory(ResourceType.Food, 12);
         world.Resources.DepositToCityInventory(ResourceType.Branches, 1);
         ResourceOpportunity food = Opportunity(world, ResourceOpportunityKind.NearbyFoodForage);
 
@@ -106,6 +110,47 @@ public sealed class Eg4ResourceExpeditionTests
         Assert.Equal(ExpeditionStartOutcome.InsufficientReturnCapacity, result.Outcome);
         Assert.Equal(ResourceOpportunityState.Available, food.State);
         Assert.Empty(world.Resources.Reservations);
+    }
+
+    /// <summary>
+    /// But a store with *some* room does not. The gate used to demand room for the
+    /// worst of three planned outcomes, a tier that stopped existing when a sortie
+    /// began coming home with what it picked up (DEC-0026) — and a returning sortie
+    /// now fills the store to the brim, so the next one was refused with the last
+    /// opportunity still available. That is a player with nothing left to do.
+    /// </summary>
+    [Fact]
+    public void ATightStoreStillDispatches_ForWhatItCanHold()
+    {
+        CityWorld world = NewOpportunityWorld();
+        world.Resources.DepositToCityInventory(ResourceType.Food, 1);
+        ResourceOpportunity wood = Opportunity(world, ResourceOpportunityKind.FallenWoodSearch);
+        int fullReturn = ResourceExpeditionRules.Definition(wood.Kind).FullReturn;
+        // Leave exactly two free units, well under the old minimum of four.
+        int headroom = 2;
+        world.Resources.DepositToCityInventory(
+            ResourceType.Branches,
+            world.GroundResourceCapacity() - world.FoundingStorageCount() - headroom);
+        Assert.Equal(headroom, world.AvailableFoundingStorageCapacity());
+
+        ExpeditionStartResult result = world.StartResourceExpedition(
+            wood.Id,
+            new[] { world.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+
+        Assert.True(result.IsSuccess, result.Outcome.ToString());
+        Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
+        Assert.Equal(headroom, expedition.CarryCapacity);
+        // And it is sent for what it can carry, not for the route's full amount:
+        // with no distance ceiling, a party asked for eight while only two fit would
+        // walk outward for six it could never deliver.
+        Assert.Equal(headroom, expedition.Objective.Amount);
+        Assert.True(expedition.Objective.Amount < fullReturn);
+
+        TestHelpers.AdvanceUntilExpeditionSettles(world, expedition.Id);
+
+        Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
+        Assert.Equal(headroom, expedition.ReturnedAmount);
     }
 
     [Fact]

@@ -76,7 +76,11 @@ public sealed class Expedition
                     && (setbackReturn <= 0
                         || partialReturn < setbackReturn
                         || reward.Amount < partialReturn
-                        || carryCapacity < setbackReturn
+                        // A carry of at least one, not at least the old minimum tier.
+                        // The store's headroom sets the carry, so demanding four when
+                        // two fit rejected the dispatch outright — with an exception,
+                        // not a refusal.
+                        || carryCapacity < 1
                         || carryCapacity > reward.Amount))
                 || (!reward.IsMaterial
                     && (setbackReturn != 0

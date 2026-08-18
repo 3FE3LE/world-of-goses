@@ -40,9 +40,15 @@ public sealed record ExpeditionPlanningSnapshot(
         public ResourceType? SupplyResource => SupplyRequirement.Resource;
         public int SupplyAmount => SupplyRequirement.Amount;
         public ResourceType? RewardResource => Reward.Resource;
+        /// <summary>
+        /// Room for something is enough. It used to ask for <c>MinimumReturn</c> — the
+        /// worst of three planned outcomes — which stopped meaning anything when a
+        /// sortie started coming home with what it picked up (DEC-0026), and locked
+        /// the player out of a full store's last opportunity.
+        /// </summary>
         public bool CanDispatch => State == ResourceOpportunityState.Available
             && AccessUnlocked
-            && (!Reward.IsMaterial || CarryCapacity >= MinimumReturn);
+            && (!Reward.IsMaterial || CarryCapacity >= 1);
     }
 
     public static ExpeditionPlanningSnapshot From(CityWorld world)
