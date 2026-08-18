@@ -49,6 +49,19 @@ public enum WorldEventKind
     /// <see cref="FirstNightStage.Concluded"/>.
     /// </summary>
     SpiritDeparted,
+
+    /// <summary>
+    /// An expedition found a place worth coming back to, and the city gained a new
+    /// resource opportunity it can send a sortie against.
+    /// </summary>
+    /// <remarks>
+    /// The one event that keeps the pillar alive: every source is finite, so without
+    /// something that opens new ones the city runs out of anywhere to go. The canon
+    /// names three doors — recognition, route safety, territorial access — and this is
+    /// the first of them. Emitted by <c>CityWorld</c> when a stretch of road rolls
+    /// <see cref="ExpeditionStretchOutcome.Discovery"/>.
+    /// </remarks>
+    ResourceOpportunityDiscovered,
 }
 
 /// <summary>

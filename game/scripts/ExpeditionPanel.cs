@@ -534,8 +534,13 @@ public partial class ExpeditionPanel : Control
         ResourceOpportunityKind kind,
         string label)
     {
+        // The available one, not merely the first. A city can now hold several sources
+        // of the same kind — exploration reveals them — and taking whichever came
+        // first left the button showing a depleted source while a fresh one sat behind
+        // it, which reads as "there is nothing left" when there is.
         ExpeditionPlanningSnapshot.OpportunityItem? item = snapshot.Opportunities
-            .FirstOrDefault(candidate => candidate.Kind == kind);
+            .FirstOrDefault(candidate => candidate.Kind == kind && candidate.CanDispatch)
+            ?? snapshot.Opportunities.FirstOrDefault(candidate => candidate.Kind == kind);
         bool selected = item is not null && item.Id == _selectedOpportunityId;
         button.Text = $"[{(selected ? "X" : " ")}] {label}";
         button.ThemeTypeVariation = selected ? "HudButtonSelected" : "HudButton";

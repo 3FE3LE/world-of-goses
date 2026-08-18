@@ -308,6 +308,19 @@ Toda oportunidad tiene identidad de ruta o celda, reserva restante, ventana de
 disponibilidad y requisito de acceso, y todo eso se persiste. Un objetivo sin
 esas propiedades es un botón de recursos disfrazado.
 
+**El reconocimiento es la puerta que ya existe.** Un tramo de camino puede tener
+un **descubrimiento**, con probabilidad creciente por profundidad, y entonces la
+ciudad gana una fuente nueva —finita como todas— que aparece en la crónica. Una
+fuente agotada **nunca se repone**: lo que hace crecer no es esperar, es andar más
+lejos, y andar más lejos cuesta distancia, suministro y peligro. Es lo que impide
+que el pilar se ejecute dos veces y se apague, y lo que impide a la vez que sea una
+granja. Hay un tope de fuentes disponibles a la vez, que es una cota contra una
+marcha afortunada y no un objetivo. Ver `DEC-0029`.
+
+Un descubrimiento revela **otra instancia de un recurso que la ciudad ya sabe
+trabajar**, no un tipo nuevo. La variedad por profundidad —lo común cerca, lo raro
+lejos— necesita carga multi-recurso y queda pendiente.
+
 ## Derrota y equipo
 
 Los habitantes vivos regresan sin equipo y con sus heridas; la ciudad debe

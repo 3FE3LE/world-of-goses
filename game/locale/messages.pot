@@ -529,6 +529,9 @@ msgstr ""
 msgid "event.project_resumed"
 msgstr ""
 
+msgid "event.resource_opportunity_discovered"
+msgstr ""
+
 msgid "event.stock_capped"
 msgstr ""
 
@@ -1522,10 +1525,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
 msgid "Resting during the night"

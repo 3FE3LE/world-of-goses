@@ -361,6 +361,42 @@ The renderer was already built for this and needed nothing:
 chunk is persisted**, so a road of any length costs what a short one costs. Distance
 is unbounded; render is one segment; time is the consequence.
 
+## DEC-0029 — A spent source never refills; walking further opens another
+
+**Accepted** 2026-08-18 · expeditions, city
+
+A resource opportunity is finite and stays spent. What keeps a city supplied is
+**recognition**: a stretch of road can hold a discovery, with a chance that rises
+with depth, and a party that finds one brings home a new — also finite — source, which
+the chronicle records. A cap bounds how many undepleted sources the city may hold at
+once.
+
+*Why it had to be built before anything else in the pillar could matter:* the city is
+seeded with exactly three opportunities — food, wood, and the authored trail — and
+nothing ever created another. Measured, the loop ended on the third dispatch:
+`round 3: nothing available`, with the panel correctly reporting every source spent.
+Every increment of this pillar — the objective as a condition, probabilistic
+exploration, supplies, unbounded distance, the rail — therefore ran exactly twice per
+city. The finitude was designed and defended; its counterpart was never built, and the
+canon had named the three doors that should open new sources without any of them
+existing.
+
+*Why discovery and not a respawn:* a source that refills on a timer is the resource
+button finitude exists to prevent. Discovery costs a journey that is longer and more
+dangerous than the last, so repetition is never free and the pressure stays where the
+pillar wants it.
+
+*Why the road and not a depth record:* the obvious trigger was "beat your deepest
+trip", and it does not work. A gathering objective stops the party the moment it has
+its amount, so every sortie turns around at roughly the same depth and the record
+would be beaten once and never again. A roll on the road is the same mechanism the
+rest of exploration already uses, it never stalls, and it is deterministic from the
+expedition seed and the stretch index like everything else.
+
+A discovery reveals another instance of a resource the city already works, not a new
+kind: no invented content, and the finite-source rule holds because the new one is
+finite too.
+
 ## DEC-0026 — What comes home is what was picked up
 
 **Accepted** 2026-08-18 · expeditions, city

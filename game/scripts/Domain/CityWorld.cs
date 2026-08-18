@@ -3346,6 +3346,9 @@ public sealed class CityWorld
                     // past something and bending down for it is the same walk.
                     expedition.RecordFind(1);
                     break;
+                case ExpeditionStretchOutcome.Discovery:
+                    TryRevealResourceOpportunity(expedition, index);
+                    break;
                 case ExpeditionStretchOutcome.Encounter:
                     // Begun here, resolved later: the party stands and fights for as
                     // long as the fight takes, and the standing still is what the
@@ -3361,6 +3364,56 @@ public sealed class CityWorld
             // stretches beyond are ones it never walked.
             if (expedition.IsObjectiveMet) break;
         }
+    }
+
+    /// <summary>
+    /// Turns a stretch that held a discovery into a resource opportunity the city can
+    /// send a sortie against, and writes it into the chronicle.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is what keeps the pillar from running exactly twice. Every source is
+    /// finite by design — repeating them cannot sustain growth — but nothing opened
+    /// new ones, so after the two the city starts with and the authored trail, the
+    /// expedition panel was dead for the rest of the game. Recognition is the first
+    /// door the canon names, and walking further is how a party earns it.
+    /// </para>
+    /// <para>
+    /// A discovery reveals another instance of a resource the city already knows how
+    /// to work, not a new kind: no invented content, and the finite-source rule holds
+    /// because the new one is finite too. The cap is a bound against a lucky deep
+    /// march handing the player a list they could never work through.
+    /// </para>
+    /// </remarks>
+    private void TryRevealResourceOpportunity(Expedition expedition, int stretchIndex)
+    {
+        int available = _resourceOpportunities.Values.Count(
+            opportunity => opportunity.State == ResourceOpportunityState.Available);
+        if (available >= ExpeditionExplorationConfig.Default.MaximumAvailableOpportunities)
+        {
+            return;
+        }
+
+        var random = new DeterministicRandom(unchecked((ulong)(uint)(
+            StableExpeditionSeed(expedition.Id.Value, expedition.StartTick) + stretchIndex)));
+        ResourceOpportunityKind kind = random.NextInt(2) == 0
+            ? ResourceOpportunityKind.NearbyFoodForage
+            : ResourceOpportunityKind.FallenWoodSearch;
+
+        int nextId = 1;
+        foreach (ResourceOpportunityId existing in _resourceOpportunities.Keys)
+        {
+            if (existing.Value >= nextId) nextId = existing.Value + 1;
+        }
+        var id = new ResourceOpportunityId(nextId);
+        if (!_resourceOpportunities.TryAdd(id, new ResourceOpportunity(id, kind))) return;
+
+        _log.Record(
+            _tick,
+            WorldEventKind.ResourceOpportunityDiscovered,
+            WorldEventSubject.Expedition(expedition.Id.Value, expedition.DisplayName),
+            (int)kind,
+            expedition.DispatchEventId);
     }
 
     /// <summary>

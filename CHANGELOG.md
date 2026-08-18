@@ -16,6 +16,30 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Andar más lejos es lo que abre el mapa
+
+**2026-08-18** · expediciones · ciudad · schema v38 · 1834 pruebas superadas
+
+Una ciudad nacía con tres oportunidades —comida, madera y el sendero autoral— y nada
+creaba nunca otra. Medido, el bucle moría en el tercer despacho: *no queda ninguna
+disponible*, con el panel informando correctamente de que todo estaba agotado. Todo lo
+que este pilar ganó esta semana se ejecutaba **dos veces por ciudad**.
+
+Ahora un tramo de camino puede tener un **descubrimiento**, con probabilidad que crece
+con la profundidad, y la party vuelve con una fuente nueva que la crónica registra. La
+fuente agotada no se repone jamás: lo que hace crecer no es esperar, es andar más
+lejos, y andar más lejos cuesta distancia, suministro y peligro. Por eso no es una
+granja.
+
+El disparador no es batir un récord de profundidad, que fue lo primero que probé y no
+funciona: con el objetivo acotado, una salida se da la vuelta en cuanto tiene su
+cantidad, así que todas giran más o menos a la misma profundidad y el récord se batiría
+una vez y nunca más. Una tirada del camino es el mismo mecanismo que ya usa el resto de
+la exploración, no se atasca, y es determinista desde la semilla y el índice del tramo.
+
+Un descubrimiento revela otra instancia de algo que la ciudad ya sabe trabajar, no un
+tipo nuevo. La variedad por profundidad sigue pendiente.
+
 ## El almacén lleno ya no cancela la siguiente salida
 
 **2026-08-18** · expediciones · ciudad · 1830 pruebas superadas

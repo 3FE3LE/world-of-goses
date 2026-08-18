@@ -1162,11 +1162,17 @@ public static class WorldPersistence
                     && string.IsNullOrEmpty(expedition.RewardResource),
                 _ => false,
             };
+            // A carry of at least one, not at least the old minimum tier. The store's
+            // headroom sets the carry, so a sortie dispatched into a nearly-full store
+            // carries less than `SetbackReturn` — legally, since DEC-0026 — and this
+            // validator was the last place still enforcing the tier. It rejected the
+            // save of an expedition the domain had just created, which is a mid-journey
+            // save that cannot be written.
             bool resourceReturnValid = savedRewardKind == ExpeditionRewardKind.Supplies
                 ? expedition.SetbackReturn > 0
                     && expedition.PartialReturn >= expedition.SetbackReturn
                     && expedition.RewardAmount >= expedition.PartialReturn
-                    && expedition.CarryCapacity >= expedition.SetbackReturn
+                    && expedition.CarryCapacity >= 1
                     && expedition.CarryCapacity <= expedition.RewardAmount
                 : expedition.SetbackReturn == 0
                     && expedition.PartialReturn == 0

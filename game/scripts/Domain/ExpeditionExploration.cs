@@ -15,6 +15,20 @@ public enum ExpeditionStretchOutcome
 
     /// <summary>Something that has to be fought.</summary>
     Encounter = 2,
+
+    /// <summary>
+    /// A place worth coming back to: a new resource opportunity the city can send a
+    /// sortie against.
+    /// </summary>
+    /// <remarks>
+    /// This is what keeps the pillar alive past its opening. The city starts with two
+    /// finite sources and the canon is deliberate that repeating them cannot sustain
+    /// growth — but until now nothing ever opened another, so the whole system ran
+    /// twice and stopped. Exploration is the door the canon names first
+    /// (<em>reconocimiento</em>), and it is the one already built: a party that walks
+    /// further finds what is further out.
+    /// </remarks>
+    Discovery = 3,
 }
 
 /// <summary>
@@ -63,6 +77,28 @@ public sealed record ExpeditionExplorationConfig
     /// <summary>Chance of an encounter at <see cref="DeepDistancePx"/> and beyond.</summary>
     public double EncounterChanceWhenDeep { get; init; } = 0.28;
 
+    /// <summary>Chance of finding a new source on the first stretch out. PROVISIONAL.</summary>
+    /// <remarks>
+    /// Low near the city on purpose: the ground by the gate is the ground the city
+    /// already knows. What opens the map is walking, which is what makes the risk of
+    /// depth worth taking.
+    /// </remarks>
+    public double DiscoveryChanceAtCity { get; init; } = 0.02;
+
+    /// <summary>Chance of finding a new source at <see cref="DeepDistancePx"/>. PROVISIONAL.</summary>
+    public double DiscoveryChanceWhenDeep { get; init; } = 0.10;
+
+    /// <summary>
+    /// How many undepleted sources the city may hold at once. PROVISIONAL.
+    /// </summary>
+    /// <remarks>
+    /// A bound, not a target. Each source is finite and each costs a journey, so the
+    /// economy limits itself; this only stops a lucky deep march from handing the
+    /// player a list they could never work through, which would read as noise rather
+    /// than as opportunity.
+    /// </remarks>
+    public int MaximumAvailableOpportunities { get; init; } = 4;
+
     /// <summary>
     /// What a fight the player does not watch costs in time. PROVISIONAL.
     /// </summary>
@@ -85,6 +121,8 @@ public sealed record ExpeditionExplorationConfig
             FindChanceWhenDeep,
             EncounterChanceAtCity,
             EncounterChanceWhenDeep,
+            DiscoveryChanceAtCity,
+            DiscoveryChanceWhenDeep,
         })
         {
             if (chance is < 0 or > 1)
@@ -96,10 +134,15 @@ public sealed record ExpeditionExplorationConfig
         {
             throw new InvalidOperationException("DeepDistancePx must be positive.");
         }
-        if (FindChanceWhenDeep + EncounterChanceWhenDeep > 1)
+        if (FindChanceWhenDeep + EncounterChanceWhenDeep + DiscoveryChanceWhenDeep > 1)
         {
             throw new InvalidOperationException(
                 "A stretch cannot be more than certain to hold something.");
+        }
+        if (MaximumAvailableOpportunities <= 0)
+        {
+            throw new InvalidOperationException(
+                "A city that may hold no opportunities can never expedition again.");
         }
         if (AbstractEncounterTicks <= 0)
         {
@@ -160,11 +203,21 @@ public static class ExpeditionExploration
             tuning.FindChanceWhenDeep,
             depth);
 
-        // One roll, two thresholds: a stretch holds at most one thing, so a fight
-        // and a find on the same stretch cannot both charge the party for it.
+        double discoveryChance = Lerp(
+            tuning.DiscoveryChanceAtCity,
+            tuning.DiscoveryChanceWhenDeep,
+            depth);
+
+        // One roll, three thresholds: a stretch holds at most one thing, so a fight,
+        // a find and a discovery on the same stretch cannot all charge the party
+        // for it.
         double roll = random.NextDouble();
         if (roll < encounterChance) return ExpeditionStretchOutcome.Encounter;
-        if (roll < encounterChance + findChance) return ExpeditionStretchOutcome.Find;
+        if (roll < encounterChance + discoveryChance) return ExpeditionStretchOutcome.Discovery;
+        if (roll < encounterChance + discoveryChance + findChance)
+        {
+            return ExpeditionStretchOutcome.Find;
+        }
         return ExpeditionStretchOutcome.ClearRoad;
     }
 

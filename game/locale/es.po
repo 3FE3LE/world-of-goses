@@ -2560,6 +2560,9 @@ msgstr "{0}: el cultivo está listo para cosechar"
 msgid "event.crop_harvested"
 msgstr "{0}: la cosecha produjo +{1} de comida"
 
+msgid "event.resource_opportunity_discovered"
+msgstr "{0} descubrió un sitio nuevo: {1}"
+
 msgid "ui.shelter_storage.capacity"
 msgstr "Almacén fundacional {0}/{1}"
 

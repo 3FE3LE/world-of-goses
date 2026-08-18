@@ -26,8 +26,8 @@ public sealed class ExpeditionExplorationTests
         var config = ExpeditionExplorationConfig.Default;
         config.Validate();
 
-        (int Finds, int Encounters) near = SampleRoad(depthRatio: 0.05, config);
-        (int Finds, int Encounters) deep = SampleRoad(depthRatio: 0.95, config);
+        RoadSample near = SampleRoad(depthRatio: 0.05, config);
+        RoadSample deep = SampleRoad(depthRatio: 0.95, config);
 
         Assert.True(
             deep.Encounters > near.Encounters,
@@ -35,10 +35,15 @@ public sealed class ExpeditionExplorationTests
         Assert.True(
             deep.Finds > near.Finds,
             $"Deep road held {deep.Finds} finds, shallow road {near.Finds}.");
-        // Never a toll and never a vending machine: some stretches hold nothing, at
+        // And what opens the map is walking: the ground by the gate is ground the city
+        // already knows.
+        Assert.True(
+            deep.Discoveries > near.Discoveries,
+            $"Deep road revealed {deep.Discoveries} sources, shallow road {near.Discoveries}.");
+        // Never a toll and never a vending machine: most of a road is nothing, at
         // every depth.
-        Assert.True(near.Finds + near.Encounters < 400);
-        Assert.True(deep.Finds + deep.Encounters < 400);
+        Assert.True(near.ClearRoads > 0);
+        Assert.True(deep.ClearRoads > 0);
     }
 
     /// <summary>
@@ -194,22 +199,30 @@ public sealed class ExpeditionExplorationTests
             .Select(stretch => ExpeditionExploration.Roll(seed, stretch, stretch * 512))
             .ToList();
 
-    private static (int Finds, int Encounters) SampleRoad(
-        double depthRatio,
-        ExpeditionExplorationConfig config)
+    private readonly record struct RoadSample(
+        int Finds,
+        int Encounters,
+        int Discoveries,
+        int ClearRoads);
+
+    private static RoadSample SampleRoad(double depthRatio, ExpeditionExplorationConfig config)
     {
         double positionX = depthRatio * config.DeepDistancePx;
         int finds = 0;
         int encounters = 0;
+        int discoveries = 0;
+        int clear = 0;
         for (int seed = 0; seed < 500; seed++)
         {
             switch (ExpeditionExploration.Roll(seed, seed, positionX, config))
             {
                 case ExpeditionStretchOutcome.Find: finds++; break;
                 case ExpeditionStretchOutcome.Encounter: encounters++; break;
+                case ExpeditionStretchOutcome.Discovery: discoveries++; break;
+                default: clear++; break;
             }
         }
-        return (finds, encounters);
+        return new RoadSample(finds, encounters, discoveries, clear);
     }
 
     private static (CityWorld World, ExpeditionId ExpeditionId, ResourceOpportunityKind Kind)

@@ -40,6 +40,9 @@ public static class WorldEventTextFormatter
         WorldEventKind.TerritoryAdvanced => $"{subjectName} advanced to {(ParcelTerritoryState)amount}",
         WorldEventKind.CropReady => $"{subjectName} crop became ready",
         WorldEventKind.CropHarvested => $"{subjectName} yielded +{amount} Food",
+        WorldEventKind.ResourceOpportunityDiscovered =>
+            $"{subjectName} found a new "
+                + $"{ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName} site",
         _ => subjectName,
     };
 
@@ -90,6 +93,11 @@ public static class WorldEventTextFormatter
         WorldEventKind.CropReady => UiText.Format("event.crop_ready", localizedSubject),
         WorldEventKind.CropHarvested => UiText.Format(
             "event.crop_harvested", localizedSubject, amount),
+        WorldEventKind.ResourceOpportunityDiscovered => UiText.Format(
+            "event.resource_opportunity_discovered",
+            localizedSubject,
+            UiText.Get(
+                ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName)),
         _ => localizedSubject,
     };
     }

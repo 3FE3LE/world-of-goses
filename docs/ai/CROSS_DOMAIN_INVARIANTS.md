@@ -121,6 +121,11 @@ Source shorthand: a citation like *(systems/citizens)* means `docs/systems/citiz
   stretch index, danger and reward both rise with depth, and neither ever reaches
   certainty. A fight costs time and no distance, including one nobody watches.
   *(systems/expeditions, DEC-0026)*
+- A resource opportunity is finite and never refills. New ones are **discovered** by
+  walking: a stretch of road can hold a discovery, its chance rises with depth, and the
+  find is another finite source, chronicled and capped in number. A city that cannot
+  discover is a city whose expedition pillar runs exactly as many times as it was
+  seeded. *(systems/expeditions, DEC-0029)*
 - **No maximum expedition distance.** A gathering objective names an amount and no
   distance, and how far the party goes to get it is a fact about the road. What
   limits reach is survival — supplies, then stamina, then health — never a bound in
