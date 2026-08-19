@@ -1528,10 +1528,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1630,10 +1630,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
 msgid "Strength"
@@ -2404,7 +2404,16 @@ msgstr ""
 msgid "ui.expedition_rail.view_tooltip"
 msgstr ""
 
+msgid "ui.expedition.active_objective_gather"
+msgstr ""
+
+msgid "ui.expedition.active_objective_waypoint"
+msgstr ""
+
 msgid "ui.expedition.active_posture"
+msgstr ""
+
+msgid "ui.expedition.active_turned_on_supplies"
 msgstr ""
 
 msgid "ui.expedition.begin_treatment"
@@ -2522,6 +2531,9 @@ msgid "ui.expedition.spirit_trail_summary"
 msgstr ""
 
 msgid "ui.expedition.team_hint"
+msgstr ""
+
+msgid "ui.expedition.team_label"
 msgstr ""
 
 msgid "ui.expedition.team_member_hint"
@@ -3196,10 +3208,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
 msgid "Wood remains"

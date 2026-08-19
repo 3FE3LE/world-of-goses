@@ -63,46 +63,7 @@ public partial class ExpeditionCompactCard : PanelContainer
         DetailsButton.Pressed += OnDetailsPressed;
         identity.AddChild(DetailsButton);
 
-        var facts = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        facts.AddThemeConstantOverride("separation", Tokens.SpacingComfortable);
-        // What the player decided comes first. A gathering party is out for an
-        // amount, so "3 of 8" is the fact that matters; a route walking to a place
-        // has only its depth to report. The estimated hour is last and marked as an
-        // estimate, because it is the one number here that promises nothing.
-        if (item.IsGathering && item.ObjectiveResource is ResourceType objectiveResource)
-        {
-            facts.AddChild(StatChip.HudIconValue(
-                objectiveResource,
-                UiText.Format(
-                    "ui.expedition_rail.objective_progress",
-                    item.CollectedAmount,
-                    item.ObjectiveAmount)));
-        }
-
-        // `Expand` stands in for distance-from-home until the icon set has something
-        // that actually means "out there". Adding an asset for one chip is not worth a
-        // new file in art/, and a wrong-but-honest glyph beats a fake compass.
-        StatChip depth = StatChip.HudIconValue(
-            IconPaths.Expand,
-            UiText.Format("ui.expedition_rail.depth", item.DepthMetres));
-        depth.TooltipText = UiText.Get("ui.expedition_rail.depth_tooltip");
-        facts.AddChild(depth);
-
-        if (item.SupplyResource is ResourceType supplyResource)
-            facts.AddChild(StatChip.HudIconValue(supplyResource, item.SupplyAmount.ToString()));
-
-        // The tilde is the whole point: this is an estimate that moves with the
-        // road, not the hour the party is due. Nothing waits for it — an
-        // expedition arrives when it runs out of distance — so a bare duration
-        // here would read as a schedule the domain never promised.
-        StatChip estimatedReturn = StatChip.HudIconValue(
-            IconPaths.Clock,
-            UiText.Format(
-                "ui.expedition_rail.estimated_remaining",
-                SimulationTimeText.FormatDurationLocalized(
-                    item.EstimatedRemainingTicks(currentTick))));
-        estimatedReturn.TooltipText = UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
-        facts.AddChild(estimatedReturn);
+        HBoxContainer facts = BuildFactsRow(item, currentTick);
         content.AddChild(facts);
 
         content.AddChild(new HudStateBadge(
@@ -145,4 +106,59 @@ public partial class ExpeditionCompactCard : PanelContainer
         ExpeditionPhase.Retreating => "ui.expedition_rail.phase.retreating",
         _ => "ui.expedition_rail.phase.resolved",
     });
+    /// <summary>
+    /// The row of facts about an expedition in flight, in the order the player can use
+    /// them: what they chose, where the party is, what it is living on, and last — marked
+    /// as an estimate — when it is due.
+    /// </summary>
+    /// <remarks>
+    /// Shared with the planning panel on purpose. The panel used to render its own prose
+    /// version of the same expedition, which meant two places could disagree about one
+    /// party; built from one call and one snapshot item, they cannot.
+    /// </remarks>
+    public static HBoxContainer BuildFactsRow(ExpeditionRailSnapshot.Item item, int currentTick)
+    {
+        var facts = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        facts.AddThemeConstantOverride("separation", Tokens.SpacingComfortable);
+        // What the player decided comes first. A gathering party is out for an
+        // amount, so "3 of 8" is the fact that matters; a route walking to a place
+        // has only its depth to report. The estimated hour is last and marked as an
+        // estimate, because it is the one number here that promises nothing.
+        if (item.IsGathering && item.ObjectiveResource is ResourceType objectiveResource)
+        {
+            facts.AddChild(StatChip.HudIconValue(
+                objectiveResource,
+                UiText.Format(
+                    "ui.expedition_rail.objective_progress",
+                    item.CollectedAmount,
+                    item.ObjectiveAmount)));
+        }
+
+        // `Expand` stands in for distance-from-home until the icon set has something
+        // that actually means "out there". Adding an asset for one chip is not worth a
+        // new file in art/, and a wrong-but-honest glyph beats a fake compass.
+        StatChip depth = StatChip.HudIconValue(
+            IconPaths.Expand,
+            UiText.Format("ui.expedition_rail.depth", item.DepthMetres));
+        depth.TooltipText = UiText.Get("ui.expedition_rail.depth_tooltip");
+        facts.AddChild(depth);
+
+        if (item.SupplyResource is ResourceType supplyResource)
+            facts.AddChild(StatChip.HudIconValue(supplyResource, item.SupplyAmount.ToString()));
+
+        // The tilde is the whole point: this is an estimate that moves with the
+        // road, not the hour the party is due. Nothing waits for it — an
+        // expedition arrives when it runs out of distance — so a bare duration
+        // here would read as a schedule the domain never promised.
+        StatChip estimatedReturn = StatChip.HudIconValue(
+            IconPaths.Clock,
+            UiText.Format(
+                "ui.expedition_rail.estimated_remaining",
+                SimulationTimeText.FormatDurationLocalized(
+                    item.EstimatedRemainingTicks(currentTick))));
+        estimatedReturn.TooltipText = UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
+        facts.AddChild(estimatedReturn);
+        return facts;
+    }
+
 }

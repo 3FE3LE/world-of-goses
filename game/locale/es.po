@@ -792,6 +792,9 @@ msgstr "Regresar tras un contratiempo"
 msgid "ui.expedition.posture_hint"
 msgstr "Elige la orden permanente que seguirá el equipo si el encuentro sale mal."
 
+msgid "ui.expedition.team_label"
+msgstr "Equipo"
+
 msgid "ui.expedition.objective_label"
 msgstr "Objetivo"
 
@@ -817,16 +820,25 @@ msgid "ui.expedition.return_capacity_missing"
 msgstr "Libera espacio en el Almacén para al menos el retorno mínimo."
 
 msgid "ui.expedition.objective_summary"
-msgstr "{0}; cuesta {1} de {2}; retorna {3}/{4}/{5} de {6}; capacidad reservada {7}."
+msgstr "Va a por {0} de {1}. Cuesta {2} de {3}, y puede traer {4} de vuelta."
 
 msgid "ui.expedition.spirit_trail_summary"
-msgstr "{0}; no requiere provisiones; sigue el rastro del espíritu hasta su objetivo."
+msgstr "No requiere provisiones. Sigue el rastro del espíritu hasta su objetivo."
 
 msgid "Nearby Food Forage"
 msgstr "Recolección de comida cercana"
 
 msgid "Fallen Wood Search"
 msgstr "Búsqueda de madera caída"
+
+msgid "ui.expedition.active_objective_gather"
+msgstr "{0} de {1} {2}"
+
+msgid "ui.expedition.active_objective_waypoint"
+msgstr "En marcha hacia un punto"
+
+msgid "ui.expedition.active_turned_on_supplies"
+msgstr "Dio la vuelta: la comida no habría alcanzado para volver."
 
 msgid "ui.expedition.active_posture"
 msgstr "Orden activa: {0}"

@@ -448,6 +448,13 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-idle-fresh":
+                // The live slot has spent every source it started with, so the panel there
+                // can only ever show "this finite opportunity is used up" — which meant the
+                // objective summary, the one line a player reads before committing, had no
+                // capture. This seeds a city whose sources are still there.
+                ShowFreshExpeditionPlanningForVisualRegression();
+                break;
             case "hero-incorporation":
                 ShowHeroIncorporationForVisualRegression();
                 break;
@@ -2129,6 +2136,35 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         world.RegisterCitizen(inspector);
         MacroStreetLiveView city = GetNode<MacroStreetLiveView>(CityNodePaths.MacroLiveView);
         city.TriggerCitizenClickForVisualRegression(inspector.Id);
+    }
+
+    /// <summary>
+    /// Opens the planning panel on a hermetic city with untouched opportunities, so the
+    /// objective summary can be reviewed instead of the depleted-source message.
+    /// </summary>
+    private void ShowFreshExpeditionPlanningForVisualRegression()
+    {
+        // The night is driven to dawn because it is what builds the Campfire and the
+        // Cache: without them the panel answers "finish those first" and the summary is
+        // still not what a reviewer sees.
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
+        var fixture = new CityWorld();
+        HeroCreationResult heroResult = fixture.TryCreateHero(new HeroCreationRequest(
+            "Aster",
+            profile,
+            profile.Gender));
+        if (!heroResult.IsSuccess)
+        {
+            GD.PushError($"Planning fixture could not create Founder: {heroResult.Outcome}.");
+            return;
+        }
+        fixture.SeedStartingForests();
+        fixture.SeedStartingOpportunities();
+        if (!DriveFirstNightToDawnForVisualFixture(fixture)) return;
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
     }
 
     private void ShowExpeditionForVisualRegression(ExpeditionFixtureState state)

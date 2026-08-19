@@ -793,6 +793,9 @@ msgstr "Return after a setback"
 msgid "ui.expedition.posture_hint"
 msgstr "Choose the standing order the team follows if the encounter goes badly."
 
+msgid "ui.expedition.team_label"
+msgstr "Team"
+
 msgid "ui.expedition.objective_label"
 msgstr "Objective"
 
@@ -818,16 +821,25 @@ msgid "ui.expedition.return_capacity_missing"
 msgstr "Make room in the Cache for at least the minimum return."
 
 msgid "ui.expedition.objective_summary"
-msgstr "{0}; costs {1} {2}; returns {3}/{4}/{5} {6}; reserved capacity {7}."
+msgstr "Sent for {0} {1}. Costs {2} {3}, and can carry {4} home."
 
 msgid "ui.expedition.spirit_trail_summary"
-msgstr "{0}; no provisions required; follow the spirit trail to its objective."
+msgstr "No provisions needed. Follows the spirit trail to its objective."
 
 msgid "Nearby Food Forage"
 msgstr "Nearby food forage"
 
 msgid "Fallen Wood Search"
 msgstr "Fallen wood search"
+
+msgid "ui.expedition.active_objective_gather"
+msgstr "{0} of {1} {2}"
+
+msgid "ui.expedition.active_objective_waypoint"
+msgstr "Walking to a waypoint"
+
+msgid "ui.expedition.active_turned_on_supplies"
+msgstr "Turned back: the food would not have lasted the walk home."
 
 msgid "ui.expedition.active_posture"
 msgstr "Standing order: {0}"

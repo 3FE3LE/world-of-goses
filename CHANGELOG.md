@@ -16,6 +16,43 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El panel de expediciones deja de ser un párrafo
+
+**2026-08-19** · presentación · 1857 pruebas superadas
+
+Con una expedición en curso, el panel del macro apilaba cuatro líneas de prosa del
+mismo peso y del mismo color —horario, orden activa, fase, y una frase sobre la ruta
+territorial que el jugador no podía usar para nada— dentro de un cuadro fijo de
+600×560 cuyo contenido ocupaba el quinto superior. Y no mostraba nada del modelo que el
+rail lateral llevaba semanas proyectando: ni objetivo, ni profundidad, ni suministro
+restante, ni por qué había dado la vuelta.
+
+Ahora se lee en el orden en que hace falta: **el nombre**, luego **a por qué fue**
+(*3 de 8 madera*, o el punto al que camina), luego los **hechos** —profundidad,
+suministro y, último y marcado como estimación, cuándo se la espera—, la **fase** como
+insignia, la barra, y la postura configurada al final como pie. El cuadro se ajusta a su
+contenido. La frase de territorio se fue.
+
+Los hechos son literalmente los del rail: el panel llama a la misma construcción de fila
+sobre el mismo elemento de la proyección, así que las dos superficies **no pueden**
+discrepar sobre una misma party. Antes describían la misma expedición dos veces, una con
+el modelo nuevo y otra con el viejo.
+
+Dos cadenas en inglés salieron de paso, y las dos por el mismo motivo: su literal era su
+propio identificador de catálogo, así que una traducción que faltaba parecía una clave
+sana. La cabecera **`Team`** —ahora *Equipo*— y el resumen de objetivo, que además
+describía cosas que ya no son verdad: la escala de retorno por resultado de encuentro
+que `DEC-0026` eliminó, y una duración declarada que dejó de ser una promesa cuando la
+expedición empezó a llegar cuando termina de andar. Ahora dice lo que se puede saber
+antes de comprometerse: a por cuánto va, lo que cuesta, y cuánto puede traer.
+
+Lo que **no** quedó observado: la línea del resumen material. En el slot vivo todas las
+fuentes están gastadas y en el fixture nuevo el Almacén no está terminado, así que sólo
+renderiza la variante del rastro del espíritu. Falta un fixture con la Caché hecha.
+
+Y una cosa que la issue daba por defecto y no lo era: el `(x)` de *«Exploración (x)»* es
+el nombre del fundador de ese slot, que se llama `x`.
+
 ## La tarjeta de expedición ya se puede firmar mirándola
 
 **2026-08-19** · presentación · 1857 pruebas superadas

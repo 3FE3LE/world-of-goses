@@ -23,6 +23,19 @@ public partial class ExpeditionPanel : Control
     [Export] public NodePath ModalHostPath { get; set; } = "../ModalHost";
     [Export] public NodePath StatusLabelPath { get; set; } = "Surface/Margin/Layout/StatusLabel";
     [Export] public NodePath TitlePath { get; set; } = "Surface/Margin/Layout/Title";
+    [Export] public NodePath ActiveBlockPath { get; set; } = "Surface/Margin/Layout/ActiveBlock";
+    [Export] public NodePath ActiveNamePath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveName";
+    [Export] public NodePath ActiveObjectivePath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveObjective";
+    [Export] public NodePath ActiveFactsPath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveFacts";
+    [Export] public NodePath ActiveBadgesPath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveBadges";
+    [Export] public NodePath ActiveProgressPath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveProgress";
+    [Export] public NodePath ActiveNotePath { get; set; } =
+        "Surface/Margin/Layout/ActiveBlock/ActiveNote";
     [Export] public NodePath ObjectiveHeaderPath { get; set; } =
         "Surface/Margin/Layout/ObjectiveHeader";
     [Export] public NodePath FoodObjectiveButtonPath { get; set; } =
@@ -49,6 +62,13 @@ public partial class ExpeditionPanel : Control
     private CityWorldController _controller = null!;
     private ModalHost _modalHost = null!;
     private Label _statusLabel = null!;
+    private VBoxContainer _activeBlock = null!;
+    private Label _activeName = null!;
+    private Label _activeObjective = null!;
+    private MarginContainer _activeFacts = null!;
+    private HBoxContainer _activeBadges = null!;
+    private MarginContainer _activeProgress = null!;
+    private Label _activeNote = null!;
     private Label _title = null!;
     private Label _objectiveHeader = null!;
     private Button _foodObjectiveButton = null!;
@@ -87,6 +107,13 @@ public partial class ExpeditionPanel : Control
         _modalHost = GetNode<ModalHost>(ModalHostPath);
         _statusLabel = GetNode<Label>(StatusLabelPath);
         _title = GetNode<Label>(TitlePath);
+        _activeBlock = GetNode<VBoxContainer>(ActiveBlockPath);
+        _activeName = GetNode<Label>(ActiveNamePath);
+        _activeObjective = GetNode<Label>(ActiveObjectivePath);
+        _activeFacts = GetNode<MarginContainer>(ActiveFactsPath);
+        _activeBadges = GetNode<HBoxContainer>(ActiveBadgesPath);
+        _activeProgress = GetNode<MarginContainer>(ActiveProgressPath);
+        _activeNote = GetNode<Label>(ActiveNotePath);
         _objectiveHeader = GetNode<Label>(ObjectiveHeaderPath);
         _foodObjectiveButton = GetNode<Button>(FoodObjectiveButtonPath);
         _woodObjectiveButton = GetNode<Button>(WoodObjectiveButtonPath);
@@ -106,6 +133,11 @@ public partial class ExpeditionPanel : Control
         _title.Text = UiText.Get("ui.expedition.title");
         _retreatHeader.Text = UiText.Get("ui.expedition.posture_label");
         _objectiveHeader.Text = UiText.Get("ui.expedition.objective_label");
+        // The scene shipped this one as the literal "Team", which is also its own msgid,
+        // so it rendered in English next to three translated headers and nothing failed:
+        // a missing translation for a literal key looks exactly like a key that is fine.
+        // The same trap as the prospect button the issue already caught.
+        _teamHeader.Text = UiText.Get("ui.expedition.team_label");
         _continuePostureButton.TooltipText = UiText.Get("ui.expedition.posture_hint");
         _retreatPostureButton.TooltipText = UiText.Get("ui.expedition.posture_hint");
         _cancelButton.Text = UiText.Get("ui.expedition.cancel_dispatch");
@@ -420,33 +452,86 @@ public partial class ExpeditionPanel : Control
         _cancelButton.Visible = active is not null
             && active.Phase == ExpeditionPhase.Outbound
             && panelState.CurrentTick == active.StartTick;
-        string territoryStatus = DescribeTerritory(panelState);
-        // The caveat belongs here, not in the sentence. The body copy used to end
-        // "…: es una estimación, no una hora fija", which is true and is also a
-        // disclaimer sitting in the middle of the panel's only paragraph.
-        _statusLabel.TooltipText = active is null
-            ? string.Empty
-            : UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
-        _statusLabel.Text = (active is null
-            ? (_lastDispatchFailure.Length > 0
+        // The paragraph is gone. It stacked four prose lines of equal weight — schedule,
+        // posture, phase, and a sentence about territory the player could do nothing with
+        // — and showed none of the model the rail card had been projecting for weeks: no
+        // objective, no depth, no supply left, no reason for turning back.
+        _statusLabel.Visible = active is null;
+        _activeBlock.Visible = active is not null;
+        if (active is null)
+        {
+            _statusLabel.Text = _lastDispatchFailure.Length > 0
                 ? _lastDispatchFailure
-                : UiText.Get("ui.expedition.team_hint"))
-            : UiText.Format(
-                "ui.expedition.schedule_with_team",
-                UiText.Get(active.DisplayName),
-                DescribeTeam(active),
-                SimulationTimeText.FormatLocalized(active.StartTick),
-                SimulationTimeText.FormatLocalized(active.EstimatedArrivalTick))
-                + "\n" + UiText.Format(
-                    "ui.expedition.active_posture",
-                    UiText.Get(active.RetreatPosture switch
-                    {
-                        ExpeditionRetreatPosture.RetreatAfterSetback =>
-                            "ui.expedition.posture.retreat",
-                        _ => "ui.expedition.posture.continue",
-                    }))
-                + "\n" + DescribePhase(active))
-            + "\n" + territoryStatus;
+                : UiText.Get("ui.expedition.team_hint");
+            _statusLabel.TooltipText = string.Empty;
+        }
+        else
+        {
+            RefreshActiveBlock(active, panelState.CurrentTick);
+        }
+    }
+
+    /// <summary>
+    /// Draws the expedition in flight in order of what a player needs: which one, what it
+    /// went for, where it is and what it is living on, and last — marked as an estimate —
+    /// when it is due.
+    /// </summary>
+    /// <remarks>
+    /// The facts row is <see cref="ExpeditionCompactCard.BuildFactsRow"/>, the same call
+    /// the rail card makes on the same snapshot item, so the two surfaces cannot disagree
+    /// about one party.
+    /// </remarks>
+    private void RefreshActiveBlock(
+        ExpeditionPanelState.ActiveExpeditionItem active,
+        int currentTick)
+    {
+        ExpeditionRailSnapshot.Item detail = active.Detail;
+        _activeName.Text = UiText.Get(active.DisplayName);
+        _activeName.TooltipText = UiText.Format(
+            "ui.expedition_rail.members_tooltip",
+            detail.MemberCount,
+            detail.MemberNames.Count == 0
+                ? UiText.Get("ui.expedition_rail.members_unknown")
+                : string.Join(", ", detail.MemberNames));
+
+        // What they were sent for, in the words of the order: an amount of something, or
+        // a place. It is the first thing under the name because it is the only line the
+        // player themselves wrote.
+        _activeObjective.Text = detail.IsGathering
+            && detail.ObjectiveResource is ResourceType objectiveResource
+                ? UiText.Format(
+                    "ui.expedition.active_objective_gather",
+                    detail.CollectedAmount,
+                    detail.ObjectiveAmount,
+                    ResourceTypeLocalizer.Label(objectiveResource))
+                : UiText.Get("ui.expedition.active_objective_waypoint");
+
+        foreach (Node child in _activeFacts.GetChildren()) child.QueueFree();
+        _activeFacts.AddChild(ExpeditionCompactCard.BuildFactsRow(detail, currentTick));
+
+        foreach (Node child in _activeBadges.GetChildren()) child.QueueFree();
+        _activeBadges.AddChild(new HudStateBadge(
+            HudStateBadge.IconFor(detail.Phase),
+            ExpeditionCompactCard.PhaseText(detail.Phase)));
+
+        foreach (Node child in _activeProgress.GetChildren()) child.QueueFree();
+        _activeProgress.AddChild(
+            new HudProgressBar(detail.Progress(currentTick), showPercent: true));
+
+        // Two captions, and only when they say something. The posture is what the player
+        // configured; the turn reason is the difference between coming home with what you
+        // were sent for and coming home because the food would not have lasted.
+        string posture = UiText.Format(
+            "ui.expedition.active_posture",
+            UiText.Get(active.RetreatPosture switch
+            {
+                ExpeditionRetreatPosture.RetreatAfterSetback => "ui.expedition.posture.retreat",
+                _ => "ui.expedition.posture.continue",
+            }));
+        _activeNote.Text = detail.TurnedOnSupplies
+            ? UiText.Get("ui.expedition.active_turned_on_supplies") + "\n" + posture
+            : posture;
+        _activeNote.TooltipText = UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
     }
 
     private void SelectResourceOpportunity(ResourceOpportunityKind kind)
@@ -510,22 +595,30 @@ public partial class ExpeditionPanel : Control
                     : "ui.expedition.resource_unlock_hint");
             return;
         }
+        // What the player can actually know before they commit: the amount the party is
+        // sent for, what the trip costs the store, and how much of it can come home.
+        //
+        // It used to read "cuesta X; retorna min/partial/max; capacidad Y", plus a
+        // declared duration. Two of those stopped being true: `DEC-0026` deleted the
+        // per-outcome return scale — what comes home is what was picked up — and there is
+        // no duration to promise before departure, because the party arrives when it
+        // finishes walking. Saying nothing about the time is more honest than a number
+        // that means nothing; the estimate exists once they are on the road, and the
+        // panel shows it there.
+        int objectiveAmount = selected.CarryCapacity > 0
+            ? System.Math.Min(selected.MaximumReturn, selected.CarryCapacity)
+            : selected.MaximumReturn;
         _objectiveSummary.Text = selected.State == ResourceOpportunityState.Depleted
             ? UiText.Get("ui.expedition.opportunity_depleted")
             : selected.Reward.Kind == ExpeditionRewardKind.Discovery
-                ? UiText.Format(
-                    "ui.expedition.spirit_trail_summary",
-                    SimulationTimeText.FormatDurationLocalized(selected.DurationTicks))
+                ? UiText.Get("ui.expedition.spirit_trail_summary")
                 : UiText.Format(
-                "ui.expedition.objective_summary",
-                SimulationTimeText.FormatDurationLocalized(selected.DurationTicks),
-                selected.SupplyAmount,
-                UiText.Get(selected.SupplyResource!.Value.ToString()),
-                selected.MinimumReturn,
-                selected.PartialReturn,
-                selected.MaximumReturn,
-                UiText.Get(selected.RewardResource!.Value.ToString()),
-                selected.CarryCapacity);
+                    "ui.expedition.objective_summary",
+                    objectiveAmount,
+                    ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
+                    selected.SupplyAmount,
+                    ResourceTypeLocalizer.Label(selected.SupplyResource!.Value),
+                    selected.CarryCapacity);
     }
 
     private void ConfigureObjectiveButton(
@@ -555,27 +648,6 @@ public partial class ExpeditionPanel : Control
                 : item is { CanDispatch: false }
                     ? UiText.Get("ui.expedition.return_capacity_missing")
                     : string.Empty;
-    }
-
-    private static string DescribePhase(ExpeditionPanelState.ActiveExpeditionItem expedition)
-    {
-        string phaseText = UiText.Get(expedition.Phase switch
-        {
-            ExpeditionPhase.Outbound => "ui.expedition.phase.outbound",
-            ExpeditionPhase.Encounter => "ui.expedition.phase.encounter",
-            ExpeditionPhase.Objective => "ui.expedition.phase.objective",
-            ExpeditionPhase.Retreating => "ui.expedition.phase.retreating",
-            ExpeditionPhase.Returning => "ui.expedition.phase.returning",
-            _ => "ui.expedition.phase.resolved",
-        });
-        if (expedition.EncounterOutcome is not { } outcome) return phaseText;
-        string outcomeText = UiText.Get(outcome switch
-        {
-            ExpeditionEncounterOutcome.FullSuccess => "event.encounter_outcome.full_success",
-            ExpeditionEncounterOutcome.PartialSuccess => "event.encounter_outcome.partial_success",
-            _ => "event.encounter_outcome.setback",
-        });
-        return UiText.Format("ui.expedition.phase_with_outcome", phaseText, outcomeText);
     }
 
     private ExpeditionRetreatPosture SelectedRetreatPosture() => _selectedRetreatPosture;
@@ -719,28 +791,6 @@ public partial class ExpeditionPanel : Control
             _selectedMemberIds.Remove(citizenId);
         }
         Refresh();
-    }
-
-    private static string DescribeTeam(ExpeditionPanelState.ActiveExpeditionItem active) =>
-        string.Join(", ", active.MemberNames);
-
-    private static string DescribeTerritory(ExpeditionPanelState panelState)
-    {
-        if (panelState.TerritoryTargets.Count == 0)
-        {
-            return UiText.Get("ui.expedition.territory_available");
-        }
-        ExpeditionPanelState.TerritoryParcelItem target = panelState.TerritoryTargets[0];
-        return UiText.Format(
-            "ui.expedition.territory_target",
-            target.ParcelId.Value,
-            UiText.Get(target.TerritoryState switch
-            {
-                ParcelTerritoryState.Reconnoitred => "ui.territory.reconnoitred",
-                ParcelTerritoryState.RouteSecured => "ui.territory.route_secured",
-                ParcelTerritoryState.Available => "ui.territory.available",
-                _ => "ui.territory.locked",
-            }));
     }
 
     private static string DescribeExpeditionEligibility(

@@ -27,7 +27,9 @@ public sealed record ExpeditionRailSnapshot(
         int CollectedAmount = 0,
         double PositionX = 0,
         double ObjectiveDistancePx = 0,
-        bool HasTurnedAround = false)
+        bool HasTurnedAround = false,
+        double SuppliesRemaining = 0,
+        ExpeditionTurnaroundReason TurnaroundReason = ExpeditionTurnaroundReason.None)
     {
         public int MemberCount => MemberNames.Count;
 
@@ -42,6 +44,15 @@ public sealed record ExpeditionRailSnapshot(
 
         /// <summary>True when the party was sent for an amount of something.</summary>
         public bool IsGathering => ObjectiveKind == ExpeditionObjectiveKind.Gather;
+
+        /// <summary>
+        /// True when the party turned because going further would have meant not walking
+        /// home fed. A surface that shows a turn has to be able to say <em>why</em>: coming
+        /// back with what you were sent for and coming back because the food ran short are
+        /// not the same outcome, and they used to look identical.
+        /// </summary>
+        public bool TurnedOnSupplies =>
+            TurnaroundReason == ExpeditionTurnaroundReason.SuppliesLow;
 
         /// <summary>
         /// How far out the party is, in whole metres of the route's own scale. Pixels
@@ -71,38 +82,50 @@ public sealed record ExpeditionRailSnapshot(
         }
     }
 
+    /// <summary>
+    /// Projects one expedition. Extracted so the planning panel reads the same item the
+    /// rail card does instead of describing the same party a second time in prose — two
+    /// descriptions of one expedition could disagree, and did.
+    /// </summary>
+    public static Item ItemFor(CityWorld world, Expedition expedition)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(expedition);
+        var memberNames = new List<string>(expedition.MemberIds.Count);
+        foreach (CitizenId memberId in expedition.MemberIds)
+        {
+            Citizen? citizen = world.GetCitizen(memberId);
+            if (citizen is not null) memberNames.Add(citizen.Name);
+        }
+        return new Item(
+            expedition.Id,
+            expedition.DisplayName,
+            expedition.Phase,
+            memberNames,
+            expedition.SupplyResource,
+            expedition.SupplyAmount,
+            expedition.StartTick,
+            expedition.EstimatedArrivalTick,
+            CanCancel: expedition.Phase == ExpeditionPhase.Outbound
+                && world.CurrentTick == expedition.StartTick,
+            expedition.Objective.Kind,
+            expedition.Objective.Resource,
+            expedition.Objective.Amount,
+            expedition.CollectedAmount,
+            expedition.PositionX,
+            expedition.Objective.WaypointDistancePx,
+            expedition.HasTurnedAround,
+            expedition.SuppliesRemaining,
+            expedition.TurnaroundReason);
+    }
+
     public static ExpeditionRailSnapshot From(CityWorld world)
     {
         var active = new List<Item>();
         foreach (Expedition expedition in world.Expeditions.Values)
         {
             if (expedition.Status != ExpeditionStatus.Active) continue;
-
-            var memberNames = new List<string>(expedition.MemberIds.Count);
-            foreach (CitizenId memberId in expedition.MemberIds)
-            {
-                Citizen? citizen = world.GetCitizen(memberId);
-                if (citizen is not null) memberNames.Add(citizen.Name);
-            }
-
-            active.Add(new Item(
-                expedition.Id,
-                expedition.DisplayName,
-                expedition.Phase,
-                memberNames,
-                expedition.SupplyResource,
-                expedition.SupplyAmount,
-                expedition.StartTick,
-                expedition.EstimatedArrivalTick,
-                CanCancel: expedition.Phase == ExpeditionPhase.Outbound
-                    && world.CurrentTick == expedition.StartTick,
-                expedition.Objective.Kind,
-                expedition.Objective.Resource,
-                expedition.Objective.Amount,
-                expedition.CollectedAmount,
-                expedition.PositionX,
-                expedition.Objective.WaypointDistancePx,
-                expedition.HasTurnedAround));
+            active.Add(ItemFor(world, expedition));
         }
 
         return new ExpeditionRailSnapshot(

@@ -20,16 +20,28 @@ public sealed record ExpeditionPanelState(
     IReadOnlyDictionary<BuildingId, string> BuildingDisplayNames,
     IReadOnlyDictionary<BuildingId, string> ProjectDisplayNames)
 {
+    /// <summary>
+    /// The expedition in flight, as the rail sees it plus what the panel adds.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Detail"/> is the rail's own item rather than a copy of its fields, so
+    /// the panel and the card cannot disagree about one party. They used to: the card
+    /// showed objective, depth and supply from the new model while the panel still
+    /// described the old one in prose.
+    /// </remarks>
     public sealed record ActiveExpeditionItem(
-        ExpeditionId Id,
-        string DisplayName,
-        ExpeditionPhase Phase,
+        ExpeditionRailSnapshot.Item Detail,
         ExpeditionRetreatPosture RetreatPosture,
         ExpeditionEncounterOutcome? EncounterOutcome,
-        int StartTick,
-        int EstimatedArrivalTick,
-        IReadOnlyList<CitizenId> MemberIds,
-        IReadOnlyList<string> MemberNames);
+        IReadOnlyList<CitizenId> MemberIds)
+    {
+        public ExpeditionId Id => Detail.Id;
+        public string DisplayName => Detail.DisplayName;
+        public ExpeditionPhase Phase => Detail.Phase;
+        public int StartTick => Detail.StartTick;
+        public int EstimatedArrivalTick => Detail.EstimatedArrivalTick;
+        public IReadOnlyList<string> MemberNames => Detail.MemberNames;
+    }
 
     public sealed record TerritoryParcelItem(
         ParcelId ParcelId,
@@ -66,22 +78,11 @@ public sealed record ExpeditionPanelState(
         {
             if (expedition.Status == ExpeditionStatus.Active)
             {
-                var memberNames = new List<string>(expedition.MemberIds.Count);
-                foreach (CitizenId memberId in expedition.MemberIds)
-                {
-                    Citizen? member = world.GetCitizen(memberId);
-                    memberNames.Add(member?.Name ?? "?");
-                }
                 active = new ActiveExpeditionItem(
-                    expedition.Id,
-                    expedition.DisplayName,
-                    expedition.Phase,
+                    ExpeditionRailSnapshot.ItemFor(world, expedition),
                     expedition.RetreatPosture,
                     expedition.EncounterOutcome,
-                    expedition.StartTick,
-                    expedition.EstimatedArrivalTick,
-                    expedition.MemberIds.ToArray(),
-                    memberNames);
+                    expedition.MemberIds.ToArray());
                 break;
             }
         }

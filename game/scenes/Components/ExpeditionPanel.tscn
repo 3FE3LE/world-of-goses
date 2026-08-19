@@ -4,7 +4,7 @@
 
 [node name="ExpeditionPanel" type="Control"]
 visible = false
-custom_minimum_size = Vector2(600, 560)
+custom_minimum_size = Vector2(600, 0)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -20,9 +20,11 @@ mouse_filter = 1
 script = ExtResource("1_exp")
 
 [node name="Surface" type="PanelContainer" parent="."]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
 grow_horizontal = 2
 grow_vertical = 2
 theme_type_variation = "HudSurface"
@@ -36,6 +38,7 @@ theme_override_constants/margin_bottom = 12
 
 [node name="Layout" type="VBoxContainer" parent="Surface/Margin"]
 layout_mode = 2
+custom_minimum_size = Vector2(576, 0)
 theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Surface/Margin/Layout"]
@@ -48,6 +51,35 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_type_variation = "HudBody"
 text = "Dispatch a reconnaissance."
+autowrap_mode = 3
+
+[node name="ActiveBlock" type="VBoxContainer" parent="Surface/Margin/Layout"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ActiveName" type="Label" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+theme_type_variation = "HudHeader"
+
+[node name="ActiveObjective" type="Label" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+theme_type_variation = "HudBody"
+autowrap_mode = 3
+
+[node name="ActiveFacts" type="MarginContainer" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+
+[node name="ActiveBadges" type="HBoxContainer" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ActiveProgress" type="MarginContainer" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+
+[node name="ActiveNote" type="Label" parent="Surface/Margin/Layout/ActiveBlock"]
+layout_mode = 2
+theme_type_variation = "HudCaption"
 autowrap_mode = 3
 
 [node name="ObjectiveHeader" type="Label" parent="Surface/Margin/Layout"]
@@ -142,7 +174,7 @@ text = "Dispatch"
 [node name="ProspectButton" type="Button" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
-theme_type_variation = "HudButtonSelected"
+theme_type_variation = "HudButton"
 text = "Seek a prospect"
 
 [node name="CancelButton" type="Button" parent="Surface/Margin/Layout"]
