@@ -62,6 +62,16 @@ public enum WorldEventKind
     /// <see cref="ExpeditionStretchOutcome.Discovery"/>.
     /// </remarks>
     ResourceOpportunityDiscovered,
+
+    /// <summary>The ground grew back some of what was taken from it.</summary>
+    /// <remarks>
+    /// The counterpart to the finite outside, and it has to be visible: a player who
+    /// lost an expedition and emptied the store needs to see that there is somewhere
+    /// to start again, not discover it by walking there on a hunch. Emitted at the
+    /// regrowth boundary by <c>CityWorld</c>, once per patch that actually recovered
+    /// something — never for a patch that was already full.
+    /// </remarks>
+    NaturalResourceRegrew,
 }
 
 /// <summary>

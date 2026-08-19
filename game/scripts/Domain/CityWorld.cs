@@ -1399,7 +1399,10 @@ public sealed class CityWorld
         {
             int patchId = NextGroundPatchId();
             var reserves = new int[unitCount];
-            for (int i = 0; i < unitCount; i++) reserves[i] = 2;
+            for (int i = 0; i < unitCount; i++)
+            {
+                reserves[i] = NaturalResourceRegrowth.UnitCapacity;
+            }
             RegisterNaturalResourcePatch(CreateProceduralResourcePatch(
                 patchId,
                 type,
@@ -3639,6 +3642,7 @@ public sealed class CityWorld
     private void ApplyResidentFoodRation()
     {
         SampleEarlyGameDawn();
+        RegrowNaturalResources();
         int ration = Upkeep.FoodPerResidentPerDay(_citizens.Count);
         if (ration <= 0) return;
         if (TryConsumeFood(ration)) return;
@@ -3647,6 +3651,59 @@ public sealed class CityWorld
             WorldEventKind.FoodRationShortfall,
             WorldEventSubject.World("City"),
             amount: _citizens.Count);
+    }
+
+    /// <summary>
+    /// Ground regrowth at the day boundary: what grows, grows back.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A recovery floor and not an income. A regrown unit is a place a citizen can
+    /// walk to and gather from again; nothing reaches the store without the walk. The
+    /// state it prevents is the one a player can reach in the opening having done
+    /// nothing wrong except lose an expedition once: no food, no supplies, no dispatch,
+    /// no food.
+    /// </para>
+    /// <para>
+    /// Deliberately narrow. Only <see cref="NaturalResourceRegrowth.Renews"/> types
+    /// recover, so the wood inside a felled tree and the stone that was picked up stay
+    /// gone, and an exhausted expedition opportunity still never returns. A unit whose
+    /// cell is now under a building or a corridor does not grow either — the same
+    /// question the return path already asks, asked the same way.
+    /// </para>
+    /// </remarks>
+    private void RegrowNaturalResources()
+    {
+        if (!NaturalResourceRegrowth.IsRegrowthDay(_tick)) return;
+        foreach (NaturalResourcePatch patch in _naturalResourcePatches.Values)
+        {
+            if (!NaturalResourceRegrowth.Renews(patch.ResourceType)) continue;
+            if (!_parcels.TryGetValue(patch.ParcelId, out CityParcel? parcel)) continue;
+            NaturalResourcePatch target = patch;
+            bool CanGrowAtUnit(int unitId)
+            {
+                NaturalResourceUnitPosition position = target.UnitPositions[unitId];
+                return FrontageState(
+                    position.GlobalRow(parcel),
+                    position.GlobalFrontageColumn(parcel))
+                    is not (FrontageCellState.ReservedByBuilding
+                        or FrontageCellState.ReservedAsCorridor);
+            }
+            int grown = patch.Regenerate(
+                NaturalResourceRegrowth.AmountPerUnit,
+                NaturalResourceRegrowth.UnitCapacity,
+                CanGrowAtUnit);
+            if (grown <= 0) continue;
+            RaisePatchChanged(patch.Id);
+            // The resource travels in the amount, the way the discovery event carries
+            // its opportunity kind: a typed enum crossing the boundary, so Presentation
+            // picks the translation key and the domain never learns one.
+            _log.Record(
+                _tick,
+                WorldEventKind.NaturalResourceRegrew,
+                WorldEventSubject.World("Ground"),
+                (int)patch.ResourceType);
+        }
     }
 
     /// <summary>

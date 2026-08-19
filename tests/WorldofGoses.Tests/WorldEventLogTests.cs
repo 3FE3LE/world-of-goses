@@ -223,4 +223,21 @@ public class WorldEventLogTests
         }
         Assert.Equal(report.StockAdded, logged);
     }
+
+    [Fact]
+    public void TheChronicleLineForRegrowthNamesTheResource()
+    {
+        // The localized line cannot be exercised here — UiText needs the engine — so
+        // this covers the half that can be: the event carries enough to say what came
+        // back, and the formatter reads the resource out of the amount rather than out
+        // of a subject string somebody would have had to parse.
+        var log = new WorldEventLog();
+        WorldEvent evt = log.Record(
+            1,
+            WorldEventKind.NaturalResourceRegrew,
+            WorldEventSubject.World("Ground"),
+            (int)ResourceType.WildFood);
+
+        Assert.Equal("WildFood grew back nearby", WorldEventTextFormatter.Format(evt));
+    }
 }

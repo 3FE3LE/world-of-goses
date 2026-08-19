@@ -94,6 +94,23 @@ bloquea la huella sólida de cada obstáculo.
 Las reglas completas viven en
 [`frontage-and-corridors.md`](frontage-and-corridors.md).
 
+**Lo que crece vuelve a crecer; lo que se tala o se recoge, no** (`DEC-0030`). En un
+límite lento, la comida silvestre, la fibra vegetal y las ramas regresan a las
+unidades de las que se sacaron, hasta la reserva que el mundo sembró y nunca más allá.
+La madera de un árbol maduro y la piedra que alguien se llevó no vuelven. Es lo que
+cualquiera esperaría de la cosa misma: un arbusto rebrota, un árbol talado no.
+
+Es un **suelo de recuperación, no una renta**. Una unidad recrecida es un sitio al que
+un ciudadano puede volver a caminar para recolectar; nada llega al almacén sin la
+caminata y el trabajo, así que esperar nunca es mejor plan que ir a algún sitio. Lo
+que elimina es un estado alcanzable en la apertura sin haber hecho nada mal salvo
+perder una expedición: sin comida, sin suministros, sin poder despachar, sin comida.
+
+No toca la finitud del exterior. Una **oportunidad** de expedición sigue siendo
+finita y sigue quedándose gastada (`DEC-0029`); lo que sostiene a una ciudad que crece
+sigue siendo andar más lejos. Las bayas junto al muro mantienen vivo a un fundador
+solo; no construyen nada.
+
 ### Apertura territorial acotada
 
 Una ciudad nueva comienza con tres parcelas disponibles dispuestas a lo ancho.

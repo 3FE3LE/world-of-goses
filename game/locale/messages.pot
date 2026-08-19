@@ -511,6 +511,9 @@ msgstr ""
 msgid "event.migrant_arrived"
 msgstr ""
 
+msgid "event.natural_resource_regrew"
+msgstr ""
+
 msgid "event.night_began"
 msgstr ""
 
@@ -3193,10 +3196,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

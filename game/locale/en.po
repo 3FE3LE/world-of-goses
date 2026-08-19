@@ -2408,6 +2408,9 @@ msgstr "{0}: harvest yielded +{1} Food"
 msgid "event.resource_opportunity_discovered"
 msgstr "{0} found a new site: {1}"
 
+msgid "event.natural_resource_regrew"
+msgstr "{0} grew back nearby"
+
 msgid "ui.shelter_storage.capacity"
 msgstr "Founding storage {0}/{1}"
 

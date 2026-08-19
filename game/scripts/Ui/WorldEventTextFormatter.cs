@@ -43,6 +43,7 @@ public static class WorldEventTextFormatter
         WorldEventKind.ResourceOpportunityDiscovered =>
             $"{subjectName} found a new "
                 + $"{ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName} site",
+        WorldEventKind.NaturalResourceRegrew => $"{(ResourceType)amount} grew back nearby",
         _ => subjectName,
     };
 
@@ -98,6 +99,9 @@ public static class WorldEventTextFormatter
             localizedSubject,
             UiText.Get(
                 ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName)),
+        WorldEventKind.NaturalResourceRegrew => UiText.Format(
+            "event.natural_resource_regrew",
+            ResourceTypeLocalizer.Label((ResourceType)amount)),
         _ => localizedSubject,
     };
     }

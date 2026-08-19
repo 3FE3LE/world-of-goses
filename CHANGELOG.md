@@ -16,6 +16,39 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Las bayas vuelven a crecer; el árbol talado no
+
+**2026-08-19** · ciudad · expediciones · schema v39 · 1844 pruebas superadas
+
+Una ciudad podía quedarse encerrada sin haber hecho nada mal salvo perder una
+expedición una vez: sin comida, sin suministros, sin poder despachar, sin comida. Ahora
+el suelo alrededor de la ciudad se recupera en un límite lento — **comida silvestre,
+fibra vegetal y ramas** vuelven a las unidades de las que se sacaron, hasta la reserva
+que el mundo sembró y nunca más allá. La **madera de un árbol maduro y la piedra
+recogida no vuelven**. Es lo que cualquiera esperaría de la cosa misma, así que no
+necesita explicación en la ficción ni en la interfaz más allá de una línea de crónica
+que diga que ocurrió.
+
+Es un **suelo, no una renta**: una unidad recrecida es un sitio al que volver a
+caminar, y nada llega al almacén sin la caminata. Esperar nunca es mejor plan que ir a
+algún sitio, y eso es lo que separa esto de la granja que el pilar rechaza.
+
+No toca la finitud del exterior. Una **oportunidad** de expedición sigue siendo finita
+y sigue quedándose gastada: `DEC-0029` gobierna el sitio al que se manda una
+expedición, y esto gobierna el suelo dentro de las parcelas de la ciudad. Eran dos
+entidades distintas y confundirlas era el error fácil. Las bayas junto al muro
+mantienen vivo a un fundador solo; no construyen nada. Escrito como `DEC-0030`.
+
+`NaturalResourcePatch.Regenerate` existía desde que se escribió el modelo de parcelas,
+`internal`, **sin una sola llamada**, mientras unos tests fijaban lo contrario como
+regla deliberada. Ahora las dos mitades son deliberadas en vez de que una fuera un
+olvido: la del árbol talado sigue en verde sin cambiarla.
+
+Lo que esto **no** arregla, medido: el bucle de expedición sigue gastando fuentes más
+rápido de lo que las abre, y el número no se movió, porque la recuperación renueva
+parcelas y no oportunidades. El suelo de recuperación y el bucle que encoge son dos
+problemas, y este era el primero.
+
 ## El bucle de expedición ya se mide, y lo que mide no es tranquilizador
 
 **2026-08-19** · balance · expediciones · schema v39 · 1837 pruebas superadas

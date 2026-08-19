@@ -397,6 +397,45 @@ A discovery reveals another instance of a resource the city already works, not a
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
 
+## DEC-0030 — What grows grows back; what is felled or mined does not
+
+**Accepted** 2026-08-19 · city, expeditions
+
+The ground around the city recovers on a slow boundary: **wild food, plant fibre and
+branches** return to the units they were taken from, up to the reserve the world
+seeded and never past it. **The wood inside a mature tree and the stone that was
+picked up do not.** The rule is what a person would expect of the thing itself — a
+bush regrows, a felled tree does not — so it needs no explanation in the fiction and
+none in the interface beyond a chronicle line saying it happened.
+
+*Why it does not contradict `DEC-0029`.* That decision governs a **resource
+opportunity**: the place an expedition is sent to. Those are still finite and still
+stay spent, and what keeps a growing city supplied is still walking further to open
+another. This decision governs a **natural resource patch**: the gatherable ground
+inside the city's own parcels. Two different entities, and conflating them was the
+easy mistake here. Berries by the wall keep a lone founder alive; they do not build
+anything.
+
+*Why it is a floor and not an income.* A regrown unit is somewhere a citizen can walk
+to and gather from again. Nothing reaches the store without the walk and the work, so
+waiting is never a better plan than going somewhere. What it removes is a state a
+player could reach in the opening having done nothing wrong except lose an expedition
+once: no food, no supplies, no dispatch, no food. `NaturalResourcePatch.Regenerate`
+had existed since the patch model was written, `internal`, with **no caller** in the
+repository, while tests fixed the opposite as a deliberate rule. Both halves are now
+deliberate rather than one of them being an omission.
+
+*What it does not fix, measured.* The expedition loop still spends sources faster
+than it opens them — three opened against five spent over five consecutive sorties —
+and regrowth does not touch that number, because it renews patches and not
+opportunities. The recovery floor and the shrinking loop are two problems, and this is
+the first one.
+
+The period, the amount per unit and the ceiling are provisional and named once in
+`NaturalResourceRegrowth`. The instrument that tunes them is the loop measurement in
+`EarlyGameMetrics`; the numbers are not repeated in prose here, because a hand-copied
+balance figure is the one that drifts.
+
 ## DEC-0026 — What comes home is what was picked up
 
 **Accepted** 2026-08-18 · expeditions, city

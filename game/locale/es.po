@@ -2563,6 +2563,9 @@ msgstr "{0}: la cosecha produjo +{1} de comida"
 msgid "event.resource_opportunity_discovered"
 msgstr "{0} descubrió un sitio nuevo: {1}"
 
+msgid "event.natural_resource_regrew"
+msgstr "Ha vuelto a crecer {0} en los alrededores"
+
 msgid "ui.shelter_storage.capacity"
 msgstr "Almacén fundacional {0}/{1}"
 

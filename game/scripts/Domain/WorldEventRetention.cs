@@ -28,6 +28,7 @@ public static class WorldEventRetention
         or WorldEventKind.FoodRationShortfall
         or WorldEventKind.ExpeditionEncounterResolved
         or WorldEventKind.ResourceOpportunityDiscovered
+        or WorldEventKind.NaturalResourceRegrew
         or WorldEventKind.WoundSustained
         or WorldEventKind.WoundRecoveryStarted
         or WorldEventKind.WoundRecoveryCompleted
