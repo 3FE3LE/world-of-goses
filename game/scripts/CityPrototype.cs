@@ -944,6 +944,23 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// </summary>
     private void ShowCombatDebugForVisualRegression()
     {
+        // The panel only reads, so the fixture has to give it something to read:
+        // dispatch the authored trail and walk it home, then open the panel on the
+        // finished sortie. A telemetry panel captured with nothing in it passes the
+        // path-gated check without having looked at anything.
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        if (PrepareSpiritTrailVisualFixture(controller, out ExpeditionId expeditionId))
+        {
+            CityWorld world = controller.GetFixtureWorld();
+            int safety = 8000;
+            while (safety-- > 0
+                && world.Expeditions.TryGetValue(expeditionId, out Expedition? expedition)
+                && expedition.Status == ExpeditionStatus.Active)
+            {
+                controller.AdvanceWorldTickForFixture();
+            }
+        }
+
         // Parent to the UI layer so the panel gets a real rect and draws above the
         // HUD. The scene root is not a Control, so anchoring against it yields the
         // panel's minimum size instead of the screen.

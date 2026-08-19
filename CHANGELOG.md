@@ -16,6 +16,41 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una sola expedición, y el fundador aprende de su primera pelea
+
+**2026-08-19** · expediciones · combate · schema v38 · 1832 pruebas superadas
+
+Había **dos** sistemas de expedición. El de la ciudad —el que el jugador despacha— y
+un segundo con dos encuentros y una bifurcación que sólo alcanzaba el panel de
+depuración. Los números que un revisor leía para calibrar los producía una
+orquestación que ningún jugador podía tocar, así que la telemetría auditaba un juego
+paralelo. Se fue.
+
+Lo que el jugador nota: el fundador **vuelve de su primera pelea habiendo aprendido
+del arma que llevaba**. Antes el mundo le escribía salud y condición y nada más; la
+experiencia por técnica resuelta y por encuentro superado existía y sólo se concedía
+en el panel de depuración, es decir nunca en la partida. Ahora una salida describe lo
+que le hizo a cada persona y `CombatExpeditionService` lo escribe — el único escritor
+sobre un `Citizen`, que era lo que la documentación ya afirmaba y no era verdad de
+nadie: el mundo también escribía salud por su cuenta.
+
+De aquel modelo sobrevive la forma, no la orquestación: `ExpeditionMemberResult`
+describe la consecuencia personal, `ExpeditionConsequences` la deriva de la sesión que
+el mundo ya construyó, y `ExpeditionResult` describe la salida entera —profundidad,
+motivo del giro, raciones comidas, lo recogido, lo entregado, la pelea—. El panel de
+depuración **observa** esa descripción y no despacha nada. Su fixture visual pasó de
+capturar un cuadro vacío a caminar una salida real y capturar sus números.
+
+Lo que deliberadamente **no** se inventó: andar sigue sin cansar y sin enseñar
+Supervivencia. La escala anterior cobraba por segmento fijo, y el segmento dejó de
+existir cuando se quitó el techo de distancia; traducirla habría multiplicado la
+fatiga por veinte. Está en cero con el motivo escrito en el código, no en un `TODO`.
+Y un encuentro que nadie mira sigue sin costarle nada a nadie, porque inventar un
+resultado curaría al que salió herido.
+
+El allowlist de frontera arquitectónica pierde una entrada: un panel que sólo lee no
+muta nada.
+
 ## Andar más lejos es lo que abre el mapa
 
 **2026-08-18** · expediciones · ciudad · schema v38 · 1834 pruebas superadas

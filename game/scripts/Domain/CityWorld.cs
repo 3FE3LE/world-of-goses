@@ -46,6 +46,12 @@ public sealed class CityWorld
     private readonly ConstructionSimulation _construction;
     internal readonly Dictionary<ExpeditionId, Expedition> _expeditions = new();
     internal readonly Dictionary<ExpeditionId, CombatSession> _combatSessions = new();
+
+    /// <summary>How many finished expeditions the balance surfaces can look back at.</summary>
+    private const int RetainedExpeditionResults = 8;
+
+    private readonly List<ExpeditionResult> _expeditionResults = new();
+    private readonly CombatExpeditionService _consequences = new();
     internal readonly Dictionary<ResourceOpportunityId, ResourceOpportunity>
         _resourceOpportunities = new();
     internal readonly HashSet<ToolKind> _tools = new();
@@ -103,6 +109,12 @@ public sealed class CityWorld
     public IReadOnlyDictionary<int, CorridorReservation> CorridorReservations =>
         _corridorReservations;
     public IReadOnlyDictionary<ExpeditionId, Expedition> Expeditions => _expeditions;
+
+    /// <summary>
+    /// The last few finished expeditions, oldest first. Diagnostic: read by the
+    /// balance surfaces, never by a gameplay rule.
+    /// </summary>
+    public IReadOnlyList<ExpeditionResult> RecentExpeditionResults => _expeditionResults;
     public IReadOnlyDictionary<ResourceOpportunityId, ResourceOpportunity> ResourceOpportunities =>
         _resourceOpportunities;
     public IReadOnlySet<ToolKind> Tools => _tools;
@@ -487,7 +499,7 @@ public sealed class CityWorld
         Expedition expedition,
         ExpeditionEncounterOutcome outcome)
     {
-        ApplyCombatSessionConsequences(expedition);
+        ApplyExpeditionConsequences(expedition);
         // EG-0: every return path — objective, retreat, failure — funnels
         // through here, so the absence is counted once no matter how the
         // sortie ended. Per member, because a two-person team costs the city
@@ -508,28 +520,51 @@ public sealed class CityWorld
         }
     }
 
-    private void ApplyCombatSessionConsequences(Expedition expedition)
+    /// <summary>
+    /// Describes what the sortie did to the people who went, writes it back through
+    /// the single writer, and keeps the description for the balance surfaces.
+    /// </summary>
+    /// <remarks>
+    /// One place, whatever the route: the world used to write health and condition
+    /// here itself while a second orchestration wrote experience somewhere else, so
+    /// "the only writer on a Citizen" was true of neither. `CombatExpeditionService`
+    /// is now the only one, and it receives the same per-member description the
+    /// telemetry prints.
+    /// </remarks>
+    private void ApplyExpeditionConsequences(Expedition expedition)
     {
-        if (!_combatSessions.TryGetValue(expedition.Id, out CombatSession? session)) return;
-        var statistics = StatisticsBalanceConfig.Default;
-        foreach (CombatantState combatant in session.Party)
+        _combatSessions.TryGetValue(expedition.Id, out CombatSession? session);
+        IReadOnlyList<ExpeditionMemberResult> members = ExpeditionConsequences.For(session);
+        if (members.Count > 0)
         {
-            if (combatant.CitizenId is not CitizenId citizenId
-                || !_citizens.TryGetValue(citizenId, out Citizen? citizen))
+            var party = new List<Citizen>(expedition.MemberIds.Count);
+            foreach (CitizenId memberId in expedition.MemberIds)
             {
-                continue;
+                if (_citizens.TryGetValue(memberId, out Citizen? member)) party.Add(member);
             }
-            ConditionFactorBreakdown condition = CombatConditionFactor.Derive(
-                combatant.CurrentHealth,
-                combatant.MaxHealth,
-                combatant.Fatigue,
-                combatant.Injuries,
-                statistics,
-                CombatBalanceConfig.Default);
-            citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
-                combatant.CurrentHealth,
-                condition.Value,
-                statistics));
+            _consequences.ApplyResult(party, members);
+        }
+        RecordExpeditionResult(expedition, session, members);
+    }
+
+    /// <summary>
+    /// Keeps the last few finished expeditions for the balance surfaces to read.
+    /// Bounded and not persisted: it is a description of what just happened, and a
+    /// reloaded world re-derives one rather than restoring a stale copy.
+    /// </summary>
+    private void RecordExpeditionResult(
+        Expedition expedition,
+        CombatSession? session,
+        IReadOnlyList<ExpeditionMemberResult> members)
+    {
+        _expeditionResults.Add(ExpeditionResult.From(
+            expedition,
+            session,
+            _tick - expedition.StartTick,
+            members));
+        while (_expeditionResults.Count > RetainedExpeditionResults)
+        {
+            _expeditionResults.RemoveAt(0);
         }
     }
 

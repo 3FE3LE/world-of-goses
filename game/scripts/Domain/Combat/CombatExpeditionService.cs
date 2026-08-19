@@ -5,9 +5,9 @@ using System.Collections.Generic;
 namespace WorldofGoses.Domain.Combat;
 
 /// <summary>
-/// Application seam for the combat expedition slice. It orchestrates the three
-/// steps the presentation layer needs — prepare, run, apply — and is the ONLY
-/// place that writes consequences back onto a persistent
+/// Application seam for combat consequences. It prepares a citizen into a
+/// combatant and writes an expedition's results back, and is the ONLY
+/// place that writes consequences onto a persistent
 /// <see cref="Citizen"/>. A scene calls this; a scene never mutates a citizen.
 ///
 /// <para>
@@ -21,7 +21,6 @@ public sealed class CombatExpeditionService
 {
     private readonly CitizenStatisticsService _statistics;
     private readonly CompetencyLevelCurve _curve;
-    private readonly ExpeditionRun _run;
     private readonly StatisticsBalanceConfig _stats;
     private readonly CombatBalanceConfig _combat;
 
@@ -35,12 +34,6 @@ public sealed class CombatExpeditionService
         _combat.Validate();
         _statistics = new CitizenStatisticsService(_stats);
         _curve = new CompetencyLevelCurve(_stats, _combat);
-        var statuses = new StatusResolver(_combat);
-        var resolver = new TechniqueResolver(
-            new DefensiveStatisticsCalculator(_stats),
-            statuses,
-            _combat);
-        _run = new ExpeditionRun(resolver, statuses, _combat);
     }
 
     /// <summary>
@@ -213,23 +206,12 @@ public sealed class CombatExpeditionService
         _ => _combat.CitizenShortAttackRange,
     };
 
-    /// <summary>Prepares, runs and returns the result without touching the citizens.</summary>
-    public ExpeditionRunResult Run(
-        IReadOnlyList<Citizen> members,
-        ExpeditionRunPlan plan,
-        double citySupportFactor = 1.0)
-    {
-        ArgumentNullException.ThrowIfNull(members);
-        ArgumentNullException.ThrowIfNull(plan);
-        var party = new List<CombatantState>(members.Count);
-        foreach (Citizen citizen in members) party.Add(PrepareMember(citizen, citySupportFactor));
-        return _run.Run(party, plan);
-    }
-
     /// <summary>
-    /// Writes the run's consequences onto the persistent citizens: health, the
+    /// Writes an expedition's consequences onto the persistent citizens: health, the
     /// derived condition including fatigue and injuries, weapon competency
     /// experience with its level re-derived from the curve, and Survival experience.
+    /// The only writer on a persistent <see cref="Citizen"/>, whichever expedition
+    /// produced the results.
     ///
     /// <para>
     /// Identity, competencies and equipment are preserved: nothing here replaces a
@@ -238,15 +220,15 @@ public sealed class CombatExpeditionService
     /// </summary>
     public void ApplyResult(
         IReadOnlyList<Citizen> members,
-        ExpeditionRunResult result)
+        IReadOnlyList<ExpeditionMemberResult> results)
     {
         ArgumentNullException.ThrowIfNull(members);
-        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(results);
 
         var byId = new Dictionary<int, Citizen>();
         foreach (Citizen citizen in members) byId[citizen.Id.Value] = citizen;
 
-        foreach (ExpeditionMemberResult member in result.Members)
+        foreach (ExpeditionMemberResult member in results)
         {
             if (!byId.TryGetValue(member.CitizenId.Value, out Citizen? citizen)) continue;
 

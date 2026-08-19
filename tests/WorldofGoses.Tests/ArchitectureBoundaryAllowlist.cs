@@ -126,10 +126,12 @@ public static class ArchitectureBoundaryAllowlist
     /// closed the production paths: every gameplay command goes
     /// through <c>CityGameSession</c>, and visual-regression fixtures
     /// reach the world only through the controller's <c>internal</c>
-    /// fixture methods. The entries below are the two fixture scenes
-    /// that still author their own citizens / buildings by hand and
-    /// therefore trip the mutator pattern. Closing them is fixture-seam
-    /// work that belongs to a future slice.
+    /// fixture methods. The entry below is the one fixture scene that
+    /// still authors its own citizens / buildings by hand and therefore
+    /// trips the mutator pattern. Closing it is fixture-seam work that
+    /// belongs to a future slice. The combat debug panel left this list
+    /// when it stopped equipping a party of its own (#61): a panel that
+    /// only reads the world mutates nothing.
     /// </summary>
     public static IReadOnlyCollection<string> PresentationEntityMutator { get; } =
         new[]
@@ -141,13 +143,6 @@ public static class ArchitectureBoundaryAllowlist
             // production. Closing the seam is fixture-seam extraction
             // that lives behind a future slice.
             "game/scripts/CityPrototype.cs",
-
-            // game/scripts/CombatDebugPanel.cs — debug-only combat
-            // trigger that equips the picked party through direct
-            // entity mutation before running the deterministic
-            // resolver. Closing the seam is fixture-seam extraction
-            // that lives behind a future slice.
-            "game/scripts/CombatDebugPanel.cs",
         };
 
     /// <summary>

@@ -8,121 +8,75 @@ using Xunit;
 namespace WorldofGoses.Tests.Combat;
 
 /// <summary>
-/// Roadmap Fase 7 and the slice's definition of done: three persistent citizens
-/// depart, fight twice, choose a route and come home with consequences written back
-/// onto the same people. No scene is involved in any of it.
+/// The slice's definition of done, re-aimed at the city's own expedition now that
+/// the second orchestration is gone (#61): a real citizen departs on a real sortie,
+/// fights the encounter the world built, and comes home with consequences written
+/// back onto the same person by the one writer.
+///
+/// <para>
+/// The tests that are about <em>what a consequence does to a person</em> talk to
+/// <see cref="CombatExpeditionService.ApplyResult"/> directly, because that is where
+/// the rule lives. Driving a three-person party through the world to assert a
+/// learning tier would have tested the road instead of the rule — and the world only
+/// observes a fight for a solo founder anyway.
+/// </para>
 /// </summary>
 public sealed class CombatExpeditionSliceTests
 {
     [Fact]
-    public void ThreeCitizens_CompleteTheFullCircuit()
+    public void TheFoundersOwnExpeditionWritesConsequencesBackOntoThem()
     {
-        List<Citizen> party = Party();
-        var service = new CombatExpeditionService();
+        CityWorld world = NewArmedFounderWorld();
+        WeaponFamily family = world.Hero!.EquipmentLoadout.Weapon!.Family;
+        ExpeditionId id = DispatchSpiritTrail(world);
 
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.SafeRoute));
+        TestHelpers.AdvanceUntilExpeditionSettles(world, id, safetyTicks: 40000);
 
-        Assert.Equal(3, result.Members.Count);
-        // Two encounters attempted unless the first one already ended the run.
-        Assert.InRange(result.EncounterOutcomes.Count, 1, 2);
-        Assert.Equal(result.EncounterOutcomes.Count, result.CombatLogs.Count);
-        Assert.All(result.CombatLogs, log => Assert.NotEmpty(log));
-        Assert.All(result.Members, member => Assert.True(member.Fatigue > 0));
-    }
-
-    [Fact]
-    public void SafeRoute_AndShortRoute_ProduceDifferentResults()
-    {
-        List<Citizen> safeParty = Party();
-        List<Citizen> shortParty = Party();
-        var service = new CombatExpeditionService();
-
-        ExpeditionRunResult safe = service.Run(
-            safeParty, Plan(safeParty, ExpeditionRoute.SafeRoute));
-        ExpeditionRunResult risky = service.Run(
-            shortParty, Plan(shortParty, ExpeditionRoute.ShortRoute));
-
-        // The route must change at least one of composition, fatigue, supplies,
-        // reward or return risk. It changes several, so the choice is legible.
-        Assert.NotEqual(safe.ConsumedSupplies, risky.ConsumedSupplies);
-        Assert.True(TotalFatigue(risky) > TotalFatigue(safe));
-        Assert.NotEqual(safe.Route, risky.Route);
-        Assert.NotEqual(safe.DiscoveredRouteState, risky.DiscoveredRouteState);
-    }
-
-    [Fact]
-    public void HealthPersistsBetweenTheTwoEncounters()
-    {
-        List<Citizen> party = Party();
-        var service = new CombatExpeditionService();
-
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.SafeRoute));
-
-        // Only meaningful when the party actually reached the second encounter.
-        if (result.EncounterOutcomes.Count < 2) return;
-
-        IReadOnlyList<CombatLogEntry> first = result.CombatLogs[0];
-        IReadOnlyList<CombatLogEntry> second = result.CombatLogs[1];
-        double takenInFirst = DamageTakenByParty(first);
-        Assert.True(takenInFirst > 0, "The first encounter should have cost the party something.");
-
-        // Health is never silently restored between encounters: the party enters the
-        // second encounter already worn down. Asserted on the aggregate because
-        // seeded targeting decides who personally took the hits.
-        Assert.NotEmpty(second);
-        double remaining = result.Members.Sum(member => member.RemainingHealth);
-        double capacity = result.Members.Sum(member => member.MaxHealth);
+        Citizen founder = world.Hero!;
+        // Condition is derived from persistent causes, so a founder who fought has a
+        // resolved one rather than the neutral placeholder.
+        Assert.True(founder.CurrentHealthAndCondition.IsResolved);
+        // The fight taught them something, and it landed on the weapon they carried.
         Assert.True(
-            remaining < capacity,
-            $"The party should return worn: {remaining:0.#} of {capacity:0.#}.");
+            founder.WeaponCompetencies.ContainsKey(family),
+            $"the founder should have recorded competency for {family}.");
+        Assert.True(founder.WeaponCompetencies[family].Experience > 0);
     }
 
     [Fact]
-    public void InjuriesAndFatiguePersistOntoTheCitizensAfterReturning()
+    public void AFinishedExpeditionDescribesItself()
     {
-        List<Citizen> party = Party();
-        var service = new CombatExpeditionService();
+        CityWorld world = NewArmedFounderWorld();
+        ExpeditionId id = DispatchSpiritTrail(world);
 
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.ShortRoute));
-        service.ApplyResult(party, result);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, id, safetyTicks: 40000);
 
-        Assert.Contains(result.Members, member => member.Injuries.Count > 0);
-        foreach (Citizen citizen in party)
-        {
-            // Condition is derived from persistent causes, so a hurt, tired citizen
-            // comes home measurably worse than neutral.
-            Assert.True(citizen.CurrentHealthAndCondition.IsResolved);
-            Assert.True(citizen.CurrentHealthAndCondition.ConditionFactor < 1.0);
-        }
+        ExpeditionResult result =
+            world.RecentExpeditionResults.Single(item => item.Id == id);
+        Assert.Equal(ExpeditionStatus.Returned, result.Status);
+        Assert.True(result.ElapsedTicks > 0);
+        Assert.True(result.DepthReachedPx > 0, "a sortie that walked has a depth.");
+        // The observable encounter produces both an outcome and per-member state, so
+        // what the city wrote back and what a reviewer reads are the same numbers.
+        Assert.NotNull(result.EncounterOutcome);
+        Assert.NotEmpty(result.Members);
+        Assert.NotEmpty(result.CombatLog);
     }
 
     [Fact]
-    public void CitizensKeepTheirIdentityCompetenciesAndEquipmentAfterTheExpedition()
+    public void OnlyTheLastFewResultsAreKept()
     {
-        List<Citizen> party = Party();
-        var ids = party.Select(citizen => citizen.Id.Value).ToList();
-        var weapons = party
-            .Select(citizen => citizen.EquipmentLoadout.Weapon!.Family)
-            .ToList();
-        var service = new CombatExpeditionService();
+        CityWorld world = NewArmedFounderWorld();
+        ExpeditionId id = DispatchSpiritTrail(world);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, id, safetyTicks: 40000);
 
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.SafeRoute));
-        service.ApplyResult(party, result);
-
-        Assert.Equal(ids, party.Select(citizen => citizen.Id.Value).ToList());
-        Assert.Equal(weapons, party.Select(c => c.EquipmentLoadout.Weapon!.Family).ToList());
-        foreach (Citizen citizen in party)
-        {
-            WeaponFamily family = citizen.EquipmentLoadout.Weapon!.Family;
-            Assert.True(
-                citizen.WeaponCompetencies.ContainsKey(family),
-                $"{citizen.Name} should have recorded competency for {family}.");
-            Assert.True(citizen.GetExperience(CompetencyId.Survival) > 0);
-        }
+        // Bounded on purpose: this is a description of what just happened, not a
+        // journal. The chronicle owns history.
+        Assert.InRange(world.RecentExpeditionResults.Count, 1, 8);
     }
 
     [Fact]
-    public void ExperienceIsGranted_AndRespectsTheThreeLearningTiers()
+    public void ApplyResultGrantsExperienceRespectingTheThreeLearningTiers()
     {
         // Every member here is Kovari on the bare vertex, so their expression is
         // Fracture — Body wins the three-way tie. The Kovari vertex also reaches
@@ -136,8 +90,7 @@ public sealed class CombatExpeditionSliceTests
 
         Assert.Equal(PhysicalExpression.Fracture, natural.CombatNature.PhysicalExpression);
 
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.SafeRoute));
-        service.ApplyResult(party, result);
+        service.ApplyResult(party, party.ConvertAll(citizen => MemberResult(citizen)));
 
         double naturalXp = natural.WeaponCompetencies[WeaponFamily.Hammer].Experience;
         double familiarXp = familiar.WeaponCompetencies[WeaponFamily.Mace].Experience;
@@ -153,22 +106,37 @@ public sealed class CombatExpeditionSliceTests
     }
 
     [Fact]
-    public void SameSeed_ProducesAnIdenticalExpeditionResult()
+    public void ApplyResultKeepsIdentityCompetenciesAndEquipment()
     {
-        List<Citizen> firstParty = Party();
-        List<Citizen> secondParty = Party();
+        List<Citizen> party = Party();
+        var ids = party.Select(citizen => citizen.Id.Value).ToList();
+        var weapons = party.Select(citizen => citizen.EquipmentLoadout.Weapon!.Family).ToList();
         var service = new CombatExpeditionService();
 
-        ExpeditionRunResult first = service.Run(
-            firstParty, Plan(firstParty, ExpeditionRoute.ShortRoute, seed: 4242));
-        ExpeditionRunResult repeat = service.Run(
-            secondParty, Plan(secondParty, ExpeditionRoute.ShortRoute, seed: 4242));
+        service.ApplyResult(party, party.ConvertAll(citizen => MemberResult(citizen)));
 
-        Assert.Equal(first.ReachedDestination, repeat.ReachedDestination);
-        Assert.Equal(first.EncounterOutcomes, repeat.EncounterOutcomes);
-        Assert.Equal(
-            first.Members.Select(member => member.RemainingHealth).ToList(),
-            repeat.Members.Select(member => member.RemainingHealth).ToList());
+        Assert.Equal(ids, party.Select(citizen => citizen.Id.Value).ToList());
+        Assert.Equal(weapons, party.Select(c => c.EquipmentLoadout.Weapon!.Family).ToList());
+    }
+
+    [Fact]
+    public void AHurtTiredCitizenComesHomeMeasurablyWorseThanNeutral()
+    {
+        List<Citizen> party = Party();
+        var service = new CombatExpeditionService();
+
+        service.ApplyResult(
+            party,
+            party.ConvertAll(citizen => MemberResult(
+                citizen,
+                fatigue: 30,
+                injuries: new[] { InjuryKind.OpenWound })));
+
+        foreach (Citizen citizen in party)
+        {
+            Assert.True(citizen.CurrentHealthAndCondition.IsResolved);
+            Assert.True(citizen.CurrentHealthAndCondition.ConditionFactor < 1.0);
+        }
     }
 
     [Fact]
@@ -183,37 +151,44 @@ public sealed class CombatExpeditionSliceTests
         Assert.Contains("weapon", error.Message);
     }
 
-    [Fact]
-    public void TelemetryCarriesEveryMandatoryFieldFromTheDomain()
+    /// <summary>
+    /// A world whose founder carries a real weapon, with the opening opportunities
+    /// seeded and the night driven to dawn so a sortie can leave.
+    /// </summary>
+    internal static CityWorld NewArmedFounderWorld()
     {
-        List<Citizen> party = Party();
-        var service = new CombatExpeditionService();
+        var world = new CityWorld();
+        FounderOnboardingResult onboarding = new(
+            LineageId.Kovari,
+            ElementalAffinity.Earth,
+            CubeScoring.ComputeCubeVertex(LineageId.Kovari),
+            FounderNarrativeMemory.Empty);
+        CitizenProfile profile = CitizenProfile.CreateFounder(onboarding, GenderId.Feminine);
+        (WeaponFamily chosen, _) = NaturalWeaponFamilies.For(
+            CubeExpression.Derive(onboarding.CubeProfile));
+        Assert.True(world.TryCreateHero(new HeroCreationRequest(
+            "Founder",
+            profile,
+            profile.Gender,
+            onboarding,
+            MaterializedWeaponFamily: chosen)).IsSuccess);
+        world.SeedStartingForests();
+        world.SeedStartingOpportunities();
+        ExpeditionCombatSessionIntegrationTests.DriveNightToDawn(world);
+        return world;
+    }
 
-        ExpeditionRunResult result = service.Run(party, Plan(party, ExpeditionRoute.SafeRoute));
-        TechniqueResolution resolution = result.CombatLogs
-            .SelectMany(log => log)
-            .Where(entry => entry.Resolution is not null)
-            .Select(entry => entry.Resolution!)
-            .First();
-
-        Assert.True(resolution.PhysicalChannelPower > 0);
-        Assert.True(resolution.ElementalChannelPower > 0);
-        Assert.True(resolution.PhysicalCoefficient >= 0);
-        Assert.True(resolution.ElementalCoefficient >= 0);
-        Assert.Equal(
-            resolution.PhysicalChannelPower * resolution.PhysicalCoefficient,
-            resolution.PhysicalContribution,
-            6);
-        Assert.Equal(
-            resolution.ElementalChannelPower * resolution.ElementalCoefficient,
-            resolution.ElementalContribution,
-            6);
-        Assert.Equal(
-            resolution.PhysicalContribution + resolution.ElementalContribution,
-            resolution.RawTechniqueResult,
-            6);
-        Assert.True(resolution.FinalResult >= 0);
-        Assert.NotNull(resolution.AppliedStatuses);
+    /// <summary>Dispatches the authored opening route, the one the world observes.</summary>
+    internal static ExpeditionId DispatchSpiritTrail(CityWorld world)
+    {
+        ResourceOpportunity opportunity = world.ResourceOpportunities.Values.Single(
+            item => item.Kind == ResourceOpportunityKind.SpiritTrailSearch);
+        ExpeditionStartResult started = world.StartResourceExpedition(
+            opportunity.Id,
+            new[] { world.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        Assert.True(started.IsSuccess, started.Outcome.ToString());
+        return started.ExpeditionId!.Value;
     }
 
     internal static List<Citizen> Party() => new()
@@ -242,32 +217,26 @@ public sealed class CombatExpeditionSliceTests
         return citizen;
     }
 
-    internal static ExpeditionRunPlan Plan(
-        IReadOnlyList<Citizen> party,
-        ExpeditionRoute route,
-        ulong seed = 2026)
-    {
-        var plans = new Dictionary<string, CombatantPlan>();
-        foreach (Citizen citizen in party)
-        {
-            plans[$"citizen.{citizen.Id.Value}"] =
-                new CombatantPlan(0, Array.Empty<string>(), null, RetreatWhenBelowThreshold: false);
-        }
-        return new ExpeditionRunPlan(
-            party.Select(citizen => citizen.Id).ToList(),
-            plans,
-            route,
-            Supplies: 6,
-            Seed: seed);
-    }
-
-    private static double TotalFatigue(ExpeditionRunResult result) =>
-        result.Members.Sum(member => member.Fatigue);
-
-    private static double DamageTakenByParty(IReadOnlyList<CombatLogEntry> log) =>
-        log.Where(entry =>
-                entry.Resolution is not null
-                && entry.TargetId is not null
-                && entry.TargetId.StartsWith("citizen.", StringComparison.Ordinal))
-            .Sum(entry => entry.Resolution!.FinalResult);
+    /// <summary>
+    /// One member's consequence, hand-built. Health is expressed on the combat scale
+    /// the real result uses, so <c>ApplyResult</c> is exercised through the same
+    /// ratio arithmetic the world goes through.
+    /// </summary>
+    internal static ExpeditionMemberResult MemberResult(
+        Citizen citizen,
+        double weaponExperience = 40,
+        double fatigue = 0,
+        IReadOnlyList<InjuryKind>? injuries = null) =>
+        new(
+            citizen.Id,
+            citizen.Name,
+            Survived: true,
+            Incapacitated: false,
+            RemainingHealth: 80,
+            MaxHealth: 100,
+            Fatigue: fatigue,
+            Injuries: injuries ?? Array.Empty<InjuryKind>(),
+            WeaponFamily: citizen.EquipmentLoadout.Weapon!.Family,
+            WeaponExperience: weaponExperience,
+            SurvivalExperience: 0);
 }

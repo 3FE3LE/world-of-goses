@@ -22,10 +22,25 @@ El jugador la configura; no la pilota.
 | Estado y fases | `Expedition` (`ExpeditionPhase`, `ExpeditionStatus`) |
 | Avance del viaje | `Travel.PositionX`, derivado del reloj de mundo |
 | Encuentro | `CombatSession` propiedad de `CityWorld` |
-| Consecuencias sobre personas | `CombatExpeditionService` (único escritor) |
+| Consecuencias por miembro | `ExpeditionConsequences` describe, `CombatExpeditionService` escribe |
+| Descripción de una salida terminada | `ExpeditionResult` (diagnóstica, no persistida) |
 | Reglas de oportunidad/ruta | `ResourceExpeditionRules` |
 | Presentación del camino | `ExpeditionPathRenderer` + `ExpeditionPathComposition` + `ExpeditionPathCamera` |
 | Vista | `ExpeditionLiveView`, `ExpeditionStage`, `ExpeditionRail` |
+
+**Hay un solo sistema de expediciones.** Existió un segundo —dos encuentros, una
+bifurcación y un resultado por miembro— que sólo alcanzaba el panel de depuración,
+así que los números que un revisor leía los producía una orquestación que ningún
+jugador podía tocar. La forma correcta de aquel modelo sobrevive y la orquestación
+no: `ExpeditionMemberResult` describe lo que una salida le hizo a una persona,
+`ExpeditionConsequences` lo deriva de la sesión que el mundo ya construyó, y
+`CombatExpeditionService.ApplyResult` es quien lo escribe — el único que escribe
+sobre un `Citizen`, que antes era verdad de nadie porque el mundo también escribía
+salud por su cuenta. `ExpeditionRoute` y `ExpeditionRouteProfile` se conservan como
+datos sin llamador: son la semilla del sistema de rutas con bifurcaciones.
+
+El panel de depuración **observa**: lee expediciones activas y las últimas
+terminadas, y no despacha ni resuelve nada.
 
 ## Cadena de fases
 
@@ -81,14 +96,12 @@ es un juicio y no un límite. Cada paso hacia afuera se paga dos veces —uno pa
 darlo y otro para deshacerlo—, y eso es lo que hace de la profundidad una
 decisión.
 
-**Medido hoy, el mecanismo está holgado**: una salida de madera se come 0,072 de
-la única ración que lleva, volver desde la profundidad máxima de la ruta cuesta
-0,025, y esa ración daría para una profundidad **32 veces mayor** que la que la
-ruta permite. De doce corridas, once volvieron por agotar la ruta y ninguna por
-comida. El límite real sigue siendo la profundidad de la ruta; para que la comida
-apriete hace falta que las rutas sean mucho más profundas o que la ración sea una
-comida en vez de un día. `ExpeditionSupplyTests` fija ese hecho, así que el día
-que cambie se ve.
+**El mecanismo está holgado, y medirlo va antes de apretarlo.** El objetivo se
+cumple mucho antes de que la comida tenga algo que decir, así que en la práctica
+se vuelve por haber conseguido lo que se buscaba y casi nunca por hambre. Para que
+la ración apriete hacen falta rutas mucho más profundas o una ración que sea una
+comida en vez de un día — decisión de balance, y de las que no se toman a ojo.
+`ExpeditionSupplyTests` fija el hecho, así que el día que cambie se ve.
 
 Todavía no ocurre: el suministro reservado se compromete entero al volver, así que
 lo que no se comió no regresa a la ciudad.

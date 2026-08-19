@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using WorldofGoses.Domain;
@@ -13,6 +12,12 @@ namespace WorldofGoses.Tests.Combat;
 /// Proves the mandatory telemetry is complete and comes from the domain. Also
 /// writes the two required textual captures to the test output so a reviewer can
 /// read a real technique breakdown and a real expedition result.
+///
+/// <para>
+/// Both captures now come from an expedition the player could actually dispatch
+/// (#61). While a second orchestration existed, this file printed numbers produced
+/// by a model no player ever reached, which is the one thing an audit must not do.
+/// </para>
 /// </summary>
 public sealed class CombatTelemetryTests
 {
@@ -23,13 +28,9 @@ public sealed class CombatTelemetryTests
     [Fact]
     public void TechniqueTelemetry_NamesEveryMandatoryField()
     {
-        List<Citizen> party = CombatExpeditionSliceTests.Party();
-        var service = new CombatExpeditionService();
-        ExpeditionRunResult result = service.Run(
-            party, CombatExpeditionSliceTests.Plan(party, ExpeditionRoute.SafeRoute));
+        ExpeditionResult result = RunASortie();
 
-        TechniqueResolution resolution = result.CombatLogs
-            .SelectMany(log => log)
+        TechniqueResolution resolution = result.CombatLog
             .Where(entry => entry.Resolution is not null)
             .Select(entry => entry.Resolution!)
             .First();
@@ -62,31 +63,29 @@ public sealed class CombatTelemetryTests
     [Fact]
     public void ExpeditionTelemetry_NamesEveryMandatoryField()
     {
-        List<Citizen> party = CombatExpeditionSliceTests.Party();
-        var service = new CombatExpeditionService();
-        ExpeditionRunResult result = service.Run(
-            party, CombatExpeditionSliceTests.Plan(party, ExpeditionRoute.ShortRoute));
-        service.ApplyResult(party, result);
+        ExpeditionResult result = RunASortie();
 
         string text = CombatTelemetryText.Describe(result);
         _output.WriteLine(text);
 
         foreach (string field in new[]
         {
-            "route",
-            "consumedSupplies",
-            "encounterOutcomes",
-            "acquiredResources",
+            "turnedBackBecause",
+            "depthReachedPx",
+            "elapsedTicks",
+            "rationsConsumed",
+            "collected",
+            "delivered",
+            "encounterOutcome",
             "injuries",
             "weaponExperience",
             "survivalExperience",
             "fatigue",
-            "discoveredRoute",
         })
         {
             Assert.Contains(field, text);
         }
-        Assert.Equal(3, result.Members.Count);
+        Assert.NotEmpty(result.Members);
     }
 
     [Fact]
@@ -114,16 +113,11 @@ public sealed class CombatTelemetryTests
     [Fact]
     public void WritesTheTextualCapturesForReview()
     {
-        List<Citizen> party = CombatExpeditionSliceTests.Party();
-        var service = new CombatExpeditionService();
-        ExpeditionRunResult result = service.Run(
-            party, CombatExpeditionSliceTests.Plan(party, ExpeditionRoute.ShortRoute, seed: 2026));
-        service.ApplyResult(party, result);
+        ExpeditionResult result = RunASortie();
 
         var text = new System.Text.StringBuilder();
         text.AppendLine("=== TECHNIQUE TELEMETRY (first resolution) ===");
-        TechniqueResolution first = result.CombatLogs
-            .SelectMany(log => log)
+        TechniqueResolution first = result.CombatLog
             .Where(entry => entry.Resolution is not null)
             .Select(entry => entry.Resolution!)
             .First();
@@ -137,5 +131,17 @@ public sealed class CombatTelemetryTests
         _output.WriteLine(text.ToString());
 
         Assert.True(File.Exists(path));
+    }
+
+    /// <summary>
+    /// One real sortie, dispatched and walked home. Deterministic from the world's
+    /// own seed, so every capture in this file is reproducible.
+    /// </summary>
+    private static ExpeditionResult RunASortie()
+    {
+        CityWorld world = CombatExpeditionSliceTests.NewArmedFounderWorld();
+        ExpeditionId id = CombatExpeditionSliceTests.DispatchSpiritTrail(world);
+        TestHelpers.AdvanceUntilExpeditionSettles(world, id, safetyTicks: 40000);
+        return world.RecentExpeditionResults.Single(result => result.Id == id);
     }
 }

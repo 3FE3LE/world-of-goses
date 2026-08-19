@@ -9,7 +9,7 @@ namespace WorldofGoses.Presentation;
 
 /// <summary>
 /// Formats the combat domain's own telemetry. It reads
-/// <see cref="TechniqueResolution"/> and <see cref="ExpeditionRunResult"/> and
+/// <see cref="TechniqueResolution"/> and <see cref="ExpeditionResult"/> and
 /// recomputes nothing: every number printed here was produced by the domain, which
 /// is what makes the output an audit rather than a second opinion.
 ///
@@ -70,21 +70,34 @@ public static class CombatTelemetryText
     }
 
     /// <summary>The whole expedition, including per-member consequences.</summary>
-    public static string Describe(ExpeditionRunResult result)
+    public static string Describe(ExpeditionResult result)
     {
         var text = new StringBuilder();
-        text.Append("EXPEDITION  route=").Append(result.Route)
-            .Append("  reachedDestination=").Append(result.ReachedDestination ? "yes" : "no")
+        text.Append("EXPEDITION ").Append(result.DisplayName)
+            .Append("  id=").Append(result.Id.Value.ToString(Invariant))
+            .Append("  ").Append(result.Status).Append('\n');
+        text.Append("  turnedBackBecause   ").Append(result.TurnaroundReason).Append('\n');
+        Row(text, "depthReachedPx", result.DepthReachedPx);
+        text.Append("  elapsedTicks        ")
+            .Append(result.ElapsedTicks.ToString(Invariant)).Append('\n');
+        Row(text, "rationsConsumed", result.RationsConsumed);
+        text.Append("  collected           ")
+            .Append(result.Collected.ToString(Invariant))
+            .Append(result.Resource is ResourceType resource
+                ? " " + resource.ToString()
+                : string.Empty)
             .Append('\n');
-        text.Append("  routeDecision       ").Append(result.Route).Append('\n');
-        text.Append("  discoveredRoute     ").Append(result.DiscoveredRouteState).Append('\n');
-        text.Append("  consumedSupplies    ")
-            .Append(result.ConsumedSupplies.ToString(Invariant)).Append('\n');
-        text.Append("  encounterOutcomes   ")
-            .Append(string.Join(", ", result.EncounterOutcomes)).Append('\n');
-        text.Append("  acquiredResources   ")
-            .Append(DescribeResources(result.AcquiredResources)).Append('\n');
+        text.Append("  delivered           ")
+            .Append(result.Delivered?.ToString(Invariant) ?? "none").Append('\n');
+        text.Append("  encounterOutcome    ")
+            .Append(result.EncounterOutcome?.ToString() ?? "none").Append('\n');
 
+        if (result.Members.Count == 0)
+        {
+            // Not a gap in the print: an expedition whose fight was never observed
+            // has no per-member state to report, and saying so is the audit.
+            text.Append("  members             none observed\n");
+        }
         foreach (ExpeditionMemberResult member in result.Members)
         {
             text.Append("  MEMBER ").Append(member.DisplayName)
@@ -128,17 +141,6 @@ public static class CombatTelemetryText
             text.Append("  ").Append(entry.Detail).Append('\n');
         }
         return text.ToString();
-    }
-
-    private static string DescribeResources(IReadOnlyDictionary<ResourceType, int> resources)
-    {
-        if (resources.Count == 0) return "none";
-        var parts = new List<string>(resources.Count);
-        foreach ((ResourceType resource, int amount) in resources)
-        {
-            parts.Add($"{amount.ToString(Invariant)} {resource}");
-        }
-        return string.Join(" + ", parts);
     }
 
     /// <summary>
