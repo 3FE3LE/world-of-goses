@@ -366,6 +366,19 @@ public static class WorldPersistence
             });
         }
 
+        foreach (GatheringTask gathering in world.GatheringTasks)
+        {
+            save.GatheringTasks.Add(new GatheringTaskSave
+            {
+                CitizenId = gathering.CitizenId.Value,
+                PatchId = gathering.PatchId,
+                UnitId = gathering.UnitId,
+                TargetAmount = gathering.TargetAmount,
+                Progress = gathering.Progress,
+                StartedAtTick = gathering.StartedAtTick,
+            });
+        }
+
         foreach (Expedition expedition in world.Expeditions.Values)
         {
             CombatSession? combatSession = world.GetCombatSession(expedition.Id);
@@ -2022,6 +2035,12 @@ public static class WorldPersistence
                             building.Kind,
                             BuildingKindSaveIds.HomeId,
                             StringComparison.OrdinalIgnoreCase)),
+                // The entity a gather commits to is the patch, and the task that made the
+                // commitment has to be in the same save. A commitment with no task would
+                // leave a citizen busy forever on work nothing was advancing.
+                CitizenCommitmentKind.Gathering =>
+                    save.GatheringTasks.Any(task =>
+                        task.CitizenId == c.Id && task.PatchId == commitmentEntityId),
                 _ => false,
             };
             if (!commitmentMatches)
@@ -2226,6 +2245,7 @@ public static class WorldPersistence
                 36 => MigrateV36ToV37(save),
                 37 => MigrateV37ToV38(save),
                 38 => MigrateV38ToV39(save),
+                39 => MigrateV39ToV40(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3353,6 +3373,27 @@ public static class WorldPersistence
             expedition.TurnaroundPositionX = homeward ? expedition.PositionX : null;
         }
         save.Version = 38;
+        return save;
+    }
+
+    /// <summary>
+    /// v39 → v40. Gathering becomes an activity with a duration.
+    /// </summary>
+    /// <remarks>
+    /// Nothing to reconstruct, and this time the absence is the truth rather than a
+    /// compromise: before this version there was no such thing as a gather in progress.
+    /// It happened inside a single tick, in the presentation layer, so a v39 save could
+    /// not have been holding one. An empty list is exactly what that city had.
+    /// </remarks>
+    public static WorldSave MigrateV39ToV40(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 39)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV39ToV40 expects version 39 but found {save.Version}.");
+        }
+        save.Version = 40;
         return save;
     }
 

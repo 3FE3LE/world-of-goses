@@ -29,9 +29,14 @@ public static class WorldTimeAdvance
         if (ticksToApply <= 0) return Result.None;
 
         int eventCursor = world.Log.Events.Count;
+        // A gather counts as something happening. Without it in this guard, a city whose
+        // only activity was someone picking up branches took the idle fast path and the
+        // gather was skipped outright — the work never advanced and the resource never
+        // arrived, only when the world was caught up rather than played.
         if (world.Buildings.Count == 0
             && world.Projects.Count == 0
             && world.CultivationSites.Count == 0
+            && world.GatheringTasks.Count == 0
             && !world.Expeditions.Values.Any(expedition =>
                 expedition.Status == ExpeditionStatus.Active))
         {

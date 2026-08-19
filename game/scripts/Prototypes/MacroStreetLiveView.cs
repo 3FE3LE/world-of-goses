@@ -401,6 +401,7 @@ public partial class MacroStreetLiveView : Node2D
         _controller.BuildingStateChanged += OnWorldChanged;
         _controller.ProjectStateChanged += OnWorldChanged;
         _controller.NaturalResourceStateChanged += OnWorldChanged;
+        _controller.GatheringResolved += OnGatheringResolved;
         _controller.CultivationSiteStateChanged += OnWorldChanged;
         _controller.WorldTickAdvanced += OnWorldTickAdvanced;
         _controller.SelectionChanged += OnSelectionChanged;
@@ -452,6 +453,7 @@ public partial class MacroStreetLiveView : Node2D
         _controller.BuildingStateChanged -= OnWorldChanged;
         _controller.ProjectStateChanged -= OnWorldChanged;
         _controller.NaturalResourceStateChanged -= OnWorldChanged;
+        _controller.GatheringResolved -= OnGatheringResolved;
         _controller.CultivationSiteStateChanged -= OnWorldChanged;
         _controller.WorldTickAdvanced -= OnWorldTickAdvanced;
         _controller.SelectionChanged -= OnSelectionChanged;
@@ -510,6 +512,25 @@ public partial class MacroStreetLiveView : Node2D
         _statusPanel.Refresh(_controller);
         RefreshPlots();
         RefreshConstructionPanelIfOpen();
+        RefreshWorkProgress();
+    }
+
+    /// <summary>
+    /// Drives the bar over the working citizen from the world's own task. Polled on the
+    /// tick rather than pushed on a signal: progress <em>is</em> the tick, and a bar that
+    /// only moved when something else happened would read as stalled work.
+    /// </summary>
+    private void RefreshWorkProgress()
+    {
+        if (_journeys.HeroCarrier is not CitizenSpriteCarrier carrier) return;
+        if (_controller.GetHeroId() is not CitizenId heroId)
+        {
+            carrier.HideWorkProgress();
+            return;
+        }
+        GatheringTask? task = _controller.GatheringTaskFor(heroId);
+        if (task is null) carrier.HideWorkProgress();
+        else carrier.ShowWorkProgress(task.ProgressFraction);
     }
 
     /// <summary>
@@ -2643,48 +2664,78 @@ public partial class MacroStreetLiveView : Node2D
             _journeys.HeroCarrier?.Idle(Vector2.Down);
             return;
         }
-        // The tree stands behind the hero's road (deeper), so swing away
-        // from the viewer, then settle back to idle after the one-shot.
-        _journeys.HeroCarrier?.Slash(Vector2.Up);
-        TreeBox? target = _renderer.Trees.FirstOrDefault(tree =>
-            tree.ForestId == pending.Value.ForestId && tree.UnitId == pending.Value.UnitId);
-        NaturalResourceGatherResult gatherResult = _controller.TryGatherFromPatch(
-            pending.Value.ForestId,
-            pending.Value.UnitId,
-            amount: 2);
-        if (gatherResult.IsSuccess && target is TreeBox gatheredTarget)
+        // Arrival hands over to the activity and stops there. The view used to call the
+        // gather itself, on this tick, with the amount written on the line below — so a
+        // swing animation played and the resource was already in the store. Displacement
+        // does not know what happens next; the world does.
+        (int ForestId, int UnitId) order = pending.Value;
+        GatheringStartResult started = _controller.TryStartGathering(
+            order.ForestId,
+            order.UnitId,
+            GatherOrderAmount);
+        if (!started.IsSuccess)
         {
-            ResourceFeedbackAnchor anchor = ResolveFoundingStoragePopupAnchor();
-            if (anchor.FollowTarget is Node2D followTarget)
-            {
-                ResourceGainPopup.ShowGainFollowing(
-                    this,
-                    followTarget,
-                    gatheredTarget.ResourceType,
-                    gatherResult.GatheredAmount,
-                    anchor.FollowOffset);
-            }
-            else
-            {
-                ResourceGainPopup.ShowGain(
-                    this,
-                    gatheredTarget.ResourceType,
-                    gatherResult.GatheredAmount,
-                    anchor.Position);
-            }
+            _journeys.HeroCarrier?.Idle(Vector2.Down);
+            Notifier.ShowError(DescribeGatheringBlocker(started.Outcome));
+            return;
+        }
+        // The tree stands behind the hero's road (deeper), so they swing away from the
+        // viewer for as long as the work lasts.
+        _journeys.HeroCarrier?.Slash(Vector2.Up);
+    }
+
+    /// <summary>
+    /// Units one order asks for. Still a fixed number, but it is now what the order
+    /// requests rather than what the view helps itself to: the amount that arrives is
+    /// the consequence of finishing the work.
+    /// </summary>
+    private const int GatherOrderAmount = 2;
+
+    /// <summary>
+    /// Shows what the ground gave up, once the work is done. Driven by the world's own
+    /// resolution rather than by the tick the sprite arrived on.
+    /// </summary>
+    private void OnGatheringResolved(int patchId, int unitId, int amount)
+    {
+        _journeys.HeroCarrier?.Idle(Vector2.Up);
+        if (amount <= 0)
+        {
+            Notifier.ShowError(UiText.Get("ui.gather.storage_full"));
+            return;
+        }
+        TreeBox? target = _renderer.Trees.FirstOrDefault(tree =>
+            tree.ForestId == patchId && tree.UnitId == unitId);
+        if (target is not TreeBox gathered) return;
+        ResourceFeedbackAnchor anchor = ResolveFoundingStoragePopupAnchor();
+        if (anchor.FollowTarget is Node2D followTarget)
+        {
+            ResourceGainPopup.ShowGainFollowing(
+                this,
+                followTarget,
+                gathered.ResourceType,
+                amount,
+                anchor.FollowOffset);
         }
         else
         {
-            Notifier.ShowError(DescribeGatherBlocker(gatherResult.Outcome));
+            ResourceGainPopup.ShowGain(this, gathered.ResourceType, amount, anchor.Position);
         }
-        GetTree().CreateTimer(0.6).Timeout += () =>
-        {
-            if (IsInstanceValid(this) && _journeys.Route is null && IsInstanceValid(_journeys.HeroCarrier))
-            {
-                _journeys.HeroCarrier?.Idle(Vector2.Up);
-            }
-        };
     }
+
+    /// <summary>
+    /// Why an order to gather was refused, in the player's words. Reuses the messages the
+    /// action menu already shows for the same reasons: one refusal, one sentence,
+    /// wherever the player meets it.
+    /// </summary>
+    private static string DescribeGatheringBlocker(GatheringStartOutcome outcome) =>
+        UiText.Get(outcome switch
+        {
+            GatheringStartOutcome.StorageFull => "ui.gather.storage_full",
+            GatheringStartOutcome.MissingTool => "ui.gather.axe_required",
+            GatheringStartOutcome.CitizenCommitted or GatheringStartOutcome.CitizenUnavailable =>
+                "ui.gather.founder_unavailable",
+            _ => "ui.gather.action_unavailable",
+        });
 
     /// <summary>
     /// Resource feedback belongs to the storage destination, not the citizen.
@@ -4536,4 +4587,33 @@ public partial class MacroStreetLiveView : Node2D
         int steps,
         Color color) =>
         _renderer.DrawSteppedPlacementEdge(this, from, to, steps, color);
+
+    /// <summary>
+    /// Drives the gather flow the contextual menu drives, for a capture: the same
+    /// request, the same route, the same arrival, the same activity.
+    /// </summary>
+    /// <remarks>
+    /// A12: <c>internal</c> and gated on the harness. It stands in for the mouse and
+    /// nothing else — the hit-test that turns a right-click into this call is not
+    /// exercised here, so a review that needs that half still needs a real click.
+    /// </remarks>
+    internal void RequestFirstGroundGatherForVisualRegression()
+    {
+        if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
+        foreach (TreeBox tree in _renderer.Trees)
+        {
+            // Skip wood: it needs an axe the opening does not have, and a refusal is not
+            // what this capture is for.
+            if (tree.ResourceType == ResourceType.Wood) continue;
+            if (!_controller.GetNaturalResourceGatherAvailability(
+                tree.ForestId,
+                tree.UnitId).CanGather)
+            {
+                continue;
+            }
+            OnGatherRequested(tree.ForestId, tree.UnitId, Vector2.Zero);
+            return;
+        }
+        GD.PushWarning("Gather fixture found no gatherable ground unit.");
+    }
 }

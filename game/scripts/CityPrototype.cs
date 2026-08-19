@@ -409,6 +409,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "early-game-resources":
                 ShowEarlyGameResourcesForVisualRegression();
                 break;
+            case "gather-activity":
+                ShowGatherActivityForVisualRegression();
+                break;
             case "top-status-en":
                 ShowTopStatusForVisualRegression("en");
                 break;
@@ -934,6 +937,40 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 GD.Print("[WOG-SIMULATION-CLICK] speed OK");
             };
         }).CallDeferred();
+    }
+
+    /// <summary>
+    /// A city at dawn with its opening ground resources, so a reviewer can right-click a
+    /// bundle and watch the gather happen: the founder walks, works for a while with a
+    /// bar over their head, and only then does the resource reach the store.
+    /// </summary>
+    /// <remarks>
+    /// The existing <c>early-game-resources</c> fixture opens the live slot, which in a
+    /// fresh checkout is still inside the authored first night — the night holds the
+    /// calendar and its dialogue covers the world, so no gather can be driven from it.
+    /// This one is past dawn on purpose. Fixture name <c>gather-activity</c>.
+    /// </remarks>
+    private void ShowGatherActivityForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
+        var fixture = new CityWorld();
+        HeroCreationResult heroResult = fixture.TryCreateHero(new HeroCreationRequest(
+            "Aster",
+            profile,
+            profile.Gender));
+        if (!heroResult.IsSuccess)
+        {
+            GD.PushError($"Gather fixture could not create Founder: {heroResult.Outcome}.");
+            return;
+        }
+        fixture.SeedStartingForests();
+        fixture.SeedStartingOpportunities();
+        if (!DriveFirstNightToDawnForVisualFixture(fixture)) return;
+        controller.SeedFixtureWorld(fixture);
+        MacroStreetLiveView macro = GetNode<MacroStreetLiveView>(CityNodePaths.MacroLiveView);
+        macro.ShowEarlyGameResourcesForVisualRegression();
+        macro.RequestFirstGroundGatherForVisualRegression();
     }
 
     /// <summary>

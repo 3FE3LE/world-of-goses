@@ -55,6 +55,7 @@ public partial class CitizenSpriteCarrier : Node2D
     private Vector2? _moveTarget;
     private Action? _moveCompleted;
     private float _moveAccumulator;
+    private ProgressBar? _workBar;
 
     /// <summary>
     /// Creates the carrier's sprite from the lineage/gender pair and
@@ -204,4 +205,54 @@ public partial class CitizenSpriteCarrier : Node2D
 
     /// <summary>Spellcasting pose; loopable idle for ceremonial casting.</summary>
     public void Spellcast(Vector2 facing) => Sprite.PlaySpellcast(facing);
+
+    /// <summary>
+    /// Shows how far along the citizen's current activity is, as a bar over their head.
+    /// </summary>
+    /// <remarks>
+    /// The in-world half of "a player has to see that work is happening". Construction
+    /// draws the same bar on its plot; gathering had nothing at all, because it took no
+    /// time. Created on first use rather than with the carrier: most citizens are never
+    /// working on anything with a duration, and a node per citizen that stays hidden
+    /// forever is a node per citizen.
+    /// </remarks>
+    internal void ShowWorkProgress(double fraction)
+    {
+        _workBar ??= CreateWorkBar();
+        _workBar.Value = Math.Clamp(fraction, 0, 1);
+        _workBar.Visible = true;
+    }
+
+    /// <summary>Hides the activity bar. Cheap to call when there is none.</summary>
+    internal void HideWorkProgress()
+    {
+        if (_workBar is not null) _workBar.Visible = false;
+    }
+
+    private ProgressBar CreateWorkBar()
+    {
+        var bar = new ProgressBar
+        {
+            MinValue = 0,
+            MaxValue = 1,
+            Value = 0,
+            ShowPercentage = false,
+            CustomMinimumSize = new Vector2(WorkBarWidth, WorkBarHeight),
+            Size = new Vector2(WorkBarWidth, WorkBarHeight),
+            Position = new Vector2(-WorkBarWidth / 2f, WorkBarOffsetY),
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        AddChild(bar);
+        return bar;
+    }
+
+    private const float WorkBarWidth = 24f;
+    private const float WorkBarHeight = 4f;
+
+    /// <summary>
+    /// Above the head rather than at the feet: the feet are where the citizen stands on
+    /// the street, and a bar there reads as part of the ground.
+    /// </summary>
+    private const float WorkBarOffsetY = -34f;
 }

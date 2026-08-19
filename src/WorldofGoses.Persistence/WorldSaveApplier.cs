@@ -711,6 +711,27 @@ internal static class WorldSaveApplier
             }
             if (expedition.Id >= world._nextExpeditionId) world._nextExpeditionId = expedition.Id + 1;
         }
+
+        // Gathers in progress. Restored after the citizens so the exclusive commitment
+        // can be re-taken on the same person, and a task whose citizen or patch no
+        // longer exists is dropped rather than throwing: a lost gather is not worth
+        // costing the player their city.
+        foreach (GatheringTaskSave gathering in save.GatheringTasks)
+        {
+            if (gathering is null) continue;
+            var citizenId = new CitizenId(gathering.CitizenId);
+            if (!world._citizens.TryGetValue(citizenId, out Citizen? gatherer)) continue;
+            if (!world._naturalResourcePatches.ContainsKey(gathering.PatchId)) continue;
+            if (gathering.TargetAmount <= 0) continue;
+            world._gatheringTasks[citizenId] = new GatheringTask(
+                citizenId,
+                gathering.PatchId,
+                gathering.UnitId,
+                gathering.TargetAmount,
+                gathering.StartedAtTick,
+                gathering.Progress);
+            gatherer.TryCommitToGathering(gathering.PatchId);
+        }
         // Buildings, placements, work orders and citizen locations are all back
         // by now, which is everything a journey's length is measured from. The
         // duration is a derivation and not a stored field, so it is recomputed

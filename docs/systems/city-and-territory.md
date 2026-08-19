@@ -111,6 +111,34 @@ finita y sigue quedándose gastada (`DEC-0029`); lo que sostiene a una ciudad qu
 sigue siendo andar más lejos. Las bayas junto al muro mantienen vivo a un fundador
 solo; no construyen nada.
 
+
+### Recolectar es una actividad
+
+Recolectar tiene **duración**. La orden se acepta al darla, el grupo camina, y al
+llegar empieza un trabajo que avanza con el reloj de mundo; el recurso deja el suelo y
+llega al almacén **sólo al completarse**. Antes era instantáneo y vivía en la vista: la
+llegada y la recolección ocurrían en el mismo tick, con la cantidad escrita en el sitio
+de la llamada, así que construir y recolectar se leían como cosas de distinta
+naturaleza y la culpa del coste parecía del desplazamiento.
+
+Es la otra mitad de `Movimiento → Llegada → Actividad`: el desplazamiento no sabe qué
+actividad viene después, y la duración pertenece a la actividad.
+
+- **Es estado de mundo, no de vista.** `GatheringTask` se persiste, así que cerrar el
+  juego a mitad de una recolección no la pierde y una puesta al día offline la termina
+  igual que una sesión abierta — el lote se detiene en el tick en que acaba.
+- **El compromiso es exclusivo.** `CitizenCommitmentKind.Gathering` entra por el mismo
+  modelo que el trabajo y la construcción: un ciudadano hace una cosa a la vez, y
+  recolectar no es un hueco entre dos.
+- **La ciudad lo cuenta como trabajo** (`CitizenRoutineActivity.Gathering`). Dejarlo
+  fuera de la cuenta hacía que recolectar pareciese gratis al lado de un turno.
+- **Se ve**: una barra sobre la cabeza de quien trabaja, la misma lectura que la barra
+  de una obra.
+- La cantidad que llega es **consecuencia del trabajo hecho**, no un número elegido por
+  quien pidió la orden.
+
+El ritmo vive en `GatheringRules` y es provisional.
+
 ### Apertura territorial acotada
 
 Una ciudad nueva comienza con tres parcelas disponibles dispuestas a lo ancho.

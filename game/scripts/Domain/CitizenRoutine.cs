@@ -31,6 +31,9 @@ public enum CitizenRoutineActivity
     Recovering = 9,
     OnExpedition = 10,
     Unavailable = 11,
+
+    /// <summary>Working a resource unit on the ground. Counted as work, because it is.</summary>
+    Gathering = 12,
 }
 
 public enum CitizenContextLocation

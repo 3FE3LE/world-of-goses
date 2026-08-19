@@ -46,6 +46,7 @@ public sealed class CityWorld
     private readonly ConstructionSimulation _construction;
     internal readonly Dictionary<ExpeditionId, Expedition> _expeditions = new();
     internal readonly Dictionary<ExpeditionId, CombatSession> _combatSessions = new();
+    internal readonly Dictionary<CitizenId, GatheringTask> _gatheringTasks = new();
 
     /// <summary>How many finished expeditions the balance surfaces can look back at.</summary>
     private const int RetainedExpeditionResults = 8;
@@ -2381,6 +2382,137 @@ public sealed class CityWorld
         return new NaturalResourceGatherResult(NaturalResourceGatherOutcome.Available);
     }
 
+    /// <summary>
+    /// The gather the hero is working on right now, if any. Read by the surfaces that
+    /// draw progress; nothing in the domain consults it to decide anything.
+    /// </summary>
+    public GatheringTask? GatheringTaskFor(CitizenId citizenId) =>
+        _gatheringTasks.TryGetValue(citizenId, out GatheringTask? task) ? task : null;
+
+    /// <summary>Every gather in progress. Ordered by citizen id so a save is stable.</summary>
+    public IReadOnlyCollection<GatheringTask> GatheringTasks => _gatheringTasks.Values;
+
+    /// <summary>Raised when a gather starts, advances a step, finishes or is called off.</summary>
+    public event EventHandler<GatheringChangedEventArgs>? GatheringChanged;
+
+    /// <summary>
+    /// Orders the hero to work a resource unit. The order is accepted or refused here
+    /// and nowhere else: the view used to call the gather itself, on arrival, with the
+    /// amount written at the call site.
+    /// </summary>
+    /// <remarks>
+    /// Everything that would refuse the gather is checked now rather than on
+    /// completion, so a citizen never spends half an hour of work to be told the store
+    /// was full — with one honest exception, which is that the store can fill while
+    /// they work. That case is reported when it happens, and the work is not silently
+    /// discarded: the unit keeps what was never taken.
+    /// </remarks>
+    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    {
+        if (amount <= 0 || amount > GatheringRules.MaximumAmountPerOrder)
+        {
+            return new GatheringStartResult(GatheringStartOutcome.AmountRefused);
+        }
+        if (Hero is not Citizen hero || !_citizens.ContainsKey(hero.Id))
+        {
+            return new GatheringStartResult(GatheringStartOutcome.CitizenUnavailable);
+        }
+        if (_gatheringTasks.ContainsKey(hero.Id))
+        {
+            return new GatheringStartResult(GatheringStartOutcome.CitizenCommitted);
+        }
+        NaturalResourceGatherResult availability =
+            NaturalResourceGatherAvailability(patchId, unitId);
+        if (!availability.CanGather)
+        {
+            // The refusal keeps its reason. Collapsing every one of them into "that node
+            // is unavailable" told a player who was only missing an axe to go and look at
+            // the tree.
+            return new GatheringStartResult(
+                availability.Outcome switch
+                {
+                    NaturalResourceGatherOutcome.StorageFull =>
+                        GatheringStartOutcome.StorageFull,
+                    NaturalResourceGatherOutcome.MissingRequiredTool =>
+                        GatheringStartOutcome.MissingTool,
+                    NaturalResourceGatherOutcome.HeroUnavailable =>
+                        GatheringStartOutcome.CitizenUnavailable,
+                    _ => GatheringStartOutcome.NodeUnavailable,
+                },
+                TargetAmount: 0,
+                availability.RequiredTool);
+        }
+        if (!hero.TryCommitToGathering(patchId))
+        {
+            return new GatheringStartResult(GatheringStartOutcome.CitizenCommitted);
+        }
+
+        var task = new GatheringTask(hero.Id, patchId, unitId, amount, _tick);
+        _gatheringTasks[hero.Id] = task;
+        RaiseGatheringChanged(task, GatheringChangeKind.Started);
+        return new GatheringStartResult(GatheringStartOutcome.Started, amount);
+    }
+
+    /// <summary>Calls off a gather in progress. The work done is simply lost.</summary>
+    public bool TryCancelGathering(CitizenId citizenId)
+    {
+        if (!_gatheringTasks.TryGetValue(citizenId, out GatheringTask? task)) return false;
+        _gatheringTasks.Remove(citizenId);
+        if (_citizens.TryGetValue(citizenId, out Citizen? citizen))
+        {
+            citizen.ReleaseGathering(task.PatchId);
+        }
+        RaiseGatheringChanged(task, GatheringChangeKind.Cancelled);
+        return true;
+    }
+
+    /// <summary>
+    /// Charges work to every gather in progress and resolves the ones that finish.
+    /// </summary>
+    /// <remarks>
+    /// Takes a batch for the same reason the expedition walk does: a world caught up
+    /// offline has to finish exactly the gathers a live session would have finished,
+    /// and in the same order.
+    /// </remarks>
+    private void AdvanceGathering(int tickCount = 1)
+    {
+        if (_gatheringTasks.Count == 0 || tickCount <= 0) return;
+        List<GatheringTask>? finished = null;
+        foreach (GatheringTask task in _gatheringTasks.Values)
+        {
+            task.AddWork(tickCount);
+            if (task.IsComplete) (finished ??= new List<GatheringTask>()).Add(task);
+            else RaiseGatheringChanged(task, GatheringChangeKind.Advanced);
+        }
+        if (finished is null) return;
+        foreach (GatheringTask task in finished)
+        {
+            _gatheringTasks.Remove(task.CitizenId);
+            if (_citizens.TryGetValue(task.CitizenId, out Citizen? citizen))
+            {
+                citizen.ReleaseGathering(task.PatchId);
+            }
+            // The work is done, so now the unit is drained and the store credited. The
+            // amount is a consequence of the work, not a number the caller chose.
+            NaturalResourceGatherResult result =
+                TryGatherFromPatch(task.PatchId, task.UnitId, task.TargetAmount);
+            RaiseGatheringChanged(
+                task,
+                result.IsSuccess
+                    ? GatheringChangeKind.Completed
+                    : GatheringChangeKind.Refused,
+                result);
+        }
+    }
+
+    private void RaiseGatheringChanged(
+        GatheringTask task,
+        GatheringChangeKind change,
+        NaturalResourceGatherResult? result = null) =>
+        GatheringChanged?.Invoke(
+            this,
+            new GatheringChangedEventArgs(task, change, result));
+
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int? unitId,
@@ -3017,6 +3149,7 @@ public sealed class CityWorld
         AdvanceCultivationSites();
         DemolishDepletedForests();
         DecrementAllWellFed();
+        AdvanceGathering();
         AdvanceExpeditionPhases();
         CompleteFinishedExpeditions();
     }
@@ -4531,6 +4664,18 @@ public sealed class CityWorld
                 ? _tick + wound.RecoveryTicksRemaining
                 : null;
         }
+        else if (_gatheringTasks.TryGetValue(citizenId, out GatheringTask? gathering))
+        {
+            // The city counts it as work, because it is. A citizen out on the ground
+            // taking branches is no more idle than one standing in a workshop, and
+            // leaving them off the count made gathering look free.
+            activity = CitizenRoutineActivity.Gathering;
+            contextLocation = CitizenContextLocation.InTransit;
+            contextBuildingId = null;
+            startedAt = gathering.StartedAtTick;
+            expectedAt = gathering.StartedAtTick + gathering.RequiredWork;
+            nextTransition = expectedAt;
+        }
         else if (citizen.CurrentLocation == CitizenLocation.AtWork)
         {
             contextLocation = CitizenContextLocation.AtWorkplace;
@@ -4909,6 +5054,15 @@ public sealed class CityWorld
             .DefaultIfEmpty(int.MaxValue)
             .Min();
         tickCount = Math.Min(tickCount, cropBoundary);
+        // A gather in progress is a scheduled state change like a crop or a journey: the
+        // batch stops on the tick it finishes, so a world caught up offline books the
+        // resource on the same tick a live session would have.
+        int gatheringBoundary = _gatheringTasks.Values
+            .Select(task => task.RequiredWork - task.Progress)
+            .Where(remaining => remaining > 0)
+            .DefaultIfEmpty(int.MaxValue)
+            .Min();
+        tickCount = Math.Min(tickCount, gatheringBoundary);
         // A journey in flight is a scheduled state change like any other. The
         // guards above (no work assignment, no travelling patient) cover most
         // travellers, but not one who was sent home after losing their
@@ -4965,6 +5119,7 @@ public sealed class CityWorld
         _tick += tickCount;
         AdvanceCultivationSites();
         AdvanceWoundRecoveries(tickCount);
+        AdvanceGathering(tickCount);
         AdvanceExpeditionPhases(tickCount);
         CompleteFinishedExpeditions();
         return tickCount;

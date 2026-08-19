@@ -64,6 +64,7 @@ public sealed class WorldSave
     ///   <item><description>v36 — a hosted prospect persists the tick it arrived on. The profile is still regenerated rather than stored, but it is now drawn from the founder, the arrival tick and the citizen id together, so the id alone no longer identifies the person. A pre-v36 save has no arrival tick and regenerates its pending prospect against tick zero: the prospect stays a valid person of the same lineage family, but is not guaranteed to be the exact one that was on screen when the save was written. Only an unaccepted prospect is affected, and only once.</description></item>
     ///   <item><description>v38 — an expedition persists its position in pixels from the city (<c>PositionX</c>), whether it is already walking home (<c>HasTurnedAround</c>) and the depth it reached at the turn (<c>TurnaroundPositionX</c>), plus the condition that ends its exploring (<c>ObjectiveKind</c>, <c>ObjectiveMaximumDepthPx</c>, <c>ObjectiveResource</c>, <c>ObjectiveAmount</c>), how much it has collected (<c>CollectedAmount</c>) and the last stretch of road already diced (<c>LastRolledStretchIndex</c>). Position was previously not stored at all: it was interpolated from fractions of the expedition's duration on demand, phase boundaries were tick offsets, and the arrival was a tick fixed at dispatch. Now displacement is the fact and the arrival is whatever tick the last pixel falls on. <c>MigrateV37ToV38</c> reconstructs the position of every in-flight journey through <c>ExpeditionTiming.LegacyPositionAt</c> — the old formula itself — because writing nothing would put those parties back at the city gate. It also persists the rations it has eaten as member-ticks (<c>MemberTicksAway</c>, an integer so a batched offline catch-up eats exactly what a live session eats) and why it turned for home (<c>TurnaroundReason</c>)</description></item>
     ///   <item><description>v39 — the EG-0 measurement books the expedition loop: how many finished sorties it watched (<c>SortiesMeasured</c>), why each turned for home (<c>SortiesTurnedOnObjective</c> / <c>SortiesTurnedOnSupplies</c>), the depth they reached (<c>DepthReachedPxTotal</c>), what they picked up against what reached the store (<c>CollectedTotal</c> / <c>DeliveredTotal</c>), and sources opened against sources spent (<c>OpportunitiesDiscovered</c> / <c>OpportunitiesExhausted</c>). Purely observational, like the rest of the measurement, so a pre-v39 save needs no migration: every counter restores at zero. That makes <c>SortiesMeasured</c> legitimately smaller than <c>ExpeditionsDispatched</c> on a migrated city — the difference is sorties that finished before the instrument existed, and back-filling plausible numbers would corrupt the dataset the counters exist to gather. Rations are deliberately absent: they are <c>ExpeditionAbsenceTicks</c> over a day of ticks, and a second copy of one appetite would drift from the first.</description></item>
+    ///   <item><description>v40 — gathering becomes an activity with a duration and is persisted (<c>GatheringTasks</c>): the citizen working a resource unit, the unit, how much the order set out to take, and the work done so far. It used to be instantaneous and to live in the presentation layer, which called the gather itself on arrival with the amount written at the call site — so closing the game halfway through lost the gather, the world could not tell anyone the citizen was busy, and an offline catch-up finished nothing. A pre-v40 save carries no tasks, which is correct rather than lossy: there was no such thing as a gather in progress to lose. The commitment is exclusive like every other, so a restored task re-commits its citizen.</description></item>
     /// </list>
     /// <para>
     /// The v30 note above described the combat expression as derived from the
@@ -73,7 +74,7 @@ public sealed class WorldSave
     /// date loads with a different expression than it used to.
     /// </para>
     /// </summary>
-    public const int CurrentVersion = 39;
+    public const int CurrentVersion = 40;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -113,6 +114,9 @@ public sealed class WorldSave
     /// </summary>
     public EarlyGameMetricsSave? EarlyGameMetrics { get; set; }
     public List<ExpeditionSave> Expeditions { get; set; } = new();
+
+    /// <summary>Gathers in progress. Empty on a pre-v40 save, which had none to lose.</summary>
+    public List<GatheringTaskSave> GatheringTasks { get; set; } = new();
     public List<ResourceOpportunitySave> ResourceOpportunities { get; set; } = new();
     public int? PendingProspectSeed { get; set; }
     public string? PendingProspectName { get; set; }

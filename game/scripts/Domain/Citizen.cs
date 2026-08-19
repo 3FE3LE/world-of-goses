@@ -183,6 +183,34 @@ public sealed class Citizen
         TrySetWorkOrder(CitizenCommitmentKind.Construction, projectId);
 
     /// <summary>
+    /// Commits the citizen to working one resource patch. No standing work order: this
+    /// is a single visit, not a posting, and writing one would turn "go pick that up"
+    /// into a job the city keeps sending them back to.
+    /// </summary>
+    internal bool TryCommitToGathering(int patchId) =>
+        TrySetCommitment(new CitizenCommitment(CitizenCommitmentKind.Gathering, patchId));
+
+    /// <summary>
+    /// Ends a gathering commitment, leaving any standing work order alone.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately not <see cref="ReleaseCommitment"/>, which also clears the work
+    /// order: an off-duty worker who stops to gather would have come back to no
+    /// workplace. Their active commitment goes back to none and the next mobilisation
+    /// re-commits them, which is the same path a completed recovery takes.
+    /// </remarks>
+    internal bool ReleaseGathering(int patchId)
+    {
+        if (Commitment.Kind != CitizenCommitmentKind.Gathering
+            || Commitment.EntityId != patchId)
+        {
+            return false;
+        }
+        Commitment = CitizenCommitment.None;
+        return true;
+    }
+
+    /// <summary>
     /// Detaches the citizen from any current workplace assignment.
     /// </summary>
     internal bool ReleaseCommitment(CitizenCommitmentKind expectedKind, int expectedEntityId)

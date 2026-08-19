@@ -83,6 +83,13 @@ public partial class CityWorldController : Node
     [Signal]
     public delegate void NaturalResourceStateChangedEventHandler(int patchId);
 
+    /// <summary>
+    /// A gather resolved. <c>amount</c> is what reached the store, zero when the work
+    /// finished and the ground could not give it up after all.
+    /// </summary>
+    [Signal]
+    public delegate void GatheringResolvedEventHandler(int patchId, int unitId, int amount);
+
     [Signal]
     public delegate void CultivationSiteStateChangedEventHandler(int siteId);
 
@@ -288,6 +295,7 @@ public partial class CityWorldController : Node
         _session.BuildingChanged += OnDomainBuildingChanged;
         _session.ProjectChanged += OnDomainProjectChanged;
         _session.PatchChanged += OnDomainPatchChanged;
+        _session.GatheringChanged += OnDomainGatheringChanged;
         _session.CultivationSiteChanged += OnDomainCultivationSiteChanged;
         _session.ExpeditionChanged += OnDomainExpeditionChanged;
         if (_session.HasHero)
@@ -337,6 +345,7 @@ public partial class CityWorldController : Node
         _session.BuildingChanged -= OnDomainBuildingChanged;
         _session.ProjectChanged -= OnDomainProjectChanged;
         _session.PatchChanged -= OnDomainPatchChanged;
+        _session.GatheringChanged -= OnDomainGatheringChanged;
         _session.CultivationSiteChanged -= OnDomainCultivationSiteChanged;
         _session.ExpeditionChanged -= OnDomainExpeditionChanged;
     }
@@ -975,6 +984,12 @@ public partial class CityWorldController : Node
         int amount) =>
         _session.TryGatherFromPatch(patchId, unitId, amount);
 
+    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount) =>
+        _session.TryStartGathering(patchId, unitId, amount);
+
+    public GatheringTask? GatheringTaskFor(CitizenId citizenId) =>
+        _session.GatheringTaskFor(citizenId);
+
     public ToolCraftResult TryCraftTool(ToolKind tool) => _session.TryCraftTool(tool);
 
     public CultivationActionResult TrySowCultivationSite(BuildingId siteId) =>
@@ -1263,6 +1278,19 @@ public partial class CityWorldController : Node
     {
         _session.MarkDirty();
         EmitSignal(SignalName.ProjectStateChanged, e.BuildingId.Value);
+    }
+
+    private void OnDomainGatheringChanged(object? sender, GatheringChangedEventArgs e)
+    {
+        if (e.Change is not (GatheringChangeKind.Completed or GatheringChangeKind.Refused))
+        {
+            return;
+        }
+        EmitSignal(
+            SignalName.GatheringResolved,
+            e.Task.PatchId,
+            e.Task.UnitId,
+            e.Result?.GatheredAmount ?? 0);
     }
 
     private void OnDomainPatchChanged(object? sender, PatchChangedEventArgs e)

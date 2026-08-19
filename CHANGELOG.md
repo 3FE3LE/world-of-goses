@@ -16,6 +16,46 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Recolectar dura, y ahora se ve durar
+
+**2026-08-19** · ciudad · schema v40 · 1857 pruebas superadas
+
+Recolectar era instantáneo: el grupo llegaba, la vista llamaba a la recolección en ese
+mismo tick con la cantidad escrita en el sitio de la llamada, sonaba una animación de un
+solo golpe y la madera ya estaba en el almacén. Construir, en cambio, tiene progreso
+real por ticks, así que las dos actividades se leían como cosas de distinta naturaleza y
+la culpa del coste parecía del desplazamiento.
+
+Ahora la orden se acepta al darla, el grupo camina, y al llegar **empieza un trabajo**
+que avanza con el reloj de mundo, con una barra sobre la cabeza de quien trabaja. El
+recurso deja el suelo y llega al almacén sólo al completarse, y la cantidad que llega es
+consecuencia del trabajo hecho.
+
+Es estado de mundo y no de vista, que es lo que lo hace real: `GatheringTask` se
+persiste, así que cerrar el juego a mitad de una recolección ya no la pierde, y una
+puesta al día offline la termina igual que una sesión abierta — el lote se detiene en el
+tick en que acaba, como ya hacía con una cosecha o un viaje. El compromiso es exclusivo
+por el mismo modelo que el trabajo y la construcción, y la ciudad lo cuenta como
+trabajo: dejarlo fuera de la cuenta hacía que recolectar pareciese gratis al lado de un
+turno.
+
+Tres cosas salieron al hacerlo, y ninguna se habría visto leyendo el código:
+
+- **el validador del save rechazaba el compromiso nuevo** con «el compromiso del
+  ciudadano no concuerda con el estado del mundo». Un round-trip lo encontró;
+- **el batcher offline se saltaba la recolección entera.** Una ciudad cuya única
+  actividad era alguien recogiendo ramas tomaba el camino rápido de mundo inactivo, y el
+  trabajo no avanzaba nunca — sólo al ponerse al día, no al jugar;
+- y la orden **escondía el motivo del rechazo**: colapsaba todo en «ese nodo no está
+  disponible», así que a quien sólo le faltaba un hacha se le mandaba a mirar el árbol.
+  Ahora cada rechazo conserva su razón y reutiliza los mensajes que el menú ya mostraba.
+
+Verificado en pantalla con el fixture `gather-activity`: el fundador camina, se queda
+trabajando con la barra visible mientras pasa el tiempo de mundo, y la barra desaparece
+al terminar. Lo que **no** pude confirmar en pantalla es el depósito: esa ciudad todavía
+no tiene Caché, así que la carga la lleva el fundador y el panel de recursos no la
+muestra. Eso lo fijan las pruebas.
+
 ## La ciudad ya no se queda sin ningún sitio al que ir
 
 **2026-08-19** · expediciones · balance · 1847 pruebas superadas

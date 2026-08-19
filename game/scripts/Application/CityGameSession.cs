@@ -107,6 +107,9 @@ public sealed class CityGameSession
     /// <summary>Forward of <see cref="CityWorld.PatchChanged"/>.</summary>
     public event EventHandler<PatchChangedEventArgs>? PatchChanged;
 
+    /// <summary>Forward of <see cref="CityWorld.GatheringChanged"/>.</summary>
+    public event EventHandler<GatheringChangedEventArgs>? GatheringChanged;
+
     /// <summary>Forward of <see cref="CityWorld.CultivationSiteChanged"/>.</summary>
     public event EventHandler<CityWorldChangedEventArgs>? CultivationSiteChanged;
 
@@ -126,6 +129,7 @@ public sealed class CityGameSession
         _world.BuildingChanged += OnWorldBuildingChanged;
         _world.ProjectChanged += OnWorldProjectChanged;
         _world.PatchChanged += OnWorldPatchChanged;
+        _world.GatheringChanged += OnWorldGatheringChanged;
         _world.CultivationSiteChanged += OnWorldCultivationSiteChanged;
         _world.ExpeditionChanged += OnWorldExpeditionChanged;
     }
@@ -140,6 +144,17 @@ public sealed class CityGameSession
     {
         _isDirty = true;
         ProjectChanged?.Invoke(this, e);
+    }
+
+    private void OnWorldGatheringChanged(object? sender, GatheringChangedEventArgs e)
+    {
+        // Only a resolution changes the world's stored shape; a progress step is
+        // already covered by the tick that produced it.
+        if (e.Change is GatheringChangeKind.Completed or GatheringChangeKind.Cancelled)
+        {
+            _isDirty = true;
+        }
+        GatheringChanged?.Invoke(this, e);
     }
 
     private void OnWorldPatchChanged(object? sender, PatchChangedEventArgs e)
@@ -511,6 +526,21 @@ public sealed class CityGameSession
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
+
+    /// <summary>
+    /// Orders the hero to work a resource unit. The gather itself happens when the work
+    /// is done, on the world's clock — this only starts it.
+    /// </summary>
+    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    {
+        GatheringStartResult result = _world.TryStartGathering(patchId, unitId, amount);
+        if (result.IsSuccess) _isDirty = true;
+        return result;
+    }
+
+    /// <summary>The gather that citizen is working on, or null.</summary>
+    public GatheringTask? GatheringTaskFor(CitizenId citizenId) =>
+        _world.GatheringTaskFor(citizenId);
 
     // ------------------------------------------------------------------------
     // Expeditions
