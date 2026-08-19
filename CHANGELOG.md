@@ -16,6 +16,34 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La tarjeta de expedición ya se puede firmar mirándola
+
+**2026-08-19** · presentación · 1857 pruebas superadas
+
+`ExpeditionCompactCard` —fase, miembros, suministro, progreso y tiempo estimado de cada
+expedición en curso— no tenía cobertura visual real. El contador ya decía
+`EXPEDICIONES · 1`, pero con el acordeón cerrado la tarjeta no se dibuja, y el único
+fixture que lo fuerza capturaba **`Encuentro` al 25% bajo el nombre `outbound`**.
+
+La causa: el fixture avanzaba una fracción de la duración declarada —un cuarto para el
+encuentro, la mitad para el objetivo—, que era la forma correcta cuando una fase era un
+trozo de reloj. Las fases son lugares del camino desde `DEC-0025`, así que la fracción
+sembraba la fase que la aritmética tocase; y el mundo **no se puede pausar por diseño**,
+así que los dos o tres ticks entre la siembra y el disparo la movían otra vez. Un fixture
+llamado *activo* que captura una expedición ya vuelta es peor que no tenerlo: la
+comprobación path-gated pasa en verde sin haber mirado nada.
+
+Ahora el fixture **camina hasta estar en la fase que su nombre promete** y grita si no
+llega, y la ruta es lo bastante larga para que el tiempo que tarda el arnés en asentarse
+no cruce una frontera. Dos fixtures nuevos abren el acordeón en el encuentro y en el
+regreso, así que las tres fases que la tarjeta cambia por dentro se revisan: *En camino*
+0%, *Encuentro* 25%, *Regresando* 50%, con profundidad, suministro y el chip de tiempo
+legibles. Ese chip es exactamente lo que no se pudo observar cuando se abrió la issue.
+
+`resolved` y `empty` se comprobaron uno contra el otro y son distintos de verdad: el
+primero muestra el arco entero en la crónica y `piedra 1` en el almacén, el segundo
+`REGISTRO · 0` y nada guardado.
+
 ## Recolectar dura, y ahora se ve durar
 
 **2026-08-19** · ciudad · schema v40 · 1857 pruebas superadas

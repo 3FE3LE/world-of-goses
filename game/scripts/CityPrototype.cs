@@ -510,6 +510,17 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 ShowExpeditionRailForVisualRegression(ExpeditionRailFixtureState.Outbound);
                 CallDeferred(MethodName.ForceExpeditionRailProtagonistForVisualRegression);
                 break;
+            case "expedition-rail-protagonist-encounter":
+                // One forced-open capture per phase the card changes inside. Without these
+                // the only card ever reviewed was the outbound one, and a phase badge or a
+                // progress bar could be wrong in every other state without anyone seeing it.
+                ShowExpeditionRailForVisualRegression(ExpeditionRailFixtureState.Encounter);
+                CallDeferred(MethodName.ForceExpeditionRailProtagonistForVisualRegression);
+                break;
+            case "expedition-rail-protagonist-returning":
+                ShowExpeditionRailForVisualRegression(ExpeditionRailFixtureState.Returning);
+                CallDeferred(MethodName.ForceExpeditionRailProtagonistForVisualRegression);
+                break;
             case "expedition-rail-phase-focus":
                 ShowExpeditionRailForVisualRegression(ExpeditionRailFixtureState.Outbound);
                 CallDeferred(MethodName.ExerciseExpeditionRailPhaseFocusForVisualRegression);
@@ -2175,7 +2186,7 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         ExpeditionRailFixtureState state,
         string? locale = null,
         string? displayName = null,
-        int durationTicks = 8,
+        int durationTicks = 400,
         bool prepareObservableCombat = false)
     {
         if (locale is not null)
@@ -2230,20 +2241,72 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             return;
         }
 
-        int ticks = state switch
-        {
-            ExpeditionRailFixtureState.Encounter => durationTicks / 4,
-            ExpeditionRailFixtureState.Objective => durationTicks / 2,
-            ExpeditionRailFixtureState.Returning => durationTicks * 3 / 4,
-            ExpeditionRailFixtureState.Resolved => durationTicks,
-            _ => 0,
-        };
-        for (int i = 0; i < ticks; i++) world.AdvanceWorldTick();
+        // Walk until the party is actually in the phase this fixture is named after.
+        //
+        // It used to advance a fraction of the declared duration — a quarter for the
+        // encounter, half for the objective — which was the right shape while a phase was
+        // a slice of a clock. Phases are places on the road now (`DEC-0025`), so the
+        // fraction seeded whatever phase the arithmetic happened to land on, and the world
+        // cannot be paused by design, so the two or three ticks that pass between seeding
+        // and the shutter moved it again. Measured: the fixture named `outbound` captured
+        // `Encuentro` at 25%.
+        //
+        // The route is also long on purpose. A short one is crossed in the time the
+        // harness takes to settle, which is what made a capture of an active expedition
+        // land on one that had already come home.
+        ExpeditionId railExpeditionId = started.ExpeditionId!.Value;
+        AdvanceExpeditionRailFixtureToPhase(world, railExpeditionId, state);
         if (state == ExpeditionRailFixtureState.Cancelled)
         {
-            controller.CancelExpedition(started.ExpeditionId!.Value);
+            controller.CancelExpedition(railExpeditionId);
         }
         rail.Refresh();
+    }
+
+    /// <summary>
+    /// Advances the world until <paramref name="expeditionId"/> reaches the phase the
+    /// fixture is named after, so the frame a reviewer signs is the state the name claims.
+    /// </summary>
+    /// <remarks>
+    /// Bounded, and loud when the bound is hit: a fixture that quietly failed to reach its
+    /// phase still renders a perfectly plausible card of a different phase, and the
+    /// harness would write it and exit zero.
+    /// </remarks>
+    private static void AdvanceExpeditionRailFixtureToPhase(
+        CityWorld world,
+        ExpeditionId expeditionId,
+        ExpeditionRailFixtureState state)
+    {
+        if (state is ExpeditionRailFixtureState.Outbound
+            or ExpeditionRailFixtureState.Cancelled)
+        {
+            return;
+        }
+        ExpeditionPhase? target = state switch
+        {
+            ExpeditionRailFixtureState.Encounter => ExpeditionPhase.Encounter,
+            ExpeditionRailFixtureState.Objective => ExpeditionPhase.Objective,
+            ExpeditionRailFixtureState.Returning => ExpeditionPhase.Returning,
+            _ => null,
+        };
+        const int Safety = 20000;
+        for (int step = 0; step < Safety; step++)
+        {
+            if (!world.Expeditions.TryGetValue(expeditionId, out Expedition? expedition)) return;
+            if (target is ExpeditionPhase phase)
+            {
+                if (expedition.Phase == phase) return;
+            }
+            else if (expedition.Status != ExpeditionStatus.Active)
+            {
+                return;
+            }
+            world.AdvanceWorldTick();
+        }
+        GD.PushError(
+            "[WOG-EXPEDITION-RAIL-FIXTURE] never reached "
+            + $"{state}: phase={world.Expeditions[expeditionId].Phase}, "
+            + $"status={world.Expeditions[expeditionId].Status}.");
     }
 
     private void ShowExpeditionLiveForVisualRegression(
