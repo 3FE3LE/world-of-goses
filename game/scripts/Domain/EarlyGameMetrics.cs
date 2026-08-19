@@ -69,6 +69,46 @@ public sealed class EarlyGameMetrics
     /// Food for a lone founder.</summary>
     public int? FoodHorizonTenthsAtFirstShelter { get; private set; }
 
+    /// <summary>
+    /// Finished sorties this measurement actually watched. Less than
+    /// <see cref="ExpeditionsDispatched"/> means the difference happened before the
+    /// instrument existed, which is information rather than a fault.
+    /// </summary>
+    public int SortiesMeasured { get; private set; }
+
+    /// <summary>Sorties that turned for home holding what they were sent for.</summary>
+    public int SortiesTurnedOnObjective { get; private set; }
+
+    /// <summary>
+    /// Sorties that turned because going further would have meant not walking home
+    /// fed. The direct answer to whether the ration binds at all.
+    /// </summary>
+    public int SortiesTurnedOnSupplies { get; private set; }
+
+    /// <summary>
+    /// Depth reached, summed over every measured sortie, in whole pixels from the
+    /// city. Whole pixels because a fraction of a pixel is not a place.
+    /// </summary>
+    public int DepthReachedPxTotal { get; private set; }
+
+    /// <summary>Units picked up on the road, summed over measured sorties.</summary>
+    public int CollectedTotal { get; private set; }
+
+    /// <summary>
+    /// Units that actually reached the store. The gap against
+    /// <see cref="CollectedTotal"/> is what carrying capacity costs.
+    /// </summary>
+    public int DeliveredTotal { get; private set; }
+
+    /// <summary>Sources the road opened. The only thing that renews the loop.</summary>
+    public int OpportunitiesDiscovered { get; private set; }
+
+    /// <summary>
+    /// Sources spent. Losing to <see cref="OpportunitiesDiscovered"/> for long enough
+    /// is the loop dying, and this is where it would be visible first.
+    /// </summary>
+    public int OpportunitiesExhausted { get; private set; }
+
     /// <summary>Cumulative units of each resource that entered the city.</summary>
     public IReadOnlyDictionary<ResourceType, int> Gathered => _gathered;
 
@@ -117,6 +157,47 @@ public sealed class EarlyGameMetrics
     }
 
     /// <summary>
+    /// Books one finished sortie: how deep it got, why it turned, what it picked up
+    /// and what of that reached the store.
+    /// </summary>
+    /// <remarks>
+    /// Recorded from the same description the telemetry prints, so the calibration
+    /// report and the aggregate can never disagree about the same sortie. Rations are
+    /// deliberately not stored again: they are <see cref="ExpeditionAbsenceTicks"/>
+    /// divided by a day of ticks, and a second copy of one appetite would drift from
+    /// the first.
+    /// </remarks>
+    public void RecordSortie(
+        double depthReachedPx,
+        ExpeditionTurnaroundReason turnaroundReason,
+        int collected,
+        int delivered)
+    {
+        SortiesMeasured++;
+        switch (turnaroundReason)
+        {
+            case ExpeditionTurnaroundReason.ObjectiveMet:
+                SortiesTurnedOnObjective++;
+                break;
+            case ExpeditionTurnaroundReason.SuppliesLow:
+                SortiesTurnedOnSupplies++;
+                break;
+        }
+        if (double.IsFinite(depthReachedPx) && depthReachedPx > 0)
+        {
+            DepthReachedPxTotal = checked(DepthReachedPxTotal + (int)depthReachedPx);
+        }
+        if (collected > 0) CollectedTotal += collected;
+        if (delivered > 0) DeliveredTotal += delivered;
+    }
+
+    /// <summary>The road opened a source the city did not know about.</summary>
+    public void RecordOpportunityDiscovered() => OpportunitiesDiscovered++;
+
+    /// <summary>A source was spent, and nothing brings it back.</summary>
+    public void RecordOpportunityExhausted() => OpportunitiesExhausted++;
+
+    /// <summary>
     /// Samples the once-per-day quantities at the dawn boundary, where the
     /// ration is charged and the population is stable for the day.
     /// </summary>
@@ -163,6 +244,14 @@ public sealed class EarlyGameMetrics
         int observedCitizenDays,
         int? minFoodHorizonTenths,
         int? foodHorizonTenthsAtFirstShelter,
+        int sortiesMeasured,
+        int sortiesTurnedOnObjective,
+        int sortiesTurnedOnSupplies,
+        int depthReachedPxTotal,
+        int collectedTotal,
+        int deliveredTotal,
+        int opportunitiesDiscovered,
+        int opportunitiesExhausted,
         IReadOnlyDictionary<ResourceType, int>? gathered,
         IReadOnlyDictionary<ResourceType, int>? consumed)
     {
@@ -175,6 +264,14 @@ public sealed class EarlyGameMetrics
         ObservedCitizenDays = observedCitizenDays;
         MinFoodHorizonTenths = minFoodHorizonTenths;
         FoodHorizonTenthsAtFirstShelter = foodHorizonTenthsAtFirstShelter;
+        SortiesMeasured = sortiesMeasured;
+        SortiesTurnedOnObjective = sortiesTurnedOnObjective;
+        SortiesTurnedOnSupplies = sortiesTurnedOnSupplies;
+        DepthReachedPxTotal = depthReachedPxTotal;
+        CollectedTotal = collectedTotal;
+        DeliveredTotal = deliveredTotal;
+        OpportunitiesDiscovered = opportunitiesDiscovered;
+        OpportunitiesExhausted = opportunitiesExhausted;
 
         _gathered.Clear();
         if (gathered is not null)

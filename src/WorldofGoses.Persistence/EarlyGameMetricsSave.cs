@@ -30,6 +30,35 @@ public sealed class EarlyGameMetricsSave
     public int? MinFoodHorizonTenths { get; set; }
     public int? FoodHorizonTenthsAtFirstShelter { get; set; }
 
+    /// <summary>
+    /// Schema v39: the expedition loop. Zero on a save written before the instrument
+    /// existed, which is why <see cref="SortiesMeasured"/> can legitimately sit below
+    /// <see cref="ExpeditionsDispatched"/> — the difference is sorties nobody watched,
+    /// not sorties that were lost.
+    /// </summary>
+    public int SortiesMeasured { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int SortiesTurnedOnObjective { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int SortiesTurnedOnSupplies { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int DepthReachedPxTotal { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int CollectedTotal { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int DeliveredTotal { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int OpportunitiesDiscovered { get; set; }
+
+    /// <inheritdoc cref="SortiesMeasured"/>
+    public int OpportunitiesExhausted { get; set; }
+
     /// <summary>Cumulative units gathered, keyed by <see cref="ResourceType"/> name.</summary>
     public Dictionary<string, int> Gathered { get; set; } = new();
 

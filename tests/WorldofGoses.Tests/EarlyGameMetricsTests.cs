@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using WorldofGoses.Domain;
 using WorldofGoses.Persistence;
 using Xunit;
@@ -15,6 +16,11 @@ namespace WorldofGoses.Tests;
 /// </summary>
 public sealed class EarlyGameMetricsTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+
+    public EarlyGameMetricsTests(Xunit.Abstractions.ITestOutputHelper output) =>
+        _output = output;
+
     [Fact]
     public void Gathering_CountsTowardGatheredNotConsumed()
     {
@@ -213,13 +219,23 @@ public sealed class EarlyGameMetricsTests
         string young = EarlyGameMetricsReport.Format(
             new EarlyGameMetrics(),
             currentTick: GameClock.WorkdayStartTick - 364);
+        // Past 08:00 of day one and still unsampled, which is the ordinary state of a
+        // fresh city: the authored first night holds the calendar, so daybreak has not
+        // happened yet. This used to be reported as a migrated city, and the advice
+        // was to throw the run away.
+        string heldByTheNight = EarlyGameMetricsReport.Format(
+            new EarlyGameMetrics(),
+            currentTick: GameClock.WorkdayStartTick + 291);
         string migrated = EarlyGameMetricsReport.Format(
             new EarlyGameMetrics(),
             currentTick: GameClock.TicksPerInGameDay * 30);
 
-        Assert.Contains("has not reached its first dawn", young);
+        Assert.Contains("has not reached a sampled dawn", young);
         Assert.Contains("Keep playing", young);
         Assert.DoesNotContain("clean slot", young);
+
+        Assert.Contains("has not reached a sampled dawn", heldByTheNight);
+        Assert.DoesNotContain("clean slot", heldByTheNight);
 
         Assert.Contains("was migrated", migrated);
         Assert.Contains("clean slot", migrated);
@@ -262,5 +278,177 @@ public sealed class EarlyGameMetricsTests
         Assert.Equal(5, metrics.Gathered[ResourceType.Wood]);
         Assert.Single(metrics.Gathered);
         Assert.Equal(2, metrics.DawnSamples);
+    }
+
+    /// <summary>
+    /// Walks a city through as many sorties as it can find somewhere to go, then
+    /// writes the loop report to the test output. This is the calibration artifact:
+    /// the numbers that a balance decision has to be argued against, produced by the
+    /// same code path the game uses rather than by hand.
+    /// </summary>
+    [Fact]
+    public void WritesTheLoopReportForCalibration()
+    {
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        int rounds = 0;
+        while (rounds++ < 12)
+        {
+            // Keep the store out of the way: this measures the road, not headroom. A
+            // full Cache refuses the next dispatch, and that would end the sample
+            // after one sortie for a reason that has nothing to do with the road.
+            foreach (ResourceType stored in new[]
+            {
+                ResourceType.Food,
+                ResourceType.Wood,
+                ResourceType.Branches,
+                ResourceType.WildFood,
+                ResourceType.PlantFiber,
+                ResourceType.SmallStone,
+            })
+            {
+                world.Resources.TryConsume(stored, world.Resources.Total(stored));
+            }
+            world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+            world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+            ResourceOpportunity? opportunity = world.ResourceOpportunities.Values
+                .FirstOrDefault(candidate =>
+                    candidate.State == ResourceOpportunityState.Available
+                    && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            if (opportunity is null) break;
+            while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+            ExpeditionStartResult started = world.StartResourceExpedition(
+                opportunity.Id,
+                new[] { world.Hero!.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess) break;
+            TestHelpers.AdvanceUntilExpeditionSettles(
+                world,
+                started.ExpeditionId!.Value,
+                safetyTicks: 40000);
+        }
+
+        string report = EarlyGameMetricsReport.Format(world.Metrics, world.CurrentTick);
+        _output.WriteLine(report);
+
+        Assert.Contains("The expedition loop", report);
+        Assert.True(world.Metrics.SortiesMeasured > 0);
+    }
+
+    [Fact]
+    public void ARealSortieBooksItsDepthReasonAndHaul()
+    {
+        // The measurement has to come from a sortie the player could dispatch, not
+        // from a hand-built number: that is the whole point of instrumenting it.
+        CityWorld world = Combat.CombatExpeditionSliceTests.NewArmedFounderWorld();
+        ExpeditionId id = Combat.CombatExpeditionSliceTests.DispatchSpiritTrail(world);
+
+        TestHelpers.AdvanceUntilExpeditionSettles(world, id, safetyTicks: 40000);
+
+        Assert.Equal(1, world.Metrics.SortiesMeasured);
+        // The authored trail walks to a waypoint and turns there, so it turns on its
+        // objective. A turn on supplies would mean the ration bound first.
+        Assert.Equal(1, world.Metrics.SortiesTurnedOnObjective);
+        Assert.Equal(0, world.Metrics.SortiesTurnedOnSupplies);
+        Assert.True(
+            world.Metrics.DepthReachedPxTotal > 0,
+            "a sortie that walked has a depth to book.");
+        // Its own opportunity is spent on return, and nothing brings it back.
+        Assert.Equal(1, world.Metrics.OpportunitiesExhausted);
+    }
+
+    [Fact]
+    public void WalkingFurtherBooksTheSourcesItOpens()
+    {
+        // The one number that says whether the loop renews itself. Measured over
+        // several sorties, because a discovery is a roll and one outing may hold none.
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        int rounds = 0;
+        while (rounds++ < 5)
+        {
+            world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+            world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+            ResourceOpportunity? opportunity = world.ResourceOpportunities.Values
+                .FirstOrDefault(candidate =>
+                    candidate.State == ResourceOpportunityState.Available
+                    && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            if (opportunity is null) break;
+            while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+            ExpeditionStartResult started = world.StartResourceExpedition(
+                opportunity.Id,
+                new[] { world.Hero!.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess) break;
+            TestHelpers.AdvanceUntilExpeditionSettles(
+                world,
+                started.ExpeditionId!.Value,
+                safetyTicks: 40000);
+        }
+
+        Assert.True(world.Metrics.SortiesMeasured > 0);
+        Assert.True(
+            world.Metrics.OpportunitiesDiscovered > 0,
+            "five sorties should have opened at least one source; if this fails the "
+            + "loop is back to running twice per city.");
+        Assert.True(world.Metrics.OpportunitiesExhausted > 0);
+        Assert.True(world.Metrics.CollectedTotal > 0);
+        // Delivered can trail what was picked up — that gap is carrying capacity —
+        // but it can never exceed it.
+        Assert.True(world.Metrics.DeliveredTotal <= world.Metrics.CollectedTotal);
+    }
+
+    [Fact]
+    public void TheLoopMeasurementSurvivesASaveAndAReload()
+    {
+        var metrics = new EarlyGameMetrics();
+        metrics.RecordSortie(
+            depthReachedPx: 15_900.7,
+            ExpeditionTurnaroundReason.SuppliesLow,
+            collected: 8,
+            delivered: 6);
+        metrics.RecordOpportunityDiscovered();
+        metrics.RecordOpportunityExhausted();
+        metrics.RecordOpportunityExhausted();
+
+        var restored = new EarlyGameMetrics();
+        WorldPersistence.RestoreEarlyGameMetrics(
+            restored,
+            WorldPersistence.CaptureEarlyGameMetrics(metrics));
+
+        Assert.Equal(1, restored.SortiesMeasured);
+        Assert.Equal(1, restored.SortiesTurnedOnSupplies);
+        Assert.Equal(0, restored.SortiesTurnedOnObjective);
+        // Whole pixels: a fraction of a pixel is not a place.
+        Assert.Equal(15_900, restored.DepthReachedPxTotal);
+        Assert.Equal(8, restored.CollectedTotal);
+        Assert.Equal(6, restored.DeliveredTotal);
+        Assert.Equal(1, restored.OpportunitiesDiscovered);
+        Assert.Equal(2, restored.OpportunitiesExhausted);
+    }
+
+    [Fact]
+    public void Report_SaysWhenSortiesWentUnmeasuredInsteadOfLettingTwoNumbersDisagree()
+    {
+        // A migrated city has dispatches it never watched finish. Left unexplained,
+        // the reader finds two numbers that contradict each other and distrusts both.
+        var metrics = new EarlyGameMetrics();
+        metrics.RecordExpeditionDispatched(tick: 10);
+        metrics.RecordExpeditionDispatched(tick: 20);
+        metrics.RecordSortie(
+            depthReachedPx: 1000,
+            ExpeditionTurnaroundReason.ObjectiveMet,
+            collected: 4,
+            delivered: 4);
+        metrics.SampleDawn(foodStock: 5, residentCount: 1, idleCitizenCount: 0);
+
+        string report = EarlyGameMetricsReport.Format(metrics);
+
+        Assert.Contains("Sorties measured", report);
+        Assert.Contains("are unmeasured", report);
+        Assert.Contains("Turned on supplies", report);
+        Assert.Contains("Mean depth reached", report);
+        Assert.Contains("Mean rations per sortie", report);
+        Assert.Contains("Net sources", report);
+        // Every ratio states the raw numbers it came from.
+        Assert.Contains("of 1000 over 1", report);
     }
 }

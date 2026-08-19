@@ -103,6 +103,12 @@ la ración apriete hacen falta rutas mucho más profundas o una ración que sea 
 comida en vez de un día — decisión de balance, y de las que no se toman a ojo.
 `ExpeditionSupplyTests` fija el hecho, así que el día que cambie se ve.
 
+Y ya se mide: `EarlyGameMetrics` libra cada salida terminada —profundidad alcanzada,
+motivo del giro, raciones comidas, recogido frente a entregado, fuentes abiertas
+frente a fuentes gastadas— y `EarlyGameMetricsReport` lo imprime con los números
+crudos detrás de cada proporción. Las cifras no viven aquí a propósito: se leen del
+informe, que sale de una corrida real, y no de una frase que alguien copió a mano.
+
 Todavía no ocurre: el suministro reservado se compromete entero al volver, así que
 lo que no se comió no regresa a la ciudad.
 

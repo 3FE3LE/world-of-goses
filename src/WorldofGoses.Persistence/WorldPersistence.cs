@@ -461,6 +461,14 @@ public static class WorldPersistence
             ObservedCitizenDays = metrics.ObservedCitizenDays,
             MinFoodHorizonTenths = metrics.MinFoodHorizonTenths,
             FoodHorizonTenthsAtFirstShelter = metrics.FoodHorizonTenthsAtFirstShelter,
+            SortiesMeasured = metrics.SortiesMeasured,
+            SortiesTurnedOnObjective = metrics.SortiesTurnedOnObjective,
+            SortiesTurnedOnSupplies = metrics.SortiesTurnedOnSupplies,
+            DepthReachedPxTotal = metrics.DepthReachedPxTotal,
+            CollectedTotal = metrics.CollectedTotal,
+            DeliveredTotal = metrics.DeliveredTotal,
+            OpportunitiesDiscovered = metrics.OpportunitiesDiscovered,
+            OpportunitiesExhausted = metrics.OpportunitiesExhausted,
         };
         foreach (KeyValuePair<ResourceType, int> entry in metrics.Gathered)
         {
@@ -509,6 +517,14 @@ public static class WorldPersistence
             save.ObservedCitizenDays,
             save.MinFoodHorizonTenths,
             save.FoodHorizonTenthsAtFirstShelter,
+            save.SortiesMeasured,
+            save.SortiesTurnedOnObjective,
+            save.SortiesTurnedOnSupplies,
+            save.DepthReachedPxTotal,
+            save.CollectedTotal,
+            save.DeliveredTotal,
+            save.OpportunitiesDiscovered,
+            save.OpportunitiesExhausted,
             gathered,
             consumed);
     }
@@ -2209,6 +2225,7 @@ public static class WorldPersistence
                 35 => MigrateV35ToV36(save),
                 36 => MigrateV36ToV37(save),
                 37 => MigrateV37ToV38(save),
+                38 => MigrateV38ToV39(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3336,6 +3353,30 @@ public static class WorldPersistence
             expedition.TurnaroundPositionX = homeward ? expedition.PositionX : null;
         }
         save.Version = 38;
+        return save;
+    }
+
+    /// <summary>
+    /// v38 → v39. The EG-0 measurement starts booking the expedition loop.
+    /// </summary>
+    /// <remarks>
+    /// Nothing to reconstruct, and reconstructing would be the mistake. Every new
+    /// counter is observational — no rule reads one — so a pre-v39 city restores them
+    /// at zero, which is the honest statement that its finished sorties happened
+    /// before anyone was counting. Back-filling plausible depths and turn reasons
+    /// would corrupt exactly the dataset the counters exist to gather, and the report
+    /// says out loud when <c>SortiesMeasured</c> trails <c>ExpeditionsDispatched</c>
+    /// so a reader does not go looking for the missing sorties.
+    /// </remarks>
+    public static WorldSave MigrateV38ToV39(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 38)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV38ToV39 expects version 38 but found {save.Version}.");
+        }
+        save.Version = 39;
         return save;
     }
 

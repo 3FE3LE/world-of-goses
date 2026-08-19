@@ -557,11 +557,17 @@ public sealed class CityWorld
         CombatSession? session,
         IReadOnlyList<ExpeditionMemberResult> members)
     {
-        _expeditionResults.Add(ExpeditionResult.From(
+        ExpeditionResult result = ExpeditionResult.From(
             expedition,
             session,
             _tick - expedition.StartTick,
-            members));
+            members);
+        _expeditionResults.Add(result);
+        _metrics.RecordSortie(
+            result.DepthReachedPx,
+            result.TurnaroundReason,
+            result.Collected,
+            result.Delivered ?? 0);
         while (_expeditionResults.Count > RetainedExpeditionResults)
         {
             _expeditionResults.RemoveAt(0);
@@ -3172,6 +3178,7 @@ public sealed class CityWorld
                 out ResourceOpportunity? opportunity))
         {
             opportunity.Deplete(expedition.Id);
+            _metrics.RecordOpportunityExhausted();
         }
     }
 
@@ -3443,6 +3450,7 @@ public sealed class CityWorld
         var id = new ResourceOpportunityId(nextId);
         if (!_resourceOpportunities.TryAdd(id, new ResourceOpportunity(id, kind))) return;
 
+        _metrics.RecordOpportunityDiscovered();
         _log.Record(
             _tick,
             WorldEventKind.ResourceOpportunityDiscovered,

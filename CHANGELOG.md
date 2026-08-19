@@ -16,6 +16,41 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El bucle de expedición ya se mide, y lo que mide no es tranquilizador
+
+**2026-08-19** · balance · expediciones · schema v39 · 1837 pruebas superadas
+
+Las cifras que gobiernan el bucle estaban marcadas PROVISIONAL y no había con qué
+defenderlas. Ahora la medición EG-0 libra cada salida terminada: cuántas se
+observaron, **por qué giró** cada una, la profundidad que alcanzó, las raciones que
+comió, lo recogido frente a lo entregado, y las fuentes que abrió frente a las que
+gastó. Cada proporción del informe imprime los números crudos de los que sale, así
+que una cifra sorprendente se puede comprobar en vez de creer.
+
+Leído en una corrida real de cinco salidas seguidas, y esto es lo que había que
+saber antes de tocar un número:
+
+- **la ración no aprieta**, y por bastante: una salida se come una fracción pequeña
+  de la única que lleva, y el umbral de giro por comida está casi un orden de
+  magnitud más lejos. Ninguna de las cinco giró por suministro; todas por objetivo
+  cumplido;
+- la profundidad a la que ocurre el bucle está muy por debajo de la que la comida
+  permitiría, así que el techo real hoy es *encontrar lo que se buscaba*, no
+  sobrevivir;
+- y las fuentes **se pierden más rápido de lo que se abren**. El bucle ya no muere en
+  el tercer despacho, pero encoge. Eso es exactamente la clase de cosa que un
+  instrumento tiene que decir antes de que la partida lo diga.
+
+Los números no se escriben en la documentación a mano: se leen del informe, que sale
+de una corrida. `EarlyGameMetricsTests` deja una escrita en la salida de tests para
+que una decisión de balance tenga contra qué argumentarse.
+
+De paso, el instrumento encontró un fallo en el propio informe. Una ciudad fresca
+pasada de las 08:00 del primer día aparecía como *migrada, no se puede medir, tira la
+corrida*: la primera noche autoral retiene el calendario, así que el amanecer todavía
+no había ocurrido. El umbral era el amanecer del día uno y ahora es un día entero
+después, que es lo más tarde que una noche puede retenerlo.
+
 ## Una sola expedición, y el fundador aprende de su primera pelea
 
 **2026-08-19** · expediciones · combate · schema v38 · 1832 pruebas superadas

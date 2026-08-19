@@ -19,6 +19,16 @@ namespace WorldofGoses.Domain;
 public static class EarlyGameMetricsReport
 {
     /// <summary>
+    /// The latest tick a first dawn can still be ahead of the run. The authored first
+    /// night holds the calendar, so a city can be well past 08:00 of day one with no
+    /// sample taken and nothing wrong with it — which is why the threshold is a whole
+    /// day past daybreak rather than daybreak itself. Reading the earlier boundary
+    /// told a perfectly good fresh run that it had been migrated.
+    /// </summary>
+    private const int FirstSampleNotBeforeTick =
+        GameClock.TicksPerInGameDay + GameClock.WorkdayStartTick;
+
+    /// <summary>
     /// Formats the measurement. Every derived figure states the raw numbers it
     /// came from, so a surprising ratio can be checked rather than trusted.
     /// </summary>
@@ -35,28 +45,36 @@ public static class EarlyGameMetricsReport
         {
             // Two very different situations produce zero samples, and reading
             // one as the other wastes a measurement run. A young city simply
-            // has not crossed 08:00 yet; a migrated city never will, because
-            // its opening happened before the instrumentation existed.
+            // has not reached its first sampled dawn; a migrated city never
+            // will, because its opening happened before the instrumentation
+            // existed.
             text.AppendLine("No dawn has been sampled yet, which means either:");
             text.AppendLine();
-            if (currentTick >= 0 && currentTick < GameClock.WorkdayStartTick)
+            if (currentTick >= 0 && currentTick < FirstSampleNotBeforeTick)
             {
-                int remaining = GameClock.WorkdayStartTick - currentTick;
                 text.AppendLine(
-                    $"  This run has not reached its first dawn. Tick is"
-                    + $" {currentTick}; the first sample lands at tick"
-                    + $" {GameClock.WorkdayStartTick} (08:00 in-game), in"
-                    + $" {remaining} ticks — about {remaining / 60} real"
-                    + " minutes at 1x. Keep playing.");
+                    $"  This run has not reached a sampled dawn yet. Tick is"
+                    + $" {currentTick}. The sample lands on the first daybreak the"
+                    + " authored first night is no longer holding, so it can be as"
+                    + $" late as tick {FirstSampleNotBeforeTick}. Keep playing.");
             }
             else
             {
                 text.AppendLine(
-                    $"  This run is past its first dawn (tick {currentTick},"
-                    + $" dawn at {GameClock.WorkdayStartTick}) yet nothing was"
-                    + " sampled, so this city was migrated from a save written"
-                    + " before the instrumentation existed. It will stay empty."
-                    + " Measure a run started from a clean slot instead.");
+                    $"  This run is past the latest dawn a first night can hold"
+                    + $" (tick {currentTick}, latest hold at"
+                    + $" {FirstSampleNotBeforeTick}) yet nothing was sampled, so"
+                    + " this city was migrated from a save written before the"
+                    + " instrumentation existed. It will stay empty. Measure a run"
+                    + " started from a clean slot instead.");
+            }
+            // The loop counters are not dawn-bound, so a run with sorties in it has
+            // real data even when no dawn landed. Swallowing it here would have made
+            // the instrument useless for exactly the measurement it was built for.
+            if (metrics.SortiesMeasured > 0)
+            {
+                text.AppendLine();
+                AppendExpeditionLoop(text, metrics);
             }
             return text.ToString();
         }
@@ -98,10 +116,66 @@ public static class EarlyGameMetricsReport
             $"{metrics.ExpeditionAbsenceTicks} citizen-ticks"));
 
         text.AppendLine();
+        AppendExpeditionLoop(text, metrics);
+        text.AppendLine();
         AppendFlow(text, "Resources gathered", metrics.Gathered);
         text.AppendLine();
         AppendFlow(text, "Resources spent", metrics.Consumed);
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The expedition-loop block. Extracted because it is the one part of the
+    /// measurement that does not depend on a dawn sample, so it has to be reachable
+    /// from the branch that reports no dawn at all.
+    /// </summary>
+    private static void AppendExpeditionLoop(StringBuilder text, EarlyGameMetrics metrics)
+    {
+        text.AppendLine("The expedition loop (finished sorties only)");
+        text.AppendLine(Line("  Sorties measured", metrics.SortiesMeasured));
+        if (metrics.SortiesMeasured < metrics.ExpeditionsDispatched)
+        {
+            // Not a discrepancy to chase. Say so here rather than letting a reader
+            // discover two numbers that disagree and distrust both.
+            text.AppendLine(
+                $"    ({metrics.ExpeditionsDispatched - metrics.SortiesMeasured}"
+                + " dispatched sorties are unmeasured: still out, or finished"
+                + " before this instrument existed.)");
+        }
+        text.AppendLine(Line(
+            "  Turned on objective",
+            $"{metrics.SortiesTurnedOnObjective}"
+            + $" ({Share(metrics.SortiesTurnedOnObjective, metrics.SortiesMeasured)})"));
+        text.AppendLine(Line(
+            "  Turned on supplies",
+            $"{metrics.SortiesTurnedOnSupplies}"
+            + $" ({Share(metrics.SortiesTurnedOnSupplies, metrics.SortiesMeasured)})"));
+        text.AppendLine(Line(
+            "  Mean depth reached",
+            metrics.SortiesMeasured <= 0
+                ? "n/a"
+                : $"{metrics.DepthReachedPxTotal / metrics.SortiesMeasured} px"
+                    + $" (of {metrics.DepthReachedPxTotal} over"
+                    + $" {metrics.SortiesMeasured})"));
+        text.AppendLine(Line(
+            "  Mean rations per sortie",
+            metrics.SortiesMeasured <= 0
+                ? "n/a"
+                : Rations(metrics.ExpeditionAbsenceTicks, metrics.SortiesMeasured)
+                    + $" (of {metrics.ExpeditionAbsenceTicks} citizen-ticks over"
+                    + $" {metrics.SortiesMeasured})"));
+        text.AppendLine(Line("  Picked up", metrics.CollectedTotal));
+        text.AppendLine(Line(
+            "  Delivered",
+            $"{metrics.DeliveredTotal}"
+            + $" ({Share(metrics.DeliveredTotal, metrics.CollectedTotal)} of what"
+            + " was picked up)"));
+        text.AppendLine(Line("  Sources opened", metrics.OpportunitiesDiscovered));
+        text.AppendLine(Line("  Sources spent", metrics.OpportunitiesExhausted));
+        text.AppendLine(Line(
+            "  Net sources",
+            (metrics.OpportunitiesDiscovered - metrics.OpportunitiesExhausted)
+                .ToString(CultureInfo.InvariantCulture)));
     }
 
     private static void AppendFlow(
@@ -135,6 +209,18 @@ public static class EarlyGameMetricsReport
         tenths is int value
             ? (value / 10.0).ToString("0.0", CultureInfo.InvariantCulture)
             : "not sampled";
+
+    /// <summary>
+    /// Citizen-ticks away turned back into rations, because the ration is the unit a
+    /// reader can act on. One ration is one person for one in-game day
+    /// (<see cref="Upkeep.FoodPerResidentPerDay"/>), which is why dividing
+    /// citizen-ticks by a day of ticks gives rations directly.
+    /// </summary>
+    private static string Rations(int citizenTicks, int sorties) =>
+        sorties <= 0
+            ? "n/a"
+            : (citizenTicks / (double)GameClock.TicksPerInGameDay / sorties)
+                .ToString("0.###", CultureInfo.InvariantCulture) + " rations";
 
     private static string Share(int part, int whole) =>
         whole <= 0
