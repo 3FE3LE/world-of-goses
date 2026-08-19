@@ -158,14 +158,27 @@ un enemigo o nada, y *nada* es el caso más frecuente.
 - Los números viven en `ExpeditionExplorationConfig` y son **provisionales**. Lo
   que fija el diseño es la forma, no los valores.
 
+**Nunca se queda la ciudad sin ningún sitio al que ir** (`DEC-0031`). La tirada del
+camino abre fuentes a un ritmo deliberadamente por debajo de una por salida, así que la
+reserva de sitios **tiende a bajar**; y el grupo que gasta la última fuente material
+vuelve sabiendo dónde hay otra. El suelo es explícito, no probabilístico. Juntas, las
+dos reglas dan la forma que el pilar quiere: casi siempre un sitio donde ir, a veces
+dos, ninguno nunca. **La profundidad compra la elección, no la supervivencia.**
+
+No es un respawn: nada repone una fuente gastada; el suelo **revela** otra, tan
+agotable como la que sustituye y con su propio viaje que pagar, y la crónica la registra
+como el descubrimiento que es.
+
+El tope de fuentes disponibles cuenta sólo las **materiales**. La ruta autoral es un
+hito de historia que espera disponible hasta que se camine, así que contarla gastaba un
+cuarto del reconocimiento de la ciudad en algo que el reconocimiento no puede sustituir.
+
 Fuera del modelo inicial, explícitamente: que los enemigos aprendan recorridos,
 que su aparición reaccione al comportamiento del jugador, o que algo recuerde
 dónde estuvo una expedición.
 
-Una ruta cuyo objetivo sigue siendo un punto del mapa y no una condición conserva
-el modelo anterior, donde ida y vuelta cubren la misma distancia por
-construcción. Convertir el objetivo en una condición es
-[#62](https://github.com/3FE3LE/world-of-goses/issues/62).
+Una ruta cuyo objetivo sigue siendo un punto del mapa —la autoral— conserva el modelo
+donde ida y vuelta cubren la misma distancia por construcción.
 
 ## Un solo reloj
 

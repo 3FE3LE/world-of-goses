@@ -397,6 +397,50 @@ A discovery reveals another instance of a resource the city already works, not a
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
 
+## DEC-0031 — A city is never left with nowhere to go, and the road decides how much choice it has
+
+**Accepted** 2026-08-19 · expeditions, city
+
+Two rules, and the second exists because the first was measured and was not enough.
+
+1. **The road opens sources probabilistically** (`DEC-0029`), and the rate is
+   deliberately below one per sortie, so the pool of places to go **trends down**.
+2. **The party that spends the last material source comes home knowing where another
+   one is.** The floor is explicit, not probabilistic.
+
+Together they produce the shape the pillar wants: usually one place to go, sometimes
+two, never none. Depth buys the **choice**; it does not buy survival.
+
+*Why a number could not do it.* Measured across twenty seeds, the loop was opening
+about two thirds of a source per sortie and cities ran out after two to seven of them.
+Raising the discovery chance fixed the average and never the worst case: at every rate
+tried, some seed still ended a city after **two** sorties, because a starting pool of
+two material sources can be drained by two unlucky roads whatever the rate is. The
+chance governs the drift; the starting pool governs the ruin. And pushing the rate
+towards one per sortie made the good runs unbounded — the stopping time has a heavy
+tail near parity — so the same number that fixed the floor destroyed the scarcity.
+With the floor in place the original chances are untouched and every seed runs
+indefinitely at about one and a half places to choose from.
+
+*Why it is not a respawn.* Nothing refills a spent source; the floor **reveals** one,
+as exhaustible as the one it replaces and costing its own journey, and the chronicle
+records it as a discovery like any other. A settlement that can see the horizon can
+always name the next stand of trees; what it cannot do is get that stand's wood
+without walking there.
+
+*What was also wrong, and is now separate.* The recognition bound counted the authored
+Spirit Trail, which is a story beat rather than a material source and sits available
+until it is walked. A city that had not yet walked its trail therefore spent a quarter
+of its bound on something recognition can never replace. The bound now counts material
+sources only.
+
+*What this does not fix.* Depth barely influences how much the road opens, because a
+gathering objective ends the sortie at a roughly constant, shallow depth — measured at
+about a tenth of the depth axis — so almost every roll happens at the near end of every
+curve, discovery and danger alike. Shortening the axis does not help: it raises the find
+chance too, the objective completes sooner, and the shorter sortie cancels the gain.
+That is a separate problem about the shape of the roll, tracked as its own issue.
+
 ## DEC-0030 — What grows grows back; what is felled or mined does not
 
 **Accepted** 2026-08-19 · city, expeditions

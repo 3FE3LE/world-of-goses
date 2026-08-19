@@ -3173,6 +3173,54 @@ public sealed class CityWorld
         }
     }
 
+    /// <summary>
+    /// How many material sources the city can still be sent to.
+    /// </summary>
+    /// <remarks>
+    /// The authored trail is not one of them. It is a story beat that sits available
+    /// until it is walked, so counting it would spend a quarter of the city's
+    /// recognition bound on something recognition can never replace.
+    /// </remarks>
+    private int AvailableMaterialOpportunityCount() =>
+        _resourceOpportunities.Values.Count(opportunity =>
+            opportunity.State == ResourceOpportunityState.Available
+            && ResourceExpeditionRules.Definition(opportunity.Kind).Reward.IsMaterial);
+
+    /// <summary>
+    /// A city is never left with nowhere to go: the party that spends the last source
+    /// comes home knowing where another one is.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Measured, the probabilistic road was not enough on its own. Raising the
+    /// discovery chance until sources opened faster than they were spent stopped the
+    /// loop dying <em>eventually</em>, but never moved the worst case: with two
+    /// material sources to start from, two unlucky sorties ended a city at any rate,
+    /// and the player had done nothing wrong. That is a floor problem and no number
+    /// fixes it — the chance governs the drift, the starting pool governs the ruin.
+    /// </para>
+    /// <para>
+    /// So the floor is explicit and the rate stays low, which is the combination the
+    /// pillar wants: the pool trends down towards one, so there is always somewhere to
+    /// go and rarely a choice of where. Depth buys the choice. What it does not buy is
+    /// survival, because a settlement that can see the horizon can always name the next
+    /// stand of trees.
+    /// </para>
+    /// <para>
+    /// Still finite, still not a farm: the source this reveals is as exhaustible as the
+    /// one it replaces and costs its own journey, and nothing refills a spent one
+    /// (<c>DEC-0029</c>).
+    /// </para>
+    /// </remarks>
+    private void EnsureSomewhereToGo(Expedition expedition)
+    {
+        if (AvailableMaterialOpportunityCount() > 0) return;
+        // One stretch further than the party actually got: a real index from this
+        // expedition's own stream, never one it already rolled, so the reveal is
+        // reproducible from the save and identical after an offline catch-up.
+        TryRevealResourceOpportunity(expedition, expedition.LastRolledStretchIndex + 1);
+    }
+
     private void DepleteResourceOpportunity(Expedition expedition)
     {
         if (expedition.ResourceOpportunityId is ResourceOpportunityId opportunityId
@@ -3183,6 +3231,7 @@ public sealed class CityWorld
             opportunity.Deplete(expedition.Id);
             _metrics.RecordOpportunityExhausted();
         }
+        EnsureSomewhereToGo(expedition);
     }
 
     private void AdvanceTerritoryFromExpedition(
@@ -3432,8 +3481,14 @@ public sealed class CityWorld
     /// </remarks>
     private void TryRevealResourceOpportunity(Expedition expedition, int stretchIndex)
     {
-        int available = _resourceOpportunities.Values.Count(
-            opportunity => opportunity.State == ResourceOpportunityState.Available);
+        // Only material sources count against the bound. The cap exists to stop a
+        // lucky deep march handing the player a list of sorties they could never work
+        // through, and the authored trail is not one of those: it is a story beat that
+        // sits available until it is walked. Counting it spent a quarter of the city's
+        // recognition on something recognition can never replace — measured, a city
+        // that had not yet walked its trail was one slot from discarding every
+        // discovery it made.
+        int available = AvailableMaterialOpportunityCount();
         if (available >= ExpeditionExplorationConfig.Default.MaximumAvailableOpportunities)
         {
             return;

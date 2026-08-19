@@ -14,6 +14,11 @@ namespace WorldofGoses.Tests;
 /// </summary>
 public sealed class ExpeditionLoopContinuityTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+
+    public ExpeditionLoopContinuityTests(Xunit.Abstractions.ITestOutputHelper output) =>
+        _output = output;
+
     /// <summary>
     /// The measurement that motivated this: dispatch, return, dispatch, return, and
     /// keep going. Before, round three had nothing available and the loop ended.
@@ -212,5 +217,195 @@ public sealed class ExpeditionLoopContinuityTests
                 state,
                 restored.ResourceOpportunities[new ResourceOpportunityId(id)].State);
         }
+    }
+
+    /// <summary>
+    /// How long a city can keep going, measured rather than assumed: dispatch until
+    /// there is nowhere left to go, across several starting offsets so the answer is
+    /// not one lucky road. Prints the run so a balance change has something to be
+    /// argued against.
+    /// </summary>
+    [Fact]
+    public void MeasureHowManySortiesACityGets()
+    {
+        var counts = new List<int>();
+        int openedTotal = 0;
+        int sortiesTotal = 0;
+        double depthShareTotal = 0;
+        double choiceTotal = 0;
+        int[] offsets = { 0, 137, 211, 401, 577, 733, 913, 1109, 1291, 1487,
+                          1777, 1913, 2111, 2311, 2503, 2707, 2903, 3109, 3301, 3499 };
+        foreach (int offset in offsets)
+        {
+            (int sorties, int discovered, double meanDepth, double meanChoices) =
+                RunToExhaustion(offset);
+            choiceTotal += meanChoices;
+            counts.Add(sorties);
+            openedTotal += discovered;
+            sortiesTotal += sorties;
+            depthShareTotal += meanDepth / ExpeditionExplorationConfig.Default.DeepDistancePx;
+        }
+
+        // Sources opened per sortie is the quantity being tuned, and it is far less
+        // noisy than "sorties until exhaustion": near one-per-sortie the stopping time
+        // has a heavy tail, so a single lucky seed moves the mean by half.
+        _output.WriteLine(
+            $"runs {offsets.Length}  sorties {sortiesTotal}  sources opened {openedTotal}");
+        _output.WriteLine(
+            $"opened per sortie {openedTotal / (double)sortiesTotal:0.000}   "
+            + $"mean depth share {depthShareTotal / offsets.Length:P1}   "
+            + $"mean choices at dispatch {choiceTotal / offsets.Length:0.00}");
+        _output.WriteLine(
+            $"sorties: min {counts.Min()}, max {counts.Max()}, mean {counts.Average():0.0}");
+
+        Assert.True(counts.Min() >= 3, "A city must get more than the two it starts with.");
+    }
+
+    /// <summary>
+    /// Dispatches until the city has nowhere to go, and reports what it managed.
+    /// The store is drained each round on purpose: this measures the road, not
+    /// warehouse headroom.
+    /// </summary>
+    private static (int Sorties, int Discovered, double MeanDepthPx, double MeanChoices)
+        RunToExhaustion(
+        int startingOffsetTicks)
+    {
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        for (int tick = 0; tick < startingOffsetTicks; tick++) world.AdvanceWorldTick();
+
+        int sorties = 0;
+        int choiceSamples = 0;
+        int choicesTotal = 0;
+        const int Ceiling = 60;
+        while (sorties < Ceiling)
+        {
+            foreach (ResourceType stored in new[]
+            {
+                ResourceType.Food,
+                ResourceType.Wood,
+                ResourceType.Branches,
+                ResourceType.WildFood,
+                ResourceType.PlantFiber,
+                ResourceType.SmallStone,
+            })
+            {
+                world.Resources.TryConsume(stored, world.Resources.Total(stored));
+            }
+            world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+            world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+
+            ResourceOpportunity? opportunity = world.ResourceOpportunities.Values
+                .FirstOrDefault(candidate =>
+                    candidate.State == ResourceOpportunityState.Available
+                    && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            if (opportunity is null) break;
+            // How many material sources the city could have picked from. This is the
+            // quantity the player experiences as having a decision or not having one.
+            choicesTotal += world.ResourceOpportunities.Values.Count(candidate =>
+                candidate.State == ResourceOpportunityState.Available
+                && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            choiceSamples++;
+            while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+            ExpeditionStartResult started = world.StartResourceExpedition(
+                opportunity.Id,
+                new[] { world.Hero!.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess) break;
+            TestHelpers.AdvanceUntilExpeditionSettles(
+                world,
+                started.ExpeditionId!.Value,
+                safetyTicks: 40000);
+            sorties++;
+        }
+
+        EarlyGameMetrics metrics = world.Metrics;
+        double meanDepth = metrics.SortiesMeasured <= 0
+            ? 0
+            : metrics.DepthReachedPxTotal / (double)metrics.SortiesMeasured;
+        double meanChoices = choiceSamples <= 0 ? 0 : choicesTotal / (double)choiceSamples;
+        return (sorties, metrics.OpportunitiesDiscovered, meanDepth, meanChoices);
+    }
+
+    /// <summary>
+    /// The floor, and the reason a number could not replace it: whatever the road
+    /// rolls, a city is never left with nowhere to go.
+    /// </summary>
+    /// <remarks>
+    /// Twenty consecutive sorties on a seed that, before the floor existed, ran a city
+    /// out after two. Raising the discovery chance until sources opened faster than
+    /// they were spent moved the average and never the worst case: with two material
+    /// sources to start from, two unlucky sorties ended a city at any rate. The chance
+    /// governs the drift; the starting pool governs the ruin.
+    /// </remarks>
+    [Fact]
+    public void ACityIsNeverLeftWithNowhereToGo()
+    {
+        (int sorties, _, _, double meanChoices) = RunToExhaustion(startingOffsetTicks: 1777);
+
+        Assert.Equal(60, sorties);
+        // And it stays scarce rather than becoming a list: usually one place to go,
+        // sometimes two. Depth buys the choice, not the survival.
+        Assert.InRange(meanChoices, 1.0, 3.0);
+    }
+
+    /// <summary>
+    /// The floor reveals a source; it never refills a spent one. Growth by waiting is
+    /// the farm this pillar refuses (<c>DEC-0029</c>).
+    /// </summary>
+    [Fact]
+    public void TheFloorOpensSomewhereNewRatherThanRefillingWhatWasSpent()
+    {
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        var spent = new HashSet<int>();
+
+        for (int round = 0; round < 6; round++)
+        {
+            // Drained on purpose: a full store refuses the next dispatch, and this test
+            // is about whether there is anywhere to go, not about warehouse headroom.
+            foreach (ResourceType stored in new[]
+            {
+                ResourceType.Food,
+                ResourceType.Wood,
+                ResourceType.Branches,
+                ResourceType.WildFood,
+                ResourceType.PlantFiber,
+                ResourceType.SmallStone,
+            })
+            {
+                world.Resources.TryConsume(stored, world.Resources.Total(stored));
+            }
+            world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+            world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+            ResourceOpportunity? opportunity = world.ResourceOpportunities.Values
+                .FirstOrDefault(candidate =>
+                    candidate.State == ResourceOpportunityState.Available
+                    && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            Assert.NotNull(opportunity);
+            spent.Add(opportunity!.Id.Value);
+            while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+            ExpeditionStartResult started = world.StartResourceExpedition(
+                opportunity.Id,
+                new[] { world.Hero!.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            Assert.True(started.IsSuccess, started.Outcome.ToString());
+            TestHelpers.AdvanceUntilExpeditionSettles(
+                world,
+                started.ExpeditionId!.Value,
+                safetyTicks: 40000);
+
+            foreach (int id in spent)
+            {
+                Assert.Equal(
+                    ResourceOpportunityState.Depleted,
+                    world.ResourceOpportunities[new ResourceOpportunityId(id)].State);
+            }
+        }
+
+        // Every replacement is a source the city did not have before, and the chronicle
+        // says so, so the player reads recognition rather than a respawn.
+        Assert.True(world.ResourceOpportunities.Count > spent.Count);
+        Assert.Contains(
+            world.Log.Events,
+            evt => evt.Kind == WorldEventKind.ResourceOpportunityDiscovered);
     }
 }

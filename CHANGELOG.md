@@ -16,6 +16,46 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La ciudad ya no se queda sin ningún sitio al que ir
+
+**2026-08-19** · expediciones · balance · 1847 pruebas superadas
+
+El instrumento de ayer decía que el bucle encogía. Medido en serio —veinte semillas,
+dispatch hasta quedarse sin nada— era peor de lo que el neto sugería: una ciudad
+conseguía entre **2 y 7 salidas** antes de no tener a dónde ir, y en una de las semillas
+el camino no abrió **ni una** fuente.
+
+Probé arreglarlo con la cifra, que era el plan. Subir la probabilidad de descubrimiento
+mueve la media —de 0,675 a 0,79, 0,90, 0,97 fuentes por salida— y **nunca movió el peor
+caso**: en todos los valores probados alguna semilla seguía dejando a la ciudad seca en
+dos salidas. Con una reserva inicial de dos fuentes, dos caminos malos la agotan sea cual
+sea el ritmo. La probabilidad gobierna la deriva; la reserva inicial gobierna la ruina.
+Y empujar el ritmo hacia una por salida hacía las buenas partidas ilimitadas, así que la
+misma cifra que arreglaba el suelo destruía la escasez.
+
+Así que el suelo es explícito: **el grupo que gasta la última fuente material vuelve
+sabiendo dónde hay otra.** Con eso, las probabilidades originales se quedan intactas y
+las veinte semillas corren indefinidamente con **1,49 sitios de media** entre los que
+elegir. Casi siempre uno, a veces dos, ninguno nunca. La profundidad compra la
+**elección**, no la supervivencia. `DEC-0031`.
+
+No es un respawn: nada repone una fuente gastada, el suelo revela otra tan agotable como
+la anterior, con su propio viaje que pagar, y la crónica la registra como el
+descubrimiento que es.
+
+De paso, el tope de fuentes contaba la ruta autoral. Es un hito de historia que espera
+disponible hasta que se camine, así que una ciudad que aún no la había andado gastaba un
+cuarto de su reconocimiento en algo que el reconocimiento no puede sustituir. Ahora
+cuenta sólo las materiales.
+
+Y una cosa que la medición dejó al descubierto y no se arregla con números: la
+profundidad **casi no influye**. Un objetivo de recolección termina la salida en cuanto
+tiene su cantidad, así que se gira siempre a la misma distancia corta —una décima parte
+del eje— y las tres curvas se recorren sólo por su extremo cercano. *Peligro y recompensa
+crecen con la profundidad* está construido y no se observa. Acortar el eje no lo arregla:
+probado, sube también el hallazgo, la salida se acorta y el efecto se cancela. Es un
+problema de la forma de la tirada, no de sus valores.
+
 ## Las bayas vuelven a crecer; el árbol talado no
 
 **2026-08-19** · ciudad · expediciones · schema v39 · 1844 pruebas superadas
