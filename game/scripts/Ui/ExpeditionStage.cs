@@ -271,6 +271,9 @@ public partial class ExpeditionStage : Control
         }
 
         float playableY = ExpeditionPathRenderer.PlayableScreenY(anchor);
+        // Before the rear dressing so a bush cannot stand in the gateway, and behind the
+        // party either way: the gate is on the rear row.
+        DrawSettlementEdge(ground, playableY, logicalSize.X);
         DrawRearDressing(ground, playableY);
 
         // Tread marks at the chunk boundaries. A road of identical
@@ -402,6 +405,25 @@ public partial class ExpeditionStage : Control
 
         float ScreenX(double worldX, float factor) =>
             centerX + (float)((worldX - worldOffsetUnits) * factor);
+    }
+
+    /// <summary>
+    /// Paints the city's edge at world zero, so leaving and arriving look like leaving and
+    /// arriving. Skipped once it is behind the playable band for the same reason the rear
+    /// dressing is: anything at or in front of the party belongs to the fringe.
+    /// </summary>
+    private void DrawSettlementEdge(Color ground, float playableY, float stageWidth)
+    {
+        foreach (ExpeditionPathProp piece in ExpeditionPathComposition.SettlementEdge(
+            _camera.WorldOffsetUnits, stageWidth, PathAnchor))
+        {
+            if (piece.ScreenBaseY >= playableY) continue;
+            // The posts read lighter than the wall so the opening is legible at this size.
+            // Wall darkest, posts and lintel lighter, so the opening reads as an opening.
+            DrawProp(
+                piece,
+                BiomeTint(ground, 0).Darkened(piece.BiomeId == 0 ? 0.55f : 0.3f));
+        }
     }
 
     private void DrawRearDressing(Color ground, float playableY)

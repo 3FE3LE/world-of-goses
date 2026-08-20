@@ -157,6 +157,109 @@ public static class ExpeditionPathComposition
         return props;
     }
 
+    /// <summary>Width of the gateway itself, in world units.</summary>
+    /// <remarks>
+    /// The party walks out through it, so it has to be wider than a walker and narrow
+    /// enough to read as a gap in a wall rather than a missing wall.
+    /// </remarks>
+    public const float GateGapUnits = 26f;
+
+    /// <summary>How far the wall runs back into the settlement from the inner post.</summary>
+    public const float WallRunUnits = 46f;
+
+    /// <summary>How tall the gate posts stand, before their row's perspective shrinks them.</summary>
+    public const float GatePostHeightPx = 44f;
+
+    /// <summary>How tall the wall stands. Lower than the posts, so the gate reads as a gate.</summary>
+    public const float WallHeightPx = 26f;
+
+    /// <summary>
+    /// The settlement's own edge: two posts with a lintel across the gateway between them,
+    /// and a wall running back inside. Empty when it is off screen.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The pieces carry their role in <c>BiomeId</c> — 0 wall, 1 post, 2 lintel — so the
+    /// painter can tell them apart without knowing the order they were built in.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Anchored at world zero, which is the city (<c>ExpeditionTiming.CityPositionX</c>) —
+    /// the same zero the party leaves from and returns to. So the gate is a <em>place</em>,
+    /// not a decoration that follows the camera: walking out slides it left and off, and
+    /// coming home brings it back to exactly where it was. Before this, distance zero
+    /// looked like every other stretch of road and a party leaving looked identical to one
+    /// arriving.
+    /// </para>
+    /// <para>
+    /// It owns no chunk, for the same reason the far silhouette does not: the recycler
+    /// deals in interchangeable stretches of road and this is the one stretch that is not
+    /// interchangeable. Nothing about the chunk window changes, and the gate is not an
+    /// exception to the depth-band grammar either — it stands on the rear row like the rest
+    /// of the dressing, so the party walks in front of it.
+    /// </para>
+    /// <para>
+    /// Everything on the outward side of the gateway is deliberately absent: the world at
+    /// positive distance is the world the party is walking into, and putting a wall there
+    /// would say the city surrounds them.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<ExpeditionPathProp> SettlementEdge(
+        long worldOffsetUnits,
+        float stageWidth,
+        in ExpeditionPathAnchor anchor)
+    {
+        float factor = ExpeditionPathParallax.RearFactor;
+        float scale = StreetDepthProjection.VerticalScale(RearPropDepth);
+        float baseY = ExpeditionPathRenderer.RowScreenY(RearPropDepth, anchor);
+
+        // World coordinates, all at or behind the gateway. The outer post stands exactly on
+        // the city's zero; the party starts in the gap.
+        const double OuterPostWorldX = 0;
+        double innerPostWorldX = -GateGapUnits;
+        double wallWorldX = innerPostWorldX - (WallRunUnits * 0.5);
+
+        // The lintel is what turns two posts into a gateway. It is the one piece whose base
+        // is not the ground: it rests on top of the posts, so it spans the gap at their
+        // height. Without it the edge read as three unrelated silhouettes.
+        double lintelWorldX = innerPostWorldX;
+        float lintelWidthUnits = GateGapUnits + GatePostWidthUnits;
+
+        (double WorldX, float WidthUnits, float HeightPx, float LiftPx, int BiomeId)[] plan =
+        {
+            (wallWorldX, WallRunUnits, WallHeightPx, 0f, 0),
+            (innerPostWorldX, GatePostWidthUnits, GatePostHeightPx, 0f, 1),
+            (OuterPostWorldX, GatePostWidthUnits, GatePostHeightPx, 0f, 1),
+            (lintelWorldX, lintelWidthUnits, GateLintelHeightPx, GatePostHeightPx, 2),
+        };
+
+        var visible = new List<ExpeditionPathProp>(plan.Length);
+        foreach ((double worldX, float widthUnits, float heightPx, float liftPx, int biomeId)
+            in plan)
+        {
+            float screenX = ExpeditionPathRenderer.WorldToScreenX(
+                worldX, worldOffsetUnits, factor, anchor);
+            float widthPx = widthUnits * scale;
+            if (screenX + widthPx < 0 || screenX > stageWidth) continue;
+            visible.Add(new ExpeditionPathProp(
+                Layer: ExpeditionPathLayer.Settlement,
+                // Not a chunk index: the gate is one place and there is only ever one.
+                LogicalIndex: 0,
+                BiomeId: biomeId,
+                ScreenX: screenX,
+                ScreenBaseY: baseY - (liftPx * scale),
+                WidthPx: widthPx,
+                HeightPx: heightPx * scale));
+        }
+        return visible;
+    }
+
+    /// <summary>Width of one gate post, in world units.</summary>
+    public const float GatePostWidthUnits = 8f;
+
+    /// <summary>How thick the lintel across the gateway is.</summary>
+    public const float GateLintelHeightPx = 9f;
+
     /// <summary>
     /// The far silhouette. It owns no chunk — it is not a place, it is
     /// a horizon — so it repeats on its own world rhythm and crawls at

@@ -262,4 +262,81 @@ public class ExpeditionPathCompositionTests
             .First(p => p.Layer == layer && p.LogicalIndex == before.LogicalIndex);
         return before.ScreenX - after.ScreenX;
     }
+
+    /// <summary>The stage width the gate visibility window is measured against.</summary>
+    private const float GateStageWidth = 800f;
+
+    /// <summary>
+    /// The gate is a place, not decoration that follows the camera. Distance zero used to
+    /// look like every other stretch of road, so a party leaving looked exactly like one
+    /// arriving.
+    /// </summary>
+    [Fact]
+    public void TheSettlementEdgeStandsAtTheCityAndNowhereElse()
+    {
+ExpeditionPathAnchor anchor = Anchor;
+
+        IReadOnlyList<ExpeditionPathProp> atHome =
+            ExpeditionPathComposition.SettlementEdge(0, GateStageWidth, anchor);
+
+        Assert.NotEmpty(atHome);
+        // Everything is at or behind the gateway: the world at positive distance is what the
+        // party is walking into, and a wall there would say the city surrounds them.
+        Assert.All(atHome, piece => Assert.True(
+            piece.ScreenX <= anchor.CenterX + 1f,
+            $"a piece sat outside the gate at {piece.ScreenX} (city at {anchor.CenterX})."));
+        Assert.All(atHome, piece =>
+            Assert.Equal(ExpeditionPathLayer.Settlement, piece.Layer));
+    }
+
+    [Fact]
+    public void WalkingOutTakesTheGateOffScreenAndComingBackBringsItToTheSamePlace()
+    {
+ExpeditionPathAnchor anchor = Anchor;
+        float before = ExpeditionPathComposition
+            .SettlementEdge(0, GateStageWidth, anchor)[^1]
+            .ScreenX;
+
+        // Far enough out that the city is over the horizon behind them.
+        Assert.Empty(ExpeditionPathComposition.SettlementEdge(40_000, GateStageWidth, anchor));
+
+        float after = ExpeditionPathComposition
+            .SettlementEdge(0, GateStageWidth, anchor)[^1]
+            .ScreenX;
+
+        // Arriving is a visual fact and not just a bar running out, so the gate has to come
+        // back to exactly where it was rather than to a plausible neighbourhood.
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public void TheGateStandsBehindThePartyOnTheRearRow()
+    {
+ExpeditionPathAnchor anchor = Anchor;
+        float playableY = ExpeditionPathRenderer.RowScreenY(
+            ExpeditionPathRenderer.PlayableDepth,
+            anchor);
+
+        IReadOnlyList<ExpeditionPathProp> pieces =
+            ExpeditionPathComposition.SettlementEdge(0, GateStageWidth, anchor);
+
+        // Not an exception to the depth-band grammar: it stands on the rear row like the
+        // rest of the dressing, so the group walks in front of it.
+        Assert.All(pieces, piece => Assert.True(
+            piece.ScreenBaseY < playableY,
+            $"the gate sat at {piece.ScreenBaseY}, at or in front of the party at {playableY}."));
+    }
+
+    [Fact]
+    public void TheGatewayIsWideEnoughToWalkOutOf()
+    {
+ExpeditionPathAnchor anchor = Anchor;
+        IReadOnlyList<ExpeditionPathProp> pieces =
+            ExpeditionPathComposition.SettlementEdge(0, GateStageWidth, anchor);
+        var posts = pieces.Where(piece => piece.BiomeId == 1).ToList();
+
+        Assert.Equal(2, posts.Count);
+        float gap = System.Math.Abs(posts[1].ScreenX - posts[0].ScreenX) - posts[0].WidthPx;
+        Assert.True(gap > 0, $"the posts overlap: gap {gap}.");
+    }
 }

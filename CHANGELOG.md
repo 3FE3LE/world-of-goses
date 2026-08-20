@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La expedición ya sale por la puerta
+
+**2026-08-19** · presentación · 1867 pruebas superadas
+
+El dominio siempre lo cumplió: la party sale del cero y llegar es volver al cero. Lo que
+faltaba era la mitad visual — a distancia cero no había nada que dijera *aquí empieza el
+mundo y ahí queda tu ciudad*, así que un grupo que salía y uno que volvía veían exactamente
+lo mismo, terreno genérico reciclado.
+
+Ahora el camino dibuja el borde del asentamiento en su extremo: dos postes con un dintel
+encima y un muro que corre hacia dentro. Está anclado al cero del mundo, así que es un
+**lugar**: salir lo desplaza a la izquierda hasta perderlo, y volver lo trae exactamente a
+donde estaba. Llegar es un hecho visual y no sólo que la barra se acabe.
+
+El dintel no es adorno: sin él las tres piezas se leían como tres siluetas sin relación, y
+con él se lee una puerta. Verificado en pantalla al 1% de ruta, con el grupo justo a su
+derecha — es decir, fuera.
+
+Lo que no rompe: la puerta **no posee chunk**, por el mismo motivo que la silueta del
+horizonte no lo posee — el reciclador trabaja con tramos intercambiables y éste es el único
+que no lo es. Y se planta en la fila trasera como el resto del decorado, así que el grupo
+camina por delante. Al otro lado no hay nada dibujado a propósito: el mundo a distancia
+positiva es el mundo al que van, y poner muro ahí diría que la ciudad los rodea.
+
+Sigue siendo geometría de relleno, no arte: rectángulos en la misma idiom que las siluetas
+del horizonte, pendientes de un sprite propio.
+
 ## La condición de un ciudadano deja de tener dos autoridades
 
 **2026-08-19** · ciudadanos · schema v41 · 1863 pruebas superadas

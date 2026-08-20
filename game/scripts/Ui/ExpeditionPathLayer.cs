@@ -29,4 +29,10 @@ public enum ExpeditionPathLayer
 
     /// <summary>The fringe drawn in front of the party.</summary>
     Foreground = 3,
+
+    /// <summary>
+    /// The city's own edge, at world zero. Owns no chunk, because the recycler deals in
+    /// interchangeable stretches of road and this is the one stretch that is not.
+    /// </summary>
+    Settlement = 4,
 }

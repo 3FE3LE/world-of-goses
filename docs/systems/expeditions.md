@@ -254,6 +254,25 @@ Lo que importa a nivel de sistema:
 El decorado por bioma y el parallax son presentación derivada del mismo offset:
 no crean estado mecánico nuevo.
 
+
+**El camino dibuja la ciudad en su extremo.** A distancia cero está el borde del
+asentamiento: dos postes con un dintel encima —la puerta— y un muro que corre hacia
+dentro. Está anclado al cero del mundo, el mismo del que la party sale y al que vuelve, así
+que es un **lugar** y no un decorado que sigue a la cámara: salir lo desplaza a la
+izquierda hasta perderlo de vista, y volver lo trae exactamente a donde estaba. Llegar es un
+hecho visual y no sólo que la barra se acabe.
+
+No es una excepción al recorrido. La puerta **no posee chunk**, por el mismo motivo que la
+silueta lejana no lo posee: el reciclador trabaja con tramos de camino intercambiables y
+éste es el único que no lo es. Y se planta en la fila trasera como el resto del decorado, así
+que el grupo camina por delante de ella.
+
+Al otro lado de la puerta no hay nada dibujado a propósito: el mundo a distancia positiva es
+el mundo al que la party va, y poner muro ahí diría que la ciudad los rodea.
+
+Sigue siendo **geometría de relleno, no arte**: rectángulos en la misma idiom que las
+siluetas del horizonte, pendientes de un sprite propio.
+
 ## Preparación
 
 El jugador configura miembros, formación, posiciones, roles, habilidades
