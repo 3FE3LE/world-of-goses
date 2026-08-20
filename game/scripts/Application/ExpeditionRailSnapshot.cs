@@ -16,8 +16,8 @@ public sealed record ExpeditionRailSnapshot(
         string DisplayName,
         ExpeditionPhase Phase,
         IReadOnlyList<string> MemberNames,
-        ResourceType? SupplyResource,
-        int SupplyAmount,
+        ResourceType? ProvisionResource,
+        int RationsCarried,
         int StartTick,
         int EstimatedArrivalTick,
         bool CanCancel,
@@ -28,7 +28,7 @@ public sealed record ExpeditionRailSnapshot(
         double PositionX = 0,
         double ObjectiveDistancePx = 0,
         bool HasTurnedAround = false,
-        double SuppliesRemaining = 0,
+        int RationsRemaining = 0,
         ExpeditionTurnaroundReason TurnaroundReason = ExpeditionTurnaroundReason.None)
     {
         public int MemberCount => MemberNames.Count;
@@ -102,8 +102,8 @@ public sealed record ExpeditionRailSnapshot(
             expedition.DisplayName,
             expedition.Phase,
             memberNames,
-            expedition.SupplyResource,
-            expedition.SupplyAmount,
+            expedition.ProvisionResource,
+            expedition.RationsCarried,
             expedition.StartTick,
             expedition.EstimatedArrivalTick,
             CanCancel: expedition.Phase == ExpeditionPhase.Outbound
@@ -115,7 +115,7 @@ public sealed record ExpeditionRailSnapshot(
             expedition.PositionX,
             expedition.Objective.WaypointDistancePx,
             expedition.HasTurnedAround,
-            expedition.SuppliesRemaining,
+            expedition.RationsRemaining,
             expedition.TurnaroundReason);
     }
 

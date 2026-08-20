@@ -412,10 +412,11 @@ public static class WorldPersistence
                         AtTick = entry.AtTick,
                     })
                     .ToList(),
-                SupplyResource = expedition.SupplyResource is { } sr
+                SupplyResource = expedition.ProvisionResource is { } sr
                     ? ResourceTypeSaveIds.ToId(sr)
                     : null,
-                SupplyAmount = expedition.SupplyAmount,
+                SupplyAmount = expedition.RationsCarried,
+                RationsEaten = expedition.RationsEaten,
                 RewardResource = expedition.RewardResource is { } rr
                     ? ResourceTypeSaveIds.ToId(rr)
                     : null,
@@ -1169,16 +1170,22 @@ public static class WorldPersistence
                     ? ExpeditionRewardKindSaveIds.SuppliesId
                     : expedition.RewardKind,
                 out ExpeditionRewardKind savedRewardKind);
-            bool supplyValid = expedition.SupplyAmount switch
-            {
-                0 => string.IsNullOrEmpty(expedition.SupplyResource)
-                    && !expedition.ReservationId.HasValue,
-                > 0 => expedition.ReservationId is > 0
-                    && ResourceTypeSaveIds.TryParse(
-                        expedition.SupplyResource,
-                        out ResourceType _),
-                _ => false,
-            };
+            // A party cannot have eaten what it never carried, and a hold that no
+            // longer exists in the ledger is not an error: a party that ate its last
+            // ration spent the reservation to nothing, which is exactly what the
+            // reservation was for.
+            bool supplyValid = expedition.RationsEaten >= 0
+                && expedition.RationsEaten <= expedition.SupplyAmount
+                && expedition.SupplyAmount switch
+                {
+                    0 => string.IsNullOrEmpty(expedition.SupplyResource)
+                        && !expedition.ReservationId.HasValue,
+                    > 0 => expedition.ReservationId is > 0
+                        && ResourceTypeSaveIds.TryParse(
+                            expedition.SupplyResource,
+                            out ResourceType _),
+                    _ => false,
+                };
             bool rewardValid = rewardKindParsed && savedRewardKind switch
             {
                 ExpeditionRewardKind.Supplies => expedition.RewardAmount > 0
@@ -2239,6 +2246,7 @@ public static class WorldPersistence
                 38 => MigrateV38ToV39(save),
                 39 => MigrateV39ToV40(save),
                 40 => MigrateV40ToV41(save),
+                41 => MigrateV41ToV42(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3380,6 +3388,43 @@ public static class WorldPersistence
     /// happened once (<c>DEC-0018</c>). An older save that still carries the property on
     /// disk simply has it ignored on read.
     /// </remarks>
+    /// <summary>
+    /// v41 → v42. Food is charged by the jornada, so an expedition carries provisions
+    /// instead of meeting a supply requirement.
+    /// </summary>
+    /// <remarks>
+    /// A party in flight when the save was written was holding whatever its route
+    /// demanded to be dispatched — a unit of Branches for a food forage, which was
+    /// never food and was never going to be eaten. There is no honest way to turn that
+    /// into provisions, so the hold goes back to the store it came from and the party
+    /// keeps walking on the jornada it already ate at home. It will turn for home at
+    /// the next daybreak, which is what a party with empty packs does under the new
+    /// rule; inventing rations it was never given would be the only worse answer.
+    /// </remarks>
+    public static WorldSave MigrateV41ToV42(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 41)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV41ToV42 expects version 41 but found {save.Version}.");
+        }
+        foreach (ExpeditionSave expedition in save.Expeditions)
+        {
+            if (expedition.ReservationId is int reservationId)
+            {
+                save.ResourceReservations.RemoveAll(
+                    reservation => reservation.Id == reservationId);
+            }
+            expedition.ReservationId = null;
+            expedition.SupplyResource = null;
+            expedition.SupplyAmount = 0;
+            expedition.RationsEaten = 0;
+        }
+        save.Version = 42;
+        return save;
+    }
+
     public static WorldSave MigrateV40ToV41(WorldSave save)
     {
         ArgumentNullException.ThrowIfNull(save);

@@ -88,16 +88,29 @@ public sealed class ExpeditionSave
     public int LastRolledStretchIndex { get; set; } = -1;
 
     /// <summary>
-    /// Rations eaten so far, and why the party turned for home. Fractional because
-    /// a four-hour route eats a fraction of a day's food. Zero and <c>None</c> on
-    /// saves written before supplies were spent at all.
+    /// Person-time spent away, and why the party turned for home. Member-ticks are
+    /// what the road cost the city; they stopped being what the party ate at v42.
+    /// Zero and <c>None</c> on saves written before either was tracked.
     /// </summary>
     public int MemberTicksAway { get; set; }
 
     /// <inheritdoc cref="MemberTicksAway"/>
     public string TurnaroundReason { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the party set out carrying and how much of it it has eaten. Before v42
+    /// these two named the material an expedition was <em>required</em> to hold to be
+    /// dispatched at all, and nothing recorded meals because supplies were a fraction
+    /// derived from <see cref="MemberTicksAway"/>. They now name provisions: food, one
+    /// ration per member per jornada crossed.
+    /// </summary>
     public string? SupplyResource { get; set; }
+
+    /// <inheritdoc cref="SupplyResource"/>
     public int SupplyAmount { get; set; }
+
+    /// <inheritdoc cref="SupplyResource"/>
+    public int RationsEaten { get; set; }
     public string? RewardResource { get; set; }
     public int RewardAmount { get; set; }
     public int? ReservationId { get; set; }

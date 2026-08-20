@@ -111,7 +111,7 @@ public sealed class SpiritTrailVerticalTests
 
         Assert.True(result.IsSuccess, result.Outcome.ToString());
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
-        Assert.Equal(ExpeditionSupplyRequirement.None, expedition.SupplyRequirement);
+        Assert.Equal(ExpeditionProvisions.None, expedition.Provisions);
         Assert.Equal(ExpeditionReward.Discovery, expedition.Reward);
         Assert.Null(expedition.ReservationId);
         Assert.Empty(world.Resources.Reservations);

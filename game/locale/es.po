@@ -823,7 +823,7 @@ msgid "ui.expedition.return_capacity_missing"
 msgstr "Libera espacio en el Almacén para al menos el retorno mínimo."
 
 msgid "ui.expedition.objective_summary"
-msgstr "Va a por {0} de {1}. Cuesta {2} de {3}, y puede traer {4} de vuelta."
+msgstr "Va a por {0} de {1}, y puede traer {2} de vuelta."
 
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No requiere provisiones. Sigue el rastro del espíritu hasta su objetivo."

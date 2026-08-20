@@ -105,42 +105,60 @@ Son dos variables, y ninguna determina a la otra (`DEC-0025`).
 No existe un evento de retorno que lleve al grupo a la ciudad: llega cuando
 termina de andar.
 
-## Los suministros son capacidad de supervivencia
+## La comida se come por jornada, no por camino
 
-No son duración de viaje. Tener comida para dos días no convierte la expedición en
-una expedición de dos días: se gastan por estar fuera —andando, peleando o
-esperando— a la **ración de la propia ciudad**, una unidad por persona y día
-(`Upkeep.FoodPerResidentPerDay`). Un ausente come lo que come alguien en casa.
+Una ración es la comida de una persona durante una jornada. No es una duración ni,
+sobre todo, una distancia: **los píxeles recorridos no deciden nada de lo que se
+come**. La distancia decide el desplazamiento, el tiempo decide cuándo cambia la
+jornada, y la jornada decide cuándo hay que comer (DEC-0034).
 
-El escuadrón se pregunta cada tick, contra la profundidad a la que está ahora
-mismo: *si sigo, ¿me queda comida para volver?* Si no, da la vuelta, y el motivo
-queda registrado (`ExpeditionTurnaroundReason.SuppliesLow`). Es el único giro que
-es un juicio y no un límite. Cada paso hacia afuera se paga dos veces —uno para
-darlo y otro para deshacerlo—, y eso es lo que hace de la profundidad una
-decisión.
+La frontera es la de la ciudad. En el mismo cruce en que amanece y cada residente
+paga su Food (`Upkeep.FoodPerResidentPerDay`, `CityWorld.ApplyResidentFoodRation`),
+el grupo que está fuera come una ración por miembro de lo que llevaba. Hay **una
+sola boca**: quien está fuera no cuenta para la ración de la bodega, porque ya comió
+donde estaba. La ubicación decide qué regla te da hambre y de qué despensa se
+satisface; no crea un segundo consumo.
 
-**La postura de retirada es la política de ese juicio, no una reacción.** El colchón que
-el grupo se reserva depende de las órdenes que lleva: quien tiene orden de seguir tras un
-contratiempo se guarda la mitad del margen base, y quien tiene orden de volver se guarda el
-doble. Los dos valores son el margen base escalado, no dos magnitudes nuevas: la relación
-es lo que dice algo. Antes la postura se leía en un solo sitio —si dar la vuelta tras una
-pelea perdida— así que configurarla no cambiaba hasta dónde se atrevía a llegar nadie.
+De ahí se siguen dos cosas que antes no se cumplían:
 
-**El mecanismo está holgado, y medirlo va antes de apretarlo.** El objetivo se
-cumple mucho antes de que la comida tenga algo que decir, así que en la práctica
-se vuelve por haber conseguido lo que se buscaba y casi nunca por hambre. Para que
-la ración apriete hacen falta rutas mucho más profundas o una ración que sea una
-comida en vez de un día — decisión de balance, y de las que no se toman a ojo.
-`ExpeditionSupplyTests` fija el hecho, así que el día que cambie se ve.
+- **Salir no cuesta nada.** No hay requisito de llevar raciones. El grupo se lleva
+  la comida que haya en la bodega hasta lo que puede cargar
+  (`ExpeditionSupplyRules.JornadasCarriedPerMember`, provisional), y con la bodega
+  vacía sale con las manos vacías. Que alguien pueda cruzar la puerta es un hecho
+  sobre esa persona —disponible, sin herida, en condiciones—, nunca sobre el
+  estante. El riesgo aparece en el camino.
+- **Lo que no se come vuelve.** No vuelve: nunca salió. Las comidas se descuentan
+  del hold una a una (`CityResourceLedger.ConsumeReserved`) y al terminar se libera
+  el resto. Una salida que vuelve dentro de su jornada no le cuesta a la ciudad ni
+  una unidad.
+
+El juicio del escuadrón pasa a estar **en tiempo**, porque el tiempo es la unidad en
+que se cobra la comida: *¿llego a casa antes de la primera jornada que no puedo
+pagar?* Si no, da la vuelta y el motivo queda registrado
+(`ExpeditionTurnaroundReason.SuppliesLow`). Sigue siendo el único giro que es un
+juicio y no un límite.
+
+**La postura de retirada es la política de ese juicio.** El colchón que el grupo se
+reserva —ahora holgura de reloj— depende de las órdenes que lleva: quien tiene orden
+de seguir tras un contratiempo se guarda la mitad del margen base, y quien tiene
+orden de volver, el doble. Los dos valores son el margen base escalado, no dos
+magnitudes nuevas: la relación es lo que dice algo. Y el colchón compra lo
+imprevisto, que es justo lo que lo gasta: una pelea alarga el viaje, la jornada
+cambia igual, y entonces se come. La orden del jugador no puede ganarle a eso; una
+jornada que nadie puede pagar se registra y manda al grupo a casa.
+
+Lo que **todavía no** ocurre, y conviene decirlo: la noche no es aún un evento
+sistémico (ni más encuentros, ni penalización por no dormir), y el hambre acumulada
+no deja estado en el Citizen. Eso es la cadena de #72 y roza DEC-0011; el modelo deja
+sitio para ambas sin rehacerse.
 
 Y ya se mide: `EarlyGameMetrics` libra cada salida terminada —profundidad alcanzada,
 motivo del giro, raciones comidas, recogido frente a entregado, fuentes abiertas
 frente a fuentes gastadas— y `EarlyGameMetricsReport` lo imprime con los números
 crudos detrás de cada proporción. Las cifras no viven aquí a propósito: se leen del
 informe, que sale de una corrida real, y no de una frase que alguien copió a mano.
-
-Todavía no ocurre: el suministro reservado se compromete entero al volver, así que
-lo que no se comió no regresa a la ciudad.
+`ExpeditionDepthCalibrationTests` hace lo mismo con la profundidad y con lo que cada
+ración compra de alcance.
 
 ## El objetivo es una condición, y no hay techo de distancia
 

@@ -914,8 +914,9 @@ Concretely:
   session is active so one world tick always means one combat step. The named
   `ExpeditionTiming` milestones drive the four-hour route: half-hour Encounter,
   post-combat Objective travel, physical objective arrival and visible Return.
-  `SupplyRequirement.None` and `ExpeditionReward.Discovery` keep this narrative
-  route outside the material reservation ledger.
+  `ExpeditionProvisions.None` and `ExpeditionReward.Discovery` keep this narrative
+  route outside the material reservation ledger: it carries no food and is never
+  turned back for it (DEC-0022, DEC-0034).
 
 Placeholder dimensions used by the prototype so that final art slots
 in without re-anchoring:

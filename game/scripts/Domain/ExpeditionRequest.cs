@@ -12,7 +12,6 @@ public enum ExpeditionRewardKind
 public readonly record struct ExpeditionRequest(
     IReadOnlyList<CitizenId> MemberIds,
     int DurationTicks,
-    ExpeditionSupplyRequirement SupplyRequirement,
     ExpeditionReward Reward,
     string DisplayName,
     ExpeditionRetreatPosture RetreatPosture = ExpeditionRetreatPosture.ContinueAfterSetback,
@@ -37,8 +36,6 @@ public readonly record struct ExpeditionRequest(
     /// </summary>
     public const int FirstLoopDurationTicks = ExpeditionTiming.SpiritTrailDurationTicks;
 
-    public ResourceType? SupplyResource => SupplyRequirement.Resource;
-    public int SupplyAmount => SupplyRequirement.Amount;
     public ResourceType? RewardResource => Reward.Resource;
     public int RewardAmount => Reward.Amount;
     public ExpeditionRewardKind RewardKind => Reward.Kind;
@@ -54,7 +51,6 @@ public readonly record struct ExpeditionRequest(
         new(
             memberIds,
             DurationTicks: FirstLoopDurationTicks,
-            SupplyRequirement: ExpeditionSupplyRequirement.Required(ResourceType.Wood, 1),
             Reward: ExpeditionReward.Supplies(ResourceType.Stone, 1),
             DisplayName: "Reconnaissance",
             RetreatPosture: retreatPosture);
@@ -70,7 +66,6 @@ public readonly record struct ExpeditionRequest(
         new(
             memberIds,
             DurationTicks: FirstLoopDurationTicks,
-            SupplyRequirement: ExpeditionSupplyRequirement.Required(ResourceType.Food, 2),
             Reward: ExpeditionReward.Migrant,
             DisplayName: "Community contact",
             RetreatPosture: retreatPosture);
@@ -85,7 +80,6 @@ public readonly record struct ExpeditionRequest(
         return new ExpeditionRequest(
             memberIds,
             definition.DurationTicks,
-            definition.SupplyRequirement,
             definition.Reward,
             definition.DisplayName,
             retreatPosture,

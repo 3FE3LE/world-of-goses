@@ -143,8 +143,8 @@ public partial class ExpeditionCompactCard : PanelContainer
         depth.TooltipText = UiText.Get("ui.expedition_rail.depth_tooltip");
         facts.AddChild(depth);
 
-        if (item.SupplyResource is ResourceType supplyResource)
-            facts.AddChild(StatChip.HudIconValue(supplyResource, item.SupplyAmount.ToString()));
+        if (item.ProvisionResource is ResourceType provisionResource)
+            facts.AddChild(StatChip.HudIconValue(provisionResource, item.RationsRemaining.ToString()));
 
         // The tilde is the whole point: this is an estimate that moves with the
         // road, not the hour the party is due. Nothing waits for it — an

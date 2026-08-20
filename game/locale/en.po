@@ -824,7 +824,7 @@ msgid "ui.expedition.return_capacity_missing"
 msgstr "Make room in the Cache for at least the minimum return."
 
 msgid "ui.expedition.objective_summary"
-msgstr "Sent for {0} {1}. Costs {2} {3}, and can carry {4} home."
+msgstr "Sent for {0} {1}, and can carry {2} home."
 
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No provisions needed. Follows the spirit trail to its objective."

@@ -15,14 +15,12 @@ namespace WorldofGoses.Tests;
 public sealed class SpiritTrailOpportunityTests
 {
     [Fact]
-    public void Definition_RequiresNoSupplyAndProducesDiscovery()
+    public void Definition_ProducesDiscoveryAndNoMaterialReward()
     {
         ResourceExpeditionDefinition definition =
             ResourceExpeditionRules.Definition(ResourceOpportunityKind.SpiritTrailSearch);
 
-        Assert.Equal(ExpeditionSupplyRequirement.None, definition.SupplyRequirement);
         Assert.Equal(ExpeditionReward.Discovery, definition.Reward);
-        Assert.Null(definition.SupplyResource);
         Assert.Null(definition.RewardResource);
     }
 

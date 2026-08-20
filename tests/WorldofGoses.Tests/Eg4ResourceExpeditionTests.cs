@@ -24,10 +24,11 @@ public sealed class Eg4ResourceExpeditionTests
     }
 
     [Fact]
-    public void Dispatch_ReservesSupplyOpportunityAndReturnCapacity()
+    public void Dispatch_HoldsProvisionsOpportunityAndReturnCapacity()
     {
         CityWorld world = NewOpportunityWorld();
-        world.Resources.DepositToCityInventory(ResourceType.Branches, 1);
+        world.Resources.TryConsume(ResourceType.Food, world.Resources.Total(ResourceType.Food));
+        world.Resources.DepositToCityInventory(ResourceType.Food, 2);
         ResourceOpportunity food = Opportunity(world, ResourceOpportunityKind.NearbyFoodForage);
 
         ExpeditionStartResult result = world.StartResourceExpedition(
@@ -41,7 +42,11 @@ public sealed class Eg4ResourceExpeditionTests
         Assert.Equal(expedition.Id, food.ReservedByExpeditionId);
         Assert.Equal(7, expedition.CarryCapacity);
         Assert.Equal(CitizenCommitmentKind.Expedition, world.Hero.Commitment.Kind);
-        Assert.Single(world.Resources.Reservations);
+        // The hold is provisions, not a toll: food the party shouldered on the way
+        // out, and it comes home if it is not eaten.
+        ResourceReservation held = Assert.Single(world.Resources.Reservations);
+        Assert.Equal(ResourceType.Food, held.Resource);
+        Assert.Equal(2, expedition.RationsCarried);
     }
 
     [Fact]

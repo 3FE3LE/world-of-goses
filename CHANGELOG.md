@@ -16,6 +16,49 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La comida se come por jornada, y salir no cuesta nada
+
+**2026-08-20** · expediciones, ciudad · esquema 41 → 42 · 1876 pruebas superadas
+
+Una ración era, en la práctica, un medidor de distancia: se cobraba por persona-tick, así
+que una salida corta comía 0,12 de la única unidad que llevaba y ninguna postura de
+retirada cambiaba hasta dónde se atrevía a llegar nadie, porque la aritmética estaba dos
+órdenes de magnitud lejos de morder. Ahora **la comida la decide el calendario**: en el
+mismo amanecer en que cada residente paga su Food, el grupo que está fuera come una ración
+por miembro de lo que llevaba. La distancia decide el desplazamiento, el tiempo decide
+cuándo cambia la jornada, y la jornada decide cuándo hay que comer.
+
+Lo que un jugador puede hacer ahora y antes no:
+
+- **Despachar con la bodega vacía.** No hay requisito de llevar raciones. Que alguien
+  pueda cruzar la puerta es un hecho sobre esa persona, no sobre el estante; el riesgo
+  aparece en el camino, donde se responde.
+- **Que una salida no le cueste nada a la ciudad.** Si vuelve dentro de su jornada, lo
+  que se llevó no salió del almacén: las comidas se descuentan del hold una a una y el
+  resto se libera. Antes el suministro se comprometía entero, salga bien o mal.
+- **Volver a tiempo y no lograrlo.** Un grupo que gira para no gastar otra ración y al
+  que el camino retrasa cruza el amanecer igual, y come. La orden del jugador no le gana
+  a eso.
+
+Tres defectos que sólo se vieron al enunciar la regla así: la misma boca comía dos veces
+—en casa y en la reserva de su propia expedición—; un forrajeo de **comida** exigía una
+unidad de **Ramas** que el consumo trataba como ración; y el resultado de un combate
+abstracto sumaba cinco puntos por unidad reservada, así que con la despensa llena las
+peleas se habrían vuelto más fáciles. Los umbrales bajaron los cinco que una ruta de una
+unidad sumaba, así que nadie cambió de probabilidades.
+
+Medido, y es el número que desbloquea #81: un grupo sin nada en las mochilas alcanza el
+90 % del eje profundo con orden de seguir y el 60 % con orden de volver —el mismo alcance
+que compraba una ración con la regla vieja— y **cada ración compra un eje profundo más**
+(0 → 90 %, 1 → 190 %, 3 → 390 %). `DeepDistancePx` es media jornada de caminata: ida y
+vuelta al extremo profundo es exactamente una jornada de comida. El eje ya estaba
+calibrado para esta regla y no para la que reemplaza.
+
+Fuera, y por escrito: la noche todavía no es un evento sistémico y el hambre no deja
+estado en el Citizen (#72, roza DEC-0011); las expediciones simultáneas siguen bloqueadas
+por `AlreadyActive`.
+
+
 ## El menú de despacho ya muestra el escuadrón
 
 **2026-08-19** · presentación · 1869 pruebas superadas

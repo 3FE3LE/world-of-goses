@@ -260,9 +260,7 @@ public partial class ExpeditionPanel : Control
             // because the player conflates building stock with city
             // inventory. Surface the reason in the persistent status
             // label so it stays visible until the next attempt.
-            _lastDispatchFailure = DescribeDispatchFailure(
-                result,
-                selected.SupplyResource);
+            _lastDispatchFailure = DescribeDispatchFailure(result);
             Notifier.ShowError(UiText.Format("ui.expedition.dispatch_failed", result.Outcome));
         }
         else
@@ -274,25 +272,14 @@ public partial class ExpeditionPanel : Control
         Refresh();
     }
 
-    private static string DescribeDispatchFailure(
-        ExpeditionStartResult result,
-        ResourceType? supplyResource)
+    private static string DescribeDispatchFailure(ExpeditionStartResult result)
     {
-        // The dispatch outcome does not always carry the actionable
-        // context (e.g. MissingSupplies doesn't say WHICH supply is
-        // short). Build a sentence that maps the most common outcomes
-        // to concrete next steps so the player does not have to dig
-        // through code to understand what is missing.
+        // The dispatch outcome does not always carry the actionable context, so map
+        // the common ones to concrete next steps rather than making the player read
+        // an enum name. Short supplies is no longer among them: food stopped being a
+        // condition of leaving, so there is no dispatch left to refuse over it.
         return result.Outcome switch
         {
-            ExpeditionStartOutcome.MissingSupplies when supplyResource.HasValue =>
-                UiText.Format(
-                    "ui.expedition.dispatch_missing_supplies",
-                    // Was UiText.Get(supplyResource.Value.ToString()), which asked
-                    // the catalogs for "Wood"/"Iron"/"Branches". en.po has no such
-                    // msgids — only the lowercase ones — so the English build
-                    // rendered the raw enum name into the dispatch error.
-                    ResourceTypeLocalizer.Label(supplyResource.Value)),
             ExpeditionStartOutcome.AlreadyActive =>
                 UiText.Get("ui.expedition.dispatch_active_hint"),
             ExpeditionStartOutcome.MemberUnavailable =>
@@ -621,12 +608,14 @@ public partial class ExpeditionPanel : Control
             ? UiText.Get("ui.expedition.opportunity_depleted")
             : selected.Reward.Kind == ExpeditionRewardKind.Discovery
                 ? UiText.Get("ui.expedition.spirit_trail_summary")
+                // No cost clause any more, because setting out no longer costs the
+                // store anything: the party shoulders what food there is and brings
+                // back what it did not eat. What it can afford is a question about
+                // how long it stays out, and the road is where that is answered.
                 : UiText.Format(
                     "ui.expedition.objective_summary",
                     objectiveAmount,
                     ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
-                    selected.SupplyAmount,
-                    ResourceTypeLocalizer.Label(selected.SupplyResource!.Value),
                     selected.CarryCapacity);
     }
 

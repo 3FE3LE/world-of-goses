@@ -9,7 +9,6 @@ public static class ResourceExpeditionRules
         ResourceOpportunityKind.NearbyFoodForage => new ResourceExpeditionDefinition(
             kind,
             DurationTicks: 120,
-            SupplyRequirement: ExpeditionSupplyRequirement.Required(ResourceType.Branches, 1),
             Reward: ExpeditionReward.Supplies(ResourceType.Food, 7),
             SetbackReturn: 3,
             PartialReturn: 5,
@@ -18,7 +17,6 @@ public static class ResourceExpeditionRules
         ResourceOpportunityKind.FallenWoodSearch => new ResourceExpeditionDefinition(
             kind,
             DurationTicks: 180,
-            SupplyRequirement: ExpeditionSupplyRequirement.Required(ResourceType.Food, 1),
             Reward: ExpeditionReward.Supplies(ResourceType.Wood, 8),
             SetbackReturn: 4,
             PartialReturn: 6,
@@ -27,7 +25,6 @@ public static class ResourceExpeditionRules
         ResourceOpportunityKind.SpiritTrailSearch => new ResourceExpeditionDefinition(
             kind,
             DurationTicks: ExpeditionTiming.SpiritTrailDurationTicks,
-            SupplyRequirement: ExpeditionSupplyRequirement.None,
             Reward: ExpeditionReward.Discovery,
             SetbackReturn: 0,
             PartialReturn: 0,

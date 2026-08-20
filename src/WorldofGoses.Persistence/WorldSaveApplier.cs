@@ -581,11 +581,11 @@ internal static class WorldSaveApplier
         world._nextExpeditionId = 1;
         foreach (ExpeditionSave expedition in save.Expeditions)
         {
-            ExpeditionSupplyRequirement supplyRequirement =
+            ExpeditionProvisions provisions =
                 expedition.SupplyAmount > 0
                 && ResourceTypeSaveIds.TryParse(expedition.SupplyResource, out ResourceType supply)
-                    ? ExpeditionSupplyRequirement.Required(supply, expedition.SupplyAmount)
-                    : ExpeditionSupplyRequirement.None;
+                    ? ExpeditionProvisions.Carried(supply, expedition.SupplyAmount)
+                    : ExpeditionProvisions.None;
             _ = ExpeditionStatusSaveIds.TryParse(expedition.Status, out ExpeditionStatus status);
             _ = ExpeditionRewardKindSaveIds.TryParse(
                 string.IsNullOrEmpty(expedition.RewardKind)
@@ -625,7 +625,7 @@ internal static class WorldSaveApplier
                 expedition.MemberCitizenIds.Select(id => new CitizenId(id)).ToArray(),
                 expedition.StartTick,
                 expedition.EndTick,
-                supplyRequirement,
+                provisions,
                 reward,
                 expedition.ReservationId is int reservationId
                     ? new ResourceReservationId(reservationId)
@@ -672,6 +672,7 @@ internal static class WorldSaveApplier
                 expedition.CollectedAmount,
                 expedition.LastRolledStretchIndex,
                 expedition.MemberTicksAway,
+                expedition.RationsEaten,
                 Enum.TryParse(
                     expedition.TurnaroundReason,
                     ignoreCase: true,

@@ -75,7 +75,7 @@ public sealed class WorldSave
     /// date loads with a different expression than it used to.
     /// </para>
     /// </summary>
-    public const int CurrentVersion = 41;
+    public const int CurrentVersion = 42;
 
     public int Version { get; set; } = CurrentVersion;
 

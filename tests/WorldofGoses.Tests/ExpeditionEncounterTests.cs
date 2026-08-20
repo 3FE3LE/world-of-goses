@@ -228,7 +228,9 @@ public class ExpeditionEncounterTests
         Assert.Equal(ExpeditionStatus.Active, expedition.Status);
         Assert.True(expedition.RetreatTriggered);
         Assert.True(world.IsCitizenOnActiveExpedition(world.Hero!.Id));
-        Assert.Single(world.Resources.Reservations);
+        // A route that gathers nothing holds nothing: provisions are food, charged
+        // by the jornada, and this one carries none by contract (DEC-0022).
+        Assert.Empty(world.Resources.Reservations);
         Assert.False(world.CancelExpedition(expedition.Id));
 
         int remaining = request.DurationTicks - request.DurationTicks / 4;
@@ -239,7 +241,8 @@ public class ExpeditionEncounterTests
         Assert.Equal(0, expedition.ReturnedAmount);
         Assert.Empty(world.Resources.Reservations);
         Assert.Equal(0, world.Resources.Total(ResourceType.Stone));
-        Assert.Equal(1, world.Resources.Total(ResourceType.Wood));
+        // Two, not one: the route no longer eats a unit of wood to have existed.
+        Assert.Equal(2, world.Resources.Total(ResourceType.Wood));
         WorldEvent retreated = world.Log.Events.Last(
             evt => evt.Kind == WorldEventKind.ExpeditionRetreated);
         Assert.Equal(expedition.DispatchEventId, retreated.CauseEventId);
@@ -359,7 +362,8 @@ public class ExpeditionEncounterTests
 
         Assert.False(world.CancelExpedition(expeditionId));
         Assert.True(world.IsCitizenOnActiveExpedition(world.Hero!.Id));
-        Assert.Single(world.Resources.Reservations);
+        // Nothing was held to release: see the note above.
+        Assert.Empty(world.Resources.Reservations);
     }
 
     [Fact]

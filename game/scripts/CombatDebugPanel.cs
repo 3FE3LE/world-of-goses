@@ -153,8 +153,9 @@ public partial class CombatDebugPanel : Control
             text.Append("    objective         ").Append(expedition.Objective.Kind)
                 .Append("  ").Append(expedition.CollectedAmount)
                 .Append(" of ").Append(expedition.Objective.Amount).Append('\n');
-            text.Append("    suppliesRemaining ")
-                .Append(expedition.SuppliesRemaining.ToString("0.####")).Append('\n');
+            text.Append("    rationsRemaining  ")
+                .Append(expedition.RationsRemaining)
+                .Append(" of ").Append(expedition.RationsCarried).Append('\n');
             text.Append("    turnedBack        ")
                 .Append(expedition.HasTurnedAround
                     ? expedition.TurnaroundReason.ToString()

@@ -292,7 +292,6 @@ public sealed class CityWorld
             }
             if (request.ResourceOpportunityKind != resourceOpportunity.Kind
                 || request.DurationTicks != definition.DurationTicks
-                || request.SupplyRequirement != definition.SupplyRequirement
                 || request.Reward != definition.Reward
                 || request.SetbackReturn != definition.SetbackReturn
                 || request.PartialReturn != definition.PartialReturn
@@ -333,18 +332,30 @@ public sealed class CityWorld
         }
 
         var id = new ExpeditionId(_nextExpeditionId++);
+        ExpeditionObjective objective = ObjectiveFor(request, carryCapacity);
+        // Provisions, never a requirement. A party shoulders the share of the larder
+        // it can carry, and a city with an empty store still sends its people out —
+        // whether someone can walk through the gate is a fact about them, not about
+        // the shelf. What an empty store decides is how long they can stay out, and
+        // that question is answered on the road. The authored route carries none by
+        // contract (DEC-0022): its beat happens at a fixed place, so food would only
+        // lock a unit it can never spend.
+        ExpeditionProvisions provisions = ExpeditionProvisions.None;
         ResourceReservation? reservation = null;
-        if (!request.SupplyRequirement.IsNone
-            && (!_resources.TryReserve(
-                    request.SupplyRequirement.Resource!.Value,
-                    request.SupplyRequirement.Amount,
-                    new ResourceReservationOwner(
-                        ResourceReservationOwnerKind.Expedition,
-                        id.Value),
-                    out reservation)
-                || reservation is null))
+        int rations = objective.Kind == ExpeditionObjectiveKind.Gather
+            ? Math.Min(
+                ExpeditionSupplyRules.RationsToCarry(memberIds.Count),
+                _resources.Available(ResourceType.Food))
+            : 0;
+        if (rations > 0
+            && _resources.TryReserve(
+                ResourceType.Food,
+                rations,
+                new ResourceReservationOwner(ResourceReservationOwnerKind.Expedition, id.Value),
+                out reservation)
+            && reservation is not null)
         {
-            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MissingSupplies);
+            provisions = ExpeditionProvisions.Carried(ResourceType.Food, rations);
         }
         if (resourceOpportunity is not null && !resourceOpportunity.TryReserve(id))
         {
@@ -358,7 +369,7 @@ public sealed class CityWorld
             memberIds,
             _tick,
             checked(_tick + request.DurationTicks),
-            request.SupplyRequirement,
+            provisions,
             request.Reward,
             reservation?.Id,
             retreatPosture: request.RetreatPosture,
@@ -371,7 +382,7 @@ public sealed class CityWorld
             setbackReturn: request.SetbackReturn,
             partialReturn: request.PartialReturn,
             carryCapacity: carryCapacity,
-            objective: ObjectiveFor(request, carryCapacity));
+            objective: objective);
 
         // Dispatch is all-or-nothing: if any member becomes unavailable
         // between validation above and here (there is no reentrancy in this
@@ -402,7 +413,7 @@ public sealed class CityWorld
             _tick,
             WorldEventKind.ExpeditionDispatched,
             WorldEventSubject.Expedition(id.Value, expedition.DisplayName),
-            request.SupplyAmount);
+            provisions.Rations);
         expedition.SetDispatchEventId(dispatchEvent.Id);
         ExpeditionChanged?.Invoke(
             this,
@@ -3177,62 +3188,46 @@ public sealed class CityWorld
             }
             ExpeditionEncounterOutcome outcome =
                 expedition.EncounterOutcome ?? ExpeditionEncounterOutcome.Setback;
-            bool committed = expedition.ReservationId is not ResourceReservationId reservationId
-                || _resources.Commit(reservationId);
-            if (committed)
+            // What the party did not eat comes home by never having left: the meals it
+            // took were drained at each jornada boundary, and releasing the rest hands
+            // the hold back to the store. Committing the whole reservation here is what
+            // used to make a sortie cost the same whether it was out one jornada or
+            // five, and it wasted food that was only ever a precaution.
+            // Releasing cannot fail: a hold either exists and is handed back, or was
+            // already spent to the last ration. That is why there is no longer a
+            // completion that fails on bookkeeping — the old branch marked a party
+            // `Failed` when committing the whole reservation found the stock gone,
+            // and nothing can find it gone when the meals were drained as they were
+            // eaten.
+            if (expedition.ReservationId is ResourceReservationId reservationId)
             {
-                // The encounter always resolves before completion (see
-                // AdvanceExpeditionPhases), but a defensively-missing
-                // outcome (e.g. a DurationTicks=0 edge no validation should
-                // allow) must not silently grant the full reward.
-                if (expedition.RetreatTriggered)
+                _resources.Release(reservationId);
+            }
+            // The encounter always resolves before completion (see
+            // AdvanceExpeditionPhases), but a defensively-missing
+            // outcome (e.g. a DurationTicks=0 edge no validation should
+            // allow) must not silently grant the full reward.
+            if (expedition.RetreatTriggered)
+            {
+                ReleaseResourceOpportunity(expedition);
+                expedition.MarkRetreated();
+                ReturnMembersFromExpedition(expedition, outcome);
+                _log.Record(
+                    _tick,
+                    WorldEventKind.ExpeditionRetreated,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    causeEventId: expedition.DispatchEventId);
+            }
+            else if (expedition.RewardKind == ExpeditionRewardKind.Migrant)
+            {
+                MigrantOutcome prospect = outcome == ExpeditionEncounterOutcome.Setback
+                    ? MigrantOutcome.NoProspect
+                    : TryHostExpeditionProspect();
+                if (prospect == MigrantOutcome.Success)
                 {
-                    ReleaseResourceOpportunity(expedition);
-                    expedition.MarkRetreated();
-                    ReturnMembersFromExpedition(expedition, outcome);
-                    _log.Record(
-                        _tick,
-                        WorldEventKind.ExpeditionRetreated,
-                        WorldEventSubject.Expedition(
-                            expedition.Id.Value,
-                            expedition.DisplayName),
-                        causeEventId: expedition.DispatchEventId);
-                }
-                else if (expedition.RewardKind == ExpeditionRewardKind.Migrant)
-                {
-                    MigrantOutcome prospect = outcome == ExpeditionEncounterOutcome.Setback
-                        ? MigrantOutcome.NoProspect
-                        : TryHostExpeditionProspect();
-                    if (prospect == MigrantOutcome.Success)
-                    {
-                        expedition.MarkReturnedProspect();
-                        ReturnMembersFromExpedition(expedition, outcome);
-                        _log.Record(
-                            _tick,
-                            WorldEventKind.ExpeditionReturned,
-                            WorldEventSubject.Expedition(
-                                expedition.Id.Value,
-                                expedition.DisplayName),
-                            0,
-                            expedition.DispatchEventId);
-                    }
-                    else
-                    {
-                        expedition.MarkFailed();
-                        ReturnMembersFromExpedition(expedition, outcome);
-                        _log.Record(
-                            _tick,
-                            WorldEventKind.ExpeditionFailed,
-                            WorldEventSubject.Expedition(
-                                expedition.Id.Value,
-                                expedition.DisplayName),
-                            causeEventId: expedition.DispatchEventId);
-                    }
-                }
-                else if (expedition.RewardKind == ExpeditionRewardKind.Discovery)
-                {
-                    DepleteResourceOpportunity(expedition);
-                    expedition.MarkReturnedDiscovery();
+                    expedition.MarkReturnedProspect();
                     ReturnMembersFromExpedition(expedition, outcome);
                     _log.Record(
                         _tick,
@@ -3245,44 +3240,57 @@ public sealed class CityWorld
                 }
                 else
                 {
-                    int reward = expedition.ReturnFor(outcome);
-                    if (reward > 0)
-                    {
-                        reward = expedition.ResourceOpportunityId.HasValue
-                            ? DepositToFoundingStorage(
-                                expedition.RewardResource!.Value,
-                                reward,
-                                expedition.Id)
-                            : _resources.DepositToCityInventory(
-                                expedition.RewardResource!.Value,
-                                reward);
-                    }
-                    DepleteResourceOpportunity(expedition);
-                    expedition.MarkReturnedSupplies(reward);
-                    AdvanceTerritoryFromExpedition(expedition, outcome);
+                    expedition.MarkFailed();
                     ReturnMembersFromExpedition(expedition, outcome);
                     _log.Record(
                         _tick,
-                        WorldEventKind.ExpeditionReturned,
+                        WorldEventKind.ExpeditionFailed,
                         WorldEventSubject.Expedition(
                             expedition.Id.Value,
                             expedition.DisplayName),
-                        reward,
-                        expedition.DispatchEventId);
+                        causeEventId: expedition.DispatchEventId);
                 }
             }
-            else
+            else if (expedition.RewardKind == ExpeditionRewardKind.Discovery)
             {
-                if (expedition.ReservationId is ResourceReservationId failedReservationId)
-                    _resources.Release(failedReservationId);
-                ReleaseResourceOpportunity(expedition);
-                expedition.MarkFailed();
+                DepleteResourceOpportunity(expedition);
+                expedition.MarkReturnedDiscovery();
                 ReturnMembersFromExpedition(expedition, outcome);
                 _log.Record(
                     _tick,
-                    WorldEventKind.ExpeditionFailed,
-                    WorldEventSubject.Expedition(expedition.Id.Value, expedition.DisplayName),
-                    causeEventId: expedition.DispatchEventId);
+                    WorldEventKind.ExpeditionReturned,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    0,
+                    expedition.DispatchEventId);
+            }
+            else
+            {
+                int reward = expedition.ReturnFor(outcome);
+                if (reward > 0)
+                {
+                    reward = expedition.ResourceOpportunityId.HasValue
+                        ? DepositToFoundingStorage(
+                            expedition.RewardResource!.Value,
+                            reward,
+                            expedition.Id)
+                        : _resources.DepositToCityInventory(
+                            expedition.RewardResource!.Value,
+                            reward);
+                }
+                DepleteResourceOpportunity(expedition);
+                expedition.MarkReturnedSupplies(reward);
+                AdvanceTerritoryFromExpedition(expedition, outcome);
+                ReturnMembersFromExpedition(expedition, outcome);
+                _log.Record(
+                    _tick,
+                    WorldEventKind.ExpeditionReturned,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    reward,
+                    expedition.DispatchEventId);
             }
             ExpeditionChanged?.Invoke(
                 this,
@@ -3457,7 +3465,7 @@ public sealed class CityWorld
             // *why* it turned back is persisted on the expedition
             // (`TurnaroundReason`) for the summary that reads it — #59. Inventing a
             // second "retreated" event here would double-log the same journey.
-            if (!expedition.HasTurnedAround && !expedition.CanStillReturnFed)
+            if (!expedition.HasTurnedAround && !expedition.CanStillReturnFed(_tick))
             {
                 expedition.ReachObjectiveAndBeginReturn(
                     _tick,
@@ -3761,13 +3769,16 @@ public sealed class CityWorld
         int seed = StableExpeditionSeed(expedition.Id.Value, expedition.StartTick);
         int roll = new Random(seed).Next(0, 30);
 
-        int score = teamCompetency
-            + averageStaminaPercent / 4
-            + expedition.SupplyAmount * 5
-            + roll;
+        // No supply term any more. It used to add five per reserved unit, which read
+        // as "a prepared party fights better" only while every route carried exactly
+        // one: provisions are now whatever the larder could spare, so the same fight
+        // would get easier because the pantry was full. How a party fares in a fight
+        // is about the people and their state. The thresholds come down by the five a
+        // one-unit route used to add, so every party keeps the odds it already had.
+        int score = teamCompetency + (averageStaminaPercent / 4) + roll;
 
-        if (score >= 50) return ExpeditionEncounterOutcome.FullSuccess;
-        if (score >= 30) return ExpeditionEncounterOutcome.PartialSuccess;
+        if (score >= 45) return ExpeditionEncounterOutcome.FullSuccess;
+        if (score >= 25) return ExpeditionEncounterOutcome.PartialSuccess;
         return ExpeditionEncounterOutcome.Setback;
     }
 
@@ -3832,14 +3843,87 @@ public sealed class CityWorld
     {
         SampleEarlyGameDawn();
         RegrowNaturalResources();
-        int ration = Upkeep.FoodPerResidentPerDay(_citizens.Count);
+        ApplyExpeditionJornadaRations();
+        // Only the mouths that are here. A citizen away eats what their party
+        // carried, at this same boundary, so counting them again would feed one
+        // person twice for one appetite — the double consumption the unified model
+        // exists to prevent. Location decides which rule feeds them; there is still
+        // one eater, one meal, one jornada.
+        int ration = Upkeep.FoodPerResidentPerDay(CitizensInTheCity());
         if (ration <= 0) return;
         if (TryConsumeFood(ration)) return;
         _log.Record(
             _tick,
             WorldEventKind.FoodRationShortfall,
             WorldEventSubject.World("City"),
-            amount: _citizens.Count);
+            amount: CitizensInTheCity());
+    }
+
+    /// <summary>How many citizens are here to be fed by the store.</summary>
+    private int CitizensInTheCity()
+    {
+        int present = 0;
+        foreach (Citizen citizen in _citizens.Values)
+        {
+            if (citizen.Commitment.Kind != CitizenCommitmentKind.Expedition) present++;
+        }
+        return present;
+    }
+
+    /// <summary>
+    /// The jornada's meal for everyone who is not here to eat it. One ration per
+    /// member, out of what their party shouldered at the gate.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Charged at the city's own daybreak and nowhere else: food is a need that
+    /// arrives with the day, not a toll on the road, so a party home before the day
+    /// turns over eats nothing and what it did not eat was never taken out of the
+    /// store. The offline catch-up needs no rule of its own — a batch never crosses
+    /// this boundary (see the workday clamp in the batch advance), so every jornada is
+    /// charged by a stepped tick whether the player was watching or not.
+    /// </para>
+    /// <para>
+    /// A jornada nobody could pay for is recorded and turns the party for home. That
+    /// is the order losing priority to survival, and it is the case the squadron's own
+    /// judgement is meant to prevent: reaching it means something unforeseen — a fight,
+    /// most likely — spent the margin the posture was keeping.
+    /// </para>
+    /// </remarks>
+    private void ApplyExpeditionJornadaRations()
+    {
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active) continue;
+            if (expedition.Objective.Kind != ExpeditionObjectiveKind.Gather) continue;
+            int owed = expedition.RationsOwedPerJornada;
+            int eaten = Math.Min(owed, expedition.RationsRemaining);
+            if (eaten > 0
+                && expedition.ReservationId is ResourceReservationId reservationId
+                && _resources.ConsumeReserved(reservationId, eaten))
+            {
+                expedition.RecordJornadaMeal(eaten);
+            }
+            else
+            {
+                eaten = 0;
+            }
+            if (eaten >= owed) continue;
+            _log.Record(
+                _tick,
+                WorldEventKind.FoodRationShortfall,
+                WorldEventSubject.Expedition(
+                    expedition.Id.Value,
+                    expedition.DisplayName),
+                amount: owed - eaten);
+            if (!expedition.HasTurnedAround)
+            {
+                expedition.ReachObjectiveAndBeginReturn(
+                    _tick,
+                    ExpeditionTiming.WaypointDistancePx(expedition),
+                    ExpeditionTurnaroundReason.SuppliesLow);
+            }
+        }
     }
 
     /// <summary>

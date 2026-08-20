@@ -564,7 +564,7 @@ public sealed class StateAuthorityInvariantTests
         [new CitizenId(1)],
         startTick: 0,
         estimatedArrivalTick: 100,
-        ExpeditionSupplyRequirement.None,
+        ExpeditionProvisions.None,
         ExpeditionReward.Discovery,
         reservationId: null,
         status: ExpeditionStatus.Active,

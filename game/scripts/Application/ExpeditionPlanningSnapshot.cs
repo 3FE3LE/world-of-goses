@@ -28,7 +28,6 @@ public sealed record ExpeditionPlanningSnapshot(
         ResourceOpportunityKind Kind,
         ResourceOpportunityState State,
         int DurationTicks,
-        ExpeditionSupplyRequirement SupplyRequirement,
         ExpeditionReward Reward,
         int MinimumReturn,
         int PartialReturn,
@@ -37,8 +36,6 @@ public sealed record ExpeditionPlanningSnapshot(
         string DisplayName,
         bool AccessUnlocked)
     {
-        public ResourceType? SupplyResource => SupplyRequirement.Resource;
-        public int SupplyAmount => SupplyRequirement.Amount;
         public ResourceType? RewardResource => Reward.Resource;
         /// <summary>
         /// Room for something is enough. It used to ask for <c>MinimumReturn</c> — the
@@ -68,7 +65,6 @@ public sealed record ExpeditionPlanningSnapshot(
                 opportunity.Kind,
                 opportunity.State,
                 definition.DurationTicks,
-                definition.SupplyRequirement,
                 definition.Reward,
                 definition.SetbackReturn,
                 definition.PartialReturn,

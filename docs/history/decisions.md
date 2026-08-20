@@ -304,7 +304,11 @@ than retrofitted mid-journey.
 
 ## DEC-0027 — Supplies are survival capacity, and the squadron does the arithmetic
 
-**Accepted** 2026-08-18 · expeditions, citizens, city
+**Accepted** 2026-08-18 · expeditions, citizens, city · **refined by DEC-0034**
+
+> The principle held and the unit did not. Supplies are still survival capacity and
+> the squadron still does the arithmetic, but food is charged by the jornada rather
+> than per member-tick, and nothing is required to leave. See DEC-0034.
 
 Being away eats the city's own ration — one unit per person per in-game day
 (`Upkeep.FoodPerResidentPerDay`) — whether the party walks, fights or waits. Every
@@ -396,6 +400,60 @@ expedition seed and the stretch index like everything else.
 A discovery reveals another instance of a resource the city already works, not a new
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
+
+## DEC-0034 — Food is eaten by the jornada, and leaving costs the store nothing
+
+**Accepted** 2026-08-20 · expeditions, city, citizens · refines DEC-0027
+
+A ration is one person's food for one jornada. What a party eats is decided by the
+**calendar**, never by the road: at the same daybreak crossing that charges every
+resident their Food (`Upkeep.FoodPerResidentPerDay`,
+`CityWorld.ApplyResidentFoodRation`), a party still away eats one ration per member
+out of what it carried. Distance decides displacement; time decides when the jornada
+turns; the jornada decides when food is eaten. Events and rest will decide stamina.
+
+Three consequences, and each one closes a defect that only became visible once the
+rule was stated this way:
+
+1. **One eater.** The city's ration counts only the mouths that are here. Before
+   this, a citizen on the road was charged at home *and* held a reservation of their
+   own: one appetite, two consumptions.
+2. **No requirement to leave.** `ExpeditionSupplyRequirement` is gone, and with it
+   the absurdity that a **food** forage demanded a unit of **Branches** which the
+   consumption code then ate as a ration. A party shoulders what the larder can spare
+   up to what it can carry (`ExpeditionSupplyRules.JornadasCarriedPerMember`), and an
+   empty larder is not a refusal — whether someone can walk out of the gate is a fact
+   about them. The risk appears on the road.
+3. **Nothing is wasted.** Meals are drained from the hold one at a time
+   (`CityResourceLedger.ConsumeReserved`) and the remainder is released, so a sortie
+   home inside its jornada costs the city nothing. The old lifecycle could only commit
+   the whole reservation or release it, which is why a sortie cost the same whether it
+   was out one jornada or five.
+
+*Why the judgement moved into time.* It has to be asked in the unit the food is
+charged in: *can I be home before the first jornada I cannot pay?* The retreat
+posture stays the policy of that judgement, now as clock slack, and the cushion buys
+the unforeseen — a fight is the usual one, and a fight is exactly what spends it. A
+party the road delayed past daybreak eats, whatever its orders said, because being
+away is what costs. The player defines what to go and get; the player does not define
+how long a person survives.
+
+*Why the numbers did not move.* Measured, a party carrying nothing reaches 90% of the
+deep axis under orders to press on and 60% under orders to return — the same reach one
+ration bought under the per-tick rule, because the base margin stayed 0.2 and only its
+unit changed. Beyond that, **each ration buys about one deep axis of outbound reach**
+(0 → 90%, 1 → 190%, 2 → 290%, 3 → 390%): `DeepDistancePx` is half a jornada of walking,
+so out and back to the deep end is exactly one jornada of food. The axis was already
+calibrated for this rule and not for the one it replaced.
+`ExpeditionDepthCalibrationTests` is the artifact; the figures live there, not here.
+
+*What it deliberately does not do.* The night is not a systemic event yet — no extra
+encounters, no penalty for not sleeping — and hunger leaves no state on the Citizen.
+That chain is #72 and touches DEC-0011, so it stays a product decision. The abstract
+encounter score also lost its supply term: provisions are now whatever the pantry
+could spare, so keeping it would have made a fight easier because the shelf was full.
+The thresholds came down by the five a one-unit route used to add, so every party kept
+the odds it already had.
 
 ## DEC-0033 — The ConditionFactor is derived, never stored
 
