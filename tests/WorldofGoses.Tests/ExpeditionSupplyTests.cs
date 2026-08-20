@@ -48,13 +48,15 @@ public sealed class ExpeditionSupplyTests
     [Fact]
     public void MoreMembersMeansLessDepthForTheSameFood()
     {
-        // Far enough out that one mouth walks home with food to spare and two do not:
-        // 0.45 of a ration's walk costs 0.45 for one and 0.9 for two, and the 0.2
-        // margin is what tips the second over its single ration.
-        double positionX = 0.45 * GameClock.TicksPerInGameDay * CityTravel.WalkPixelsPerTick;
+        // Far enough out that one mouth walks home with food to spare and two do not: 0.46
+        // of a ration's walk costs 0.46 for one and 0.92 for two, and the margin the default
+        // posture keeps is what tips the second over its single ration. The posture is named
+        // rather than assumed, because it is what decides how big that margin is.
+        double positionX = 0.46 * GameClock.TicksPerInGameDay * CityTravel.WalkPixelsPerTick;
+        const ExpeditionRetreatPosture posture = ExpeditionRetreatPosture.ContinueAfterSetback;
 
-        Assert.True(ExpeditionSupplyRules.CanStillReturn(1.0, positionX, memberCount: 1));
-        Assert.False(ExpeditionSupplyRules.CanStillReturn(1.0, positionX, memberCount: 2));
+        Assert.True(ExpeditionSupplyRules.CanStillReturn(1.0, positionX, 1, posture));
+        Assert.False(ExpeditionSupplyRules.CanStillReturn(1.0, positionX, 2, posture));
     }
 
     /// <summary>
@@ -182,4 +184,48 @@ public sealed class ExpeditionSupplyTests
         ExpeditionReward.Supplies(ResourceType.Wood, 4),
         reservationId: new ResourceReservationId(1),
         positionX: positionX);
+
+    /// <summary>
+    /// The posture is the policy and the squadron applies it, so a cautious party turns for
+    /// home before a bold one standing in the same place with the same food.
+    /// </summary>
+    [Fact]
+    public void ACautiousPartyTurnsBackSoonerThanABoldOne()
+    {
+        // Same position, same supplies, same size: the only difference is the orders.
+        const double supplies = 0.5;
+        const int members = 1;
+        double positionX = 0.28 * GameClock.TicksPerInGameDay * CityTravel.WalkPixelsPerTick;
+
+        bool boldPressesOn = ExpeditionSupplyRules.CanStillReturn(
+            supplies,
+            positionX,
+            members,
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        bool cautiousTurns = !ExpeditionSupplyRules.CanStillReturn(
+            supplies,
+            positionX,
+            members,
+            ExpeditionRetreatPosture.RetreatAfterSetback);
+
+        Assert.True(boldPressesOn, "a bold party keeps the thinner cushion and goes on.");
+        Assert.True(cautiousTurns, "a cautious party keeps the fatter one and turns.");
+    }
+
+    [Fact]
+    public void BothMarginsAreTheBaseOneScaledAndNeitherIsZero()
+    {
+        // The relationship is the statement, so the two values must stay tied to the base
+        // rather than drifting into a pair of unrelated magnitudes.
+        double bold = ExpeditionSupplyRules.ReturnMarginFor(
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        double cautious = ExpeditionSupplyRules.ReturnMarginFor(
+            ExpeditionRetreatPosture.RetreatAfterSetback);
+
+        Assert.Equal(ExpeditionSupplyRules.ReturnMarginRations / 2, bold);
+        Assert.Equal(ExpeditionSupplyRules.ReturnMarginRations * 2, cautious);
+        // Zero would not be caution, it would be arithmetic: turning at the exact moment
+        // the last mouthful covers the last step.
+        Assert.True(bold > 0);
+    }
 }

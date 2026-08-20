@@ -305,7 +305,8 @@ public sealed class Expedition
         || ExpeditionSupplyRules.CanStillReturn(
             SuppliesRemaining,
             PositionX,
-            MemberIds.Count);
+            MemberIds.Count,
+            RetreatPosture);
 
     /// <summary>
     /// The last stretch of road already diced, so a stretch is never rolled twice

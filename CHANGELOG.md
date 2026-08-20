@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La postura de retirada por fin decide algo
+
+**2026-08-19** · expediciones · 1869 pruebas superadas
+
+`ExpeditionRetreatPosture` se leía en **un** sitio: si dar la vuelta tras una pelea perdida.
+Así que el jugador podía configurar cuánto riesgo tolera y eso no cambiaba **hasta dónde se
+atrevía a llegar nadie**. Era un ajuste, no una decisión.
+
+Ahora es la política del juicio de viabilidad: el colchón de comida que el grupo se reserva
+para el camino de vuelta depende de las órdenes que lleva. Con orden de seguir tras un
+contratiempo se guarda la mitad del margen base; con orden de volver, el doble. Los dos
+valores son el margen base escalado y no dos magnitudes nuevas — la relación es lo que dice
+algo, y ninguno es cero, porque cero no es prudencia sino aritmética.
+
+**Lo que no cambia todavía, y conviene decirlo:** ninguna postura altera una sola salida de
+las que el juego hace hoy. Medido, un objetivo se cumple mucho antes de que la comida tenga
+algo que decir —una salida come 0,12 de su única ración y el giro por comida está a 0,8—, así
+que el margen, sea la mitad o el doble, nunca se alcanza. La regla es correcta y está en el
+camino vivo, evaluándose cada tick; lo que le falta para morder son rutas más profundas o una
+ración que apriete, que es lo que persiguen las dos issues abiertas de profundidad y de
+inanición.
+
+La versión que **sí** mordería hoy —que el escuadrón dé la vuelta por su propio estado, no
+sólo por la comida— exige gastar estamina *durante* el viaje en vez de al volver, y eso es
+exactamente la cadena de inanición que sigue esperando una decisión de producto. No la tomé
+por mi cuenta.
+
 ## La expedición ya sale por la puerta
 
 **2026-08-19** · presentación · 1867 pruebas superadas

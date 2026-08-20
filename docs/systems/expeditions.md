@@ -119,6 +119,13 @@ es un juicio y no un límite. Cada paso hacia afuera se paga dos veces —uno pa
 darlo y otro para deshacerlo—, y eso es lo que hace de la profundidad una
 decisión.
 
+**La postura de retirada es la política de ese juicio, no una reacción.** El colchón que
+el grupo se reserva depende de las órdenes que lleva: quien tiene orden de seguir tras un
+contratiempo se guarda la mitad del margen base, y quien tiene orden de volver se guarda el
+doble. Los dos valores son el margen base escalado, no dos magnitudes nuevas: la relación
+es lo que dice algo. Antes la postura se leía en un solo sitio —si dar la vuelta tras una
+pelea perdida— así que configurarla no cambiaba hasta dónde se atrevía a llegar nadie.
+
 **El mecanismo está holgado, y medirlo va antes de apretarlo.** El objetivo se
 cumple mucho antes de que la comida tenga algo que decir, así que en la práctica
 se vuelve por haber conseguido lo que se buscaba y casi nunca por hambre. Para que

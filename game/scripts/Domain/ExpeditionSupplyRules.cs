@@ -52,6 +52,28 @@ public static class ExpeditionSupplyRules
     /// </remarks>
     public const double ReturnMarginRations = 0.2;
 
+    /// <summary>
+    /// The margin this party keeps, given the risk its orders tolerate.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The retreat posture is the <em>policy</em>; this is the squadron applying it. Before
+    /// this the posture was read in exactly one place — whether to turn after a losing
+    /// fight — so configuring it changed nothing about how far anyone dared go, which made
+    /// it a setting rather than a decision.
+    /// </para>
+    /// <para>
+    /// Both values are the base margin scaled rather than two new magnitudes, so the
+    /// relationship is the statement: a party told to press on after a setback keeps half
+    /// the cushion, and one told to come home keeps double it.
+    /// </para>
+    /// </remarks>
+    public static double ReturnMarginFor(ExpeditionRetreatPosture posture) => posture switch
+    {
+        ExpeditionRetreatPosture.RetreatAfterSetback => ReturnMarginRations * 2,
+        _ => ReturnMarginRations / 2,
+    };
+
     /// <summary>Rations eaten by <paramref name="memberCount"/> people in one tick.</summary>
     public static double RationsPerTick(int memberCount) =>
         memberCount <= 0
@@ -79,7 +101,8 @@ public static class ExpeditionSupplyRules
     public static bool CanStillReturn(
         double suppliesRemaining,
         double positionX,
-        int memberCount) =>
+        int memberCount,
+        ExpeditionRetreatPosture posture = ExpeditionRetreatPosture.ContinueAfterSetback) =>
         suppliesRemaining
-            >= RationsToWalk(positionX, memberCount) + ReturnMarginRations;
+            >= RationsToWalk(positionX, memberCount) + ReturnMarginFor(posture);
 }
