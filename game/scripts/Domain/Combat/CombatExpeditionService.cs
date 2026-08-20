@@ -98,8 +98,7 @@ public sealed class CombatExpeditionService
             injuries: Array.Empty<InjuryKind>(),
             _stats,
             _combat);
-        citizen.SetCurrentHealthAndCondition(
-            new CurrentHealthAndCondition(currentHealth, condition.Value, _stats));
+        citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(currentHealth, _stats));
 
         DerivedStatistics derived = usesOpeningBaseline
             ? new StatisticsCalculator(_stats).Calculate(
@@ -251,10 +250,21 @@ public sealed class CombatExpeditionService
                 member.Injuries,
                 _stats,
                 _combat);
-            citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
-                remainingHealth,
-                condition.Value,
-                _stats));
+            citizen.SetCurrentHealthAndCondition(
+                new CurrentHealthAndCondition(remainingHealth, _stats));
+            // The road is charged where it can survive a save. Fatigue is a fact about a
+            // moment and is stored nowhere; stamina is the persisted, recovering version of
+            // the same thing, and it is what the condition is now derived from. Reported
+            // fatigue is a share of the amount that reaches the condition floor, so it
+            // spends that same share of the pool.
+            if (member.Fatigue > 0 && _combat.FatigueForMinimumCondition > 0)
+            {
+                double share = Math.Clamp(
+                    member.Fatigue / _combat.FatigueForMinimumCondition,
+                    0,
+                    1);
+                citizen.ConsumeStamina((int)Math.Round(share * citizen.EffectiveMaxStamina));
+            }
 
             if (member.WeaponFamily is WeaponFamily family && member.WeaponExperience > 0)
             {
@@ -287,7 +297,6 @@ public sealed class CombatExpeditionService
         // condition: MaxHealth deliberately ignores the context factors anyway.
         citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
             citizen.CurrentHealthAndCondition.CurrentHealth ?? _stats.BaseMaxHealth,
-            _stats.NeutralConditionFactor,
             _stats));
         return _statistics.CalculateDefense(citizen, citySupportFactor).MaxHealth.Value;
     }

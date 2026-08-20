@@ -235,6 +235,23 @@ lineage
 + condición actual
 ```
 
+### Condición actual
+
+`ConditionFactor` es una **derivación, no un dato**: sale de la salud, de la estamina que
+al ciudadano le falta y de la herida que lleva encima, y no se guarda en ninguna parte
+(`DEC-0033`). Preguntar por él siempre lo recalcula, así que una herida o un turno de
+cansancio se ven en el número **en el momento**.
+
+Estuvo guardado al lado de esas mismas causas, y eso lo convertía en una segunda
+autoridad: nada lo recalculaba, así que un save escrito antes de un cambio de regla cargaba
+con un factor que sus propias causas ya no producían. Pasó de verdad una vez —`DEC-0018`
+cambió de qué se deriva la expresión de combate— y el save anterior cargó con otra.
+
+El cansancio se lee de la **estamina**, no de un número de fatiga de combate: la estamina
+es la mitad que persiste y que se recupera, y es contra ella contra la que se cobra el
+peaje de una expedición. La fatiga de un combate sigue existiendo, pero es un hecho sobre
+un momento y no sobre la persona.
+
 ### Linaje
 
 Una predisposición parcialmente compartida a nivel corporal, cognitivo, ambiental y cultural. Es más fuerte al inicio y debe perder peso relativo a medida que se acumulan experiencia y oportunidad.

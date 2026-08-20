@@ -644,7 +644,7 @@ public sealed class Citizen
         double maxHealth = new DefensiveStatisticsCalculator(balance)
             .Calculate(cube, loadout, context)
             .MaxHealth.Value;
-        return new CurrentHealthAndCondition(maxHealth, balance.NeutralConditionFactor, balance);
+        return new CurrentHealthAndCondition(maxHealth, balance);
     }
 
     /// <summary>

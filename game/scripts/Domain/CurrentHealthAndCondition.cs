@@ -3,6 +3,24 @@ using System;
 
 namespace WorldofGoses.Domain;
 
+/// <summary>
+/// The health a citizen currently has, or the explicit absence of a measurement.
+/// </summary>
+/// <remarks>
+/// <para>
+/// It used to carry the ConditionFactor too, stored beside the very causes the factor is
+/// derived from — health, tiredness and a carried wound. That made it a second authority:
+/// nothing recomputed it, so a save written before a rule changed loaded with a factor its
+/// own causes no longer produce, and it had already happened once (<c>DEC-0018</c>). The
+/// factor is now derived on demand by
+/// <see cref="CitizenStatisticsService.ConditionFactorFor"/> and stored nowhere.
+/// </para>
+/// <para>
+/// The type name is now wider than what it holds. Renaming it touches sixty-odd call sites
+/// and nothing else, so it is deliberately left for its own change rather than mixed into
+/// this one, where it would hide the part that matters.
+/// </para>
+/// </remarks>
 public sealed record CurrentHealthAndCondition
 {
     private CurrentHealthAndCondition()
@@ -10,35 +28,23 @@ public sealed record CurrentHealthAndCondition
     }
 
     /// <summary>
-    /// Legacy saves with wounds cannot infer condition without inventing the
-    /// still-pending wound-to-condition rule. Application code must resolve it.
+    /// No health has been measured for this citizen yet. Distinguishable from zero
+    /// health, which is a measurement and a very different situation.
     /// </summary>
     public static CurrentHealthAndCondition Unresolved { get; } = new();
 
     public CurrentHealthAndCondition(
         double currentHealth,
-        double conditionFactor,
         StatisticsBalanceConfig? balance = null)
     {
         StatisticsBalanceConfig config = balance ?? StatisticsBalanceConfig.Default;
         config.Validate();
         if (!double.IsFinite(currentHealth) || currentHealth < 0)
             throw new ArgumentOutOfRangeException(nameof(currentHealth));
-        if (!double.IsFinite(conditionFactor)
-            || conditionFactor < config.MinimumConditionFactor
-            || conditionFactor > config.MaximumConditionFactor)
-        {
-            throw new ArgumentOutOfRangeException(nameof(conditionFactor));
-        }
         CurrentHealth = currentHealth;
-        ConditionFactor = conditionFactor;
     }
 
     public double? CurrentHealth { get; }
-    public double? ConditionFactor { get; }
-    public bool IsResolved => CurrentHealth.HasValue && ConditionFactor.HasValue;
 
-    public double RequireConditionFactor() => ConditionFactor
-        ?? throw new InvalidOperationException(
-            "Health and condition must be resolved by the application before calculating statistics.");
+    public bool IsResolved => CurrentHealth.HasValue;
 }

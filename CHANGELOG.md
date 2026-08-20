@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La condición de un ciudadano deja de tener dos autoridades
+
+**2026-08-19** · ciudadanos · schema v41 · 1863 pruebas superadas
+
+`ConditionFactor` se guardaba en el ciudadano **al lado de las causas de las que se
+deriva** —salud, cansancio, herida— y nada lo recalculaba. Consecuencias reales, no
+teóricas: un ciudadano herido después de la última preparación de combate conservaba la
+condición de una persona sana hasta que algo volviera a preguntar, y un save escrito antes
+de un cambio de regla cargaba con un factor que sus propias causas ya no producían. Eso ya
+había pasado: `DEC-0018` cambió de qué se deriva la expresión de combate y los saves
+anteriores cargaron con otra.
+
+Ahora se **deriva al preguntar** y no se guarda en ninguna parte. Una herida o un turno de
+cansancio se ven en el número en el momento, y el save no lleva el resultado: lleva las
+causas, que es lo que sí es un dato. `DEC-0033`, esquema v41.
+
+Y el cansancio se lee de la **estamina**, no de un número de fatiga de combate. La fatiga
+es un hecho sobre una pelea y no sobrevive a ella; la estamina es la mitad que persiste, se
+recupera, y ya tiene un tope que una herida baja. Así que el peaje de una expedición se
+cobra contra la estamina — que es lo que hace que **dure** más allá del camino de vuelta en
+vez de evaporarse la próxima vez que algo preguntase. Eso era exactamente lo que quedó
+destapado al cobrar el camino ayer.
+
+De la lista de aquella issue, lo único que sigue sin contribuir es el hambre, y no por
+olvido: la cadena de inanición todavía no existe. Cuando exista entra por esta derivación y
+no por una paralela.
+
+Queda una cosa fea a propósito: el registro que guardaba el factor sigue llamándose
+`CurrentHealthAndCondition` y ya es más ancho que lo que contiene. Renombrarlo toca sesenta
+y pico sitios y nada más, así que va en su propio cambio en vez de esconderse dentro de
+este.
+
 ## Andar cuesta, y se paga en la moneda que ya existía
 
 **2026-08-19** · expediciones · ciudadanos · 1861 pruebas superadas

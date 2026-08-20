@@ -302,7 +302,6 @@ public sealed class OpeningProgressLivenessTests
             double current = world.Hero!.CurrentHealthAndCondition.CurrentHealth ?? 0;
             world.Hero.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
                 current * UnfitHealthFraction,
-                conditionFactor: 0.5,
                 StatisticsBalanceConfig.Default));
         }
 

@@ -397,6 +397,43 @@ A discovery reveals another instance of a resource the city already works, not a
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
 
+## DEC-0033 — The ConditionFactor is derived, never stored
+
+**Accepted** 2026-08-19 · citizens
+
+`ConditionFactor` is computed on demand from three causes that persist — current health,
+the stamina the citizen is missing, and a carried wound — by
+`CitizenStatisticsService.ConditionFactorFor`. It is written to no field and to no save.
+
+*Why it could not stay stored.* It sat on the citizen beside the very causes it comes
+from, and nothing recomputed it. A citizen wounded after the last combat preparation kept
+the condition of a healthy person until something happened to ask again, and a save
+written before a derivation rule changed loaded with a factor its own causes no longer
+produce. That is not hypothetical: `DEC-0018` changed what the combat expression derives
+from, and older saves loaded with a different one. A value stored beside its inputs is a
+second authority, and the only question is when the two will disagree.
+
+*Why tiredness is stamina and not combat fatigue.* Fatigue is a fact about a fight: it
+accumulates during an encounter and does not survive it. Stamina is the persisted,
+recovering version of the same idea, with a cap that a wound already lowers
+(`Citizen.EffectiveMaxStamina`). So the derivation reads stamina, and an expedition's toll
+is charged against stamina — which is what makes the toll last past the walk home
+(`DEC-0032`) instead of evaporating the next time anything asked.
+
+*Why the wound and not the combat injury list.* The injury list belongs to a
+`CombatantState` and dies with it. A wound persists, has a severity, has a recovery, and is
+the thing the city has to treat. Deriving from what survives is the whole point.
+
+*No circularity.* MaxHealth deliberately ignores the context factors, so it is computed
+against a neutral condition and then used to derive the real one.
+
+*What this closes and what it does not.* The factor is no longer a second authority and a
+changed cause shows immediately. Hunger still contributes nothing, because the starvation
+chain does not exist yet; when it does it enters through this derivation and not through a
+parallel one. The record that used to hold the factor is still called
+`CurrentHealthAndCondition`, which is now wider than what it holds — renaming it touches
+sixty-odd call sites and nothing else, so it is left for its own change.
+
 ## DEC-0032 — Being away is the unit: the road is paid for in person-days
 
 **Accepted** 2026-08-19 · expeditions, citizens

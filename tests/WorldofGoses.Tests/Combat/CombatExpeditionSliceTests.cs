@@ -135,7 +135,9 @@ public sealed class CombatExpeditionSliceTests
         foreach (Citizen citizen in party)
         {
             Assert.True(citizen.CurrentHealthAndCondition.IsResolved);
-            Assert.True(citizen.CurrentHealthAndCondition.ConditionFactor < 1.0);
+            // Derived now, not stored: a hurt person is in worse condition because their
+            // causes say so, not because a number was written next to them.
+            Assert.True(new CitizenStatisticsService().ConditionFactorFor(citizen) < 1.0);
         }
     }
 
@@ -367,7 +369,7 @@ public sealed class CombatExpeditionSliceTests
         Assert.True(member.SurvivalExperience > 0, "being out there has to teach something.");
         Assert.True(world.Hero!.GetExperience(CompetencyId.Survival) > survivalBefore);
         // And it is paid on the citizen: a tired person comes home in worse condition.
-        Assert.True(world.Hero!.CurrentHealthAndCondition.ConditionFactor < 1.0);
+        Assert.True(new CitizenStatisticsService().ConditionFactorFor(world.Hero!) < 1.0);
     }
 
     [Fact]

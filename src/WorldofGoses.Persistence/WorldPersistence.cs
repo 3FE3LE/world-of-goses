@@ -233,7 +233,6 @@ public static class WorldPersistence
                 CurrentHealthAndCondition = new CurrentHealthAndConditionSave
                 {
                     CurrentHealth = citizen.CurrentHealthAndCondition.CurrentHealth,
-                    ConditionFactor = citizen.CurrentHealthAndCondition.ConditionFactor,
                 },
                 LastVisitedResourceBuildingId =
                     citizen.LastVisitedResourceBuildingId?.Value,
@@ -1588,16 +1587,9 @@ public static class WorldPersistence
             try
             {
                 _ = RestoreEquipmentLoadout(c.EquipmentLoadout);
-                if (c.CurrentHealthAndCondition.CurrentHealth.HasValue
-                    != c.CurrentHealthAndCondition.ConditionFactor.HasValue)
+                if (c.CurrentHealthAndCondition is { CurrentHealth: double currentHealth })
                 {
-                    throw new InvalidOperationException(
-                        "CurrentHealth and ConditionFactor must both be present or both be unresolved.");
-                }
-                if (c.CurrentHealthAndCondition is
-                    { CurrentHealth: double currentHealth, ConditionFactor: double conditionFactor })
-                {
-                    _ = new CurrentHealthAndCondition(currentHealth, conditionFactor);
+                    _ = new CurrentHealthAndCondition(currentHealth);
                 }
                 foreach (WeaponCompetencySave entry in c.WeaponCompetencies)
                 {
@@ -2246,6 +2238,7 @@ public static class WorldPersistence
                 37 => MigrateV37ToV38(save),
                 38 => MigrateV38ToV39(save),
                 39 => MigrateV39ToV40(save),
+                40 => MigrateV40ToV41(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3377,6 +3370,29 @@ public static class WorldPersistence
     }
 
     /// <summary>
+    /// v40 → v41. The ConditionFactor stops being persisted beside its own causes.
+    /// </summary>
+    /// <remarks>
+    /// Nothing to reconstruct and nothing lost: the factor is derived from health, stamina
+    /// and a carried wound, all of which are kept. What is dropped is the stored copy, which
+    /// was a second authority — nothing recomputed it, so a save written before a rule
+    /// changed loaded with a factor its own causes no longer produce, and that had already
+    /// happened once (<c>DEC-0018</c>). An older save that still carries the property on
+    /// disk simply has it ignored on read.
+    /// </remarks>
+    public static WorldSave MigrateV40ToV41(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 40)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV40ToV41 expects version 40 but found {save.Version}.");
+        }
+        save.Version = 41;
+        return save;
+    }
+
+    /// <summary>
     /// v39 → v40. Gathering becomes an activity with a duration.
     /// </summary>
     /// <remarks>
@@ -3541,7 +3557,6 @@ public static class WorldPersistence
                 citizen.CurrentHealthAndCondition = new CurrentHealthAndConditionSave
                 {
                     CurrentHealth = maxHealth,
-                    ConditionFactor = balance.NeutralConditionFactor,
                 };
             }
         }

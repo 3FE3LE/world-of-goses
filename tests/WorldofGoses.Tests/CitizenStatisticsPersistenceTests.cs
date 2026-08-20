@@ -32,7 +32,9 @@ public sealed class CitizenStatisticsPersistenceTests
         Assert.NotNull(citizen.EquipmentLoadout);
         Assert.Empty(citizen.WeaponCompetencies);
         Assert.NotNull(citizen.CurrentHealthAndCondition);
-        Assert.Equal(1, citizen.CurrentHealthAndCondition!.ConditionFactor!.Value);
+        // The factor is no longer stored beside its own causes, so the migration writes the
+        // health it can measure and nothing else.
+        Assert.NotNull(citizen.CurrentHealthAndCondition!.CurrentHealth);
 
         // MigrateToCurrent for the tail rather than another hand-chained call:
         // FromSave validates against CurrentVersion, and a fixed chain has to be
@@ -65,7 +67,7 @@ public sealed class CitizenStatisticsPersistenceTests
             GearSupportProfile.None);
         hero.SetEquipmentLoadout(loadout);
         hero.SetWeaponCompetency(new CompetencyProgress(WeaponFamily.Whip, 10, 47.5));
-        hero.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(150, 0.75));
+        hero.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(150));
         DerivedStatistics before = new CitizenStatisticsService().Calculate(hero, 1.05);
 
         string json = WorldPersistence.SerializeToJson(WorldPersistence.Capture(world));
@@ -109,8 +111,15 @@ public sealed class CitizenStatisticsPersistenceTests
         Assert.Equal(defense.MaxHealth.Value, restored.Hero.CurrentHealthAndCondition.CurrentHealth!.Value, precision: 10);
     }
 
+    /// <summary>
+    /// A migrated wounded citizen used to be a hole the application had to fill: with no
+    /// stored condition and no rule for turning a wound into one, asking for statistics
+    /// threw. The rule exists now — the factor is derived from health, stamina and the
+    /// wound — so the same save resolves instead of refusing, and the wound is visible in
+    /// the number.
+    /// </summary>
     [Fact]
-    public void MigrateV29ToV30_WoundedCitizenRemainsExplicitlyUnresolved()
+    public void MigrateV29ToV30_WoundedCitizenGetsADerivedConditionRatherThanAHole()
     {
         CityWorld world = TestHelpers.NewHeroWorld();
         Citizen hero = world.Hero!;
@@ -128,9 +137,57 @@ public sealed class CitizenStatisticsPersistenceTests
         WorldSave migrated = WorldPersistence.MigrateV29ToV30(save);
         CityWorld restored = WorldPersistence.FromSave(WorldPersistence.MigrateToCurrent(migrated));
 
-        Assert.False(restored.Hero!.CurrentHealthAndCondition.IsResolved);
-        Assert.NotNull(restored.Hero.Wound);
-        Assert.Throws<InvalidOperationException>(() =>
-            new CitizenStatisticsService().CalculateDefense(restored.Hero, 1));
+        Assert.NotNull(restored.Hero!.Wound);
+        var statistics = new CitizenStatisticsService();
+        double factor = statistics.ConditionFactorFor(restored.Hero!);
+        Assert.True(factor < 1.0, $"a wound has to show in the condition; got {factor}.");
+        // And the statistics it feeds resolve instead of throwing.
+        Assert.True(statistics.CalculateDefense(restored.Hero!, 1).MaxHealth.Value > 0);
+    }
+
+    /// <summary>
+    /// The criterion this issue turned on: the factor is not a second authority. It is
+    /// derived from causes that persist, so a reload reproduces it without storing it.
+    /// </summary>
+    [Fact]
+    public void TheConditionFactorSurvivesAReloadWithoutBeingStored()
+    {
+        CityWorld world = TestHelpers.NewHeroWorld();
+        Citizen hero = world.Hero!;
+        hero.ConsumeStamina(hero.EffectiveMaxStamina / 3);
+        var statistics = new CitizenStatisticsService();
+        double before = statistics.ConditionFactorFor(hero);
+
+        CityWorld reloaded = WorldPersistence.FromSave(
+            WorldPersistence.DeserializeFromJson(
+                WorldPersistence.SerializeToJson(WorldPersistence.Capture(world))));
+
+        Assert.Equal(before, statistics.ConditionFactorFor(reloaded.Hero!), precision: 10);
+    }
+
+    [Fact]
+    public void ChangingACauseChangesTheFactorWithNothingRecomputingIt()
+    {
+        // The other half of the criterion. Nothing used to recompute the stored factor, so a
+        // citizen who was wounded after the last combat preparation kept the condition of a
+        // healthy person until something happened to ask again.
+        CityWorld world = TestHelpers.NewHeroWorld();
+        Citizen hero = world.Hero!;
+        var statistics = new CitizenStatisticsService();
+        double healthy = statistics.ConditionFactorFor(hero);
+
+        hero.ConsumeStamina(hero.EffectiveMaxStamina / 2);
+        double tired = statistics.ConditionFactorFor(hero);
+
+        WorldEvent origin = world.Log.Record(
+            world.CurrentTick,
+            WorldEventKind.WoundSustained,
+            WorldEventSubject.Citizen(hero.Id, hero.Name),
+            (int)WoundSeverity.Severe);
+        hero.SustainWound(WoundSeverity.Severe, origin.Id);
+        double wounded = statistics.ConditionFactorFor(hero);
+
+        Assert.True(tired < healthy, $"tiredness has to show: {tired} vs {healthy}");
+        Assert.True(wounded < tired, $"a wound has to show: {wounded} vs {tired}");
     }
 }

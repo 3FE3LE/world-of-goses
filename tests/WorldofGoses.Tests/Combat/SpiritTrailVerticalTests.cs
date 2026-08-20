@@ -128,7 +128,6 @@ public sealed class SpiritTrailVerticalTests
         const double woundedHealth = 20;
         world.Hero!.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
             woundedHealth,
-            conditionFactor: 0.75,
             StatisticsBalanceConfig.Default));
         ExpeditionStartResult started = world.StartResourceExpedition(
             opportunity.Id,

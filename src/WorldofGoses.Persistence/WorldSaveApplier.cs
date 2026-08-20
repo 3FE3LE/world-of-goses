@@ -225,11 +225,8 @@ internal static class WorldSaveApplier
             CurrentHealthAndCondition? restoredHealth = cs.CurrentHealthAndCondition switch
             {
                 null => null,
-                { CurrentHealth: null, ConditionFactor: null } => CurrentHealthAndCondition.Unresolved,
-                { CurrentHealth: double health, ConditionFactor: double factor } =>
-                    new CurrentHealthAndCondition(health, factor),
-                _ => throw new InvalidOperationException(
-                    $"Citizen {cs.Id}: health and condition must both be present or both be unresolved."),
+                { CurrentHealth: null } => CurrentHealthAndCondition.Unresolved,
+                { CurrentHealth: double health } => new CurrentHealthAndCondition(health),
             };
             IEnumerable<CompetencyProgress> restoredWeaponCompetencies =
                 (cs.WeaponCompetencies ?? new List<WeaponCompetencySave>()).Select(entry =>
