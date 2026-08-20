@@ -288,6 +288,12 @@ y objetivo.
 
 - Sólo participan ciudadanos **incorporados explícitamente como héroes**. No
   existe un segundo tipo de trabajador expedicionario anónimo.
+- La superficie de preparación **muestra los cuatro slots**, y los muestra donde el jugador
+  decide: en el menú de despacho, no sólo en la vista de la expedición ya en marcha. Un
+  slot ocupado se vacía pulsándolo; el roster de abajo es de donde se elige a quién poner y
+  dónde se lee por qué alguien no puede ir. Los dos no se solapan: quien ya va no aparece en
+  la lista, porque tener dos controles para la misma persona que hacen lo contrario es peor
+  que no tener ninguno.
 - La vanguardia futura admite como máximo **cuatro `Citizen`**. La superficie
   muestra cuatro slots; el primer Spirit Trail es Founder-only y los slots 2–4
   se ven bloqueados, para enseñar la capacidad sin inventar miembros.

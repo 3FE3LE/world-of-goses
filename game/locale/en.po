@@ -793,6 +793,9 @@ msgstr "Return after a setback"
 msgid "ui.expedition.posture_hint"
 msgstr "Choose the standing order the team follows if the encounter goes badly."
 
+msgid "ui.expedition.roster_empty"
+msgstr "Everyone incorporated is already in the squad."
+
 msgid "ui.expedition.team_label"
 msgstr "Team"
 

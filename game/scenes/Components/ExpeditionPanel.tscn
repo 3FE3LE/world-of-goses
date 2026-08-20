@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ExpeditionPanel.cs" id="1_exp"]
+[ext_resource type="PackedScene" path="res://scenes/Components/ExpeditionSquadStrip.tscn" id="2_squad"]
 
 [node name="ExpeditionPanel" type="Control"]
 visible = false
@@ -127,6 +128,9 @@ autowrap_mode = 3
 layout_mode = 2
 theme_type_variation = "HudLabel"
 text = "Team"
+
+[node name="SquadStrip" parent="Surface/Margin/Layout" instance=ExtResource("2_squad")]
+layout_mode = 2
 
 [node name="TeamScroll" type="ScrollContainer" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 64)

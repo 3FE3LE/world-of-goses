@@ -1630,10 +1630,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"
@@ -2515,6 +2515,9 @@ msgstr ""
 msgid "ui.expedition.return_capacity_missing"
 msgstr ""
 
+msgid "ui.expedition.roster_empty"
+msgstr ""
+
 msgid "ui.expedition.schedule"
 msgstr ""
 
@@ -3208,10 +3211,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

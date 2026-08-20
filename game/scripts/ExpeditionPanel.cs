@@ -24,6 +24,7 @@ public partial class ExpeditionPanel : Control
     [Export] public NodePath StatusLabelPath { get; set; } = "Surface/Margin/Layout/StatusLabel";
     [Export] public NodePath TitlePath { get; set; } = "Surface/Margin/Layout/Title";
     [Export] public NodePath ActiveBlockPath { get; set; } = "Surface/Margin/Layout/ActiveBlock";
+    [Export] public NodePath SquadStripPath { get; set; } = "Surface/Margin/Layout/SquadStrip";
     [Export] public NodePath ActiveNamePath { get; set; } =
         "Surface/Margin/Layout/ActiveBlock/ActiveName";
     [Export] public NodePath ActiveObjectivePath { get; set; } =
@@ -63,6 +64,7 @@ public partial class ExpeditionPanel : Control
     private ModalHost _modalHost = null!;
     private Label _statusLabel = null!;
     private VBoxContainer _activeBlock = null!;
+    private ExpeditionSquadStrip _squadStrip = null!;
     private Label _activeName = null!;
     private Label _activeObjective = null!;
     private MarginContainer _activeFacts = null!;
@@ -108,6 +110,11 @@ public partial class ExpeditionPanel : Control
         _statusLabel = GetNode<Label>(StatusLabelPath);
         _title = GetNode<Label>(TitlePath);
         _activeBlock = GetNode<VBoxContainer>(ActiveBlockPath);
+        _squadStrip = GetNode<ExpeditionSquadStrip>(SquadStripPath);
+        foreach (ExpeditionSquadSlot slot in _squadStrip.Slots)
+        {
+            slot.Selected += OnSquadSlotSelected;
+        }
         _activeName = GetNode<Label>(ActiveNamePath);
         _activeObjective = GetNode<Label>(ActiveObjectivePath);
         _activeFacts = GetNode<MarginContainer>(ActiveFactsPath);
@@ -423,6 +430,8 @@ public partial class ExpeditionPanel : Control
         _foodObjectiveButton.GetParent<Control>().Visible = showTeamPicker;
         _objectiveSummary.Visible = showTeamPicker;
         if (showTeamPicker) RefreshObjectives(planning);
+        _squadStrip.Visible = showTeamPicker;
+        if (showTeamPicker) RefreshSquadStrip(panelState);
         if (showTeamPicker) PopulateTeamList(panelState);
 
         ExpeditionPlanningSnapshot.OpportunityItem? selectedOpportunity =
@@ -679,6 +688,72 @@ public partial class ExpeditionPanel : Control
         button.ButtonPressed = selected;
     }
 
+    /// <summary>
+    /// Fills the four vanguard slots from the current selection, so the squadron's ceiling
+    /// is visible where the player commits to it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The canon asks preparation to show four slots with the ones beyond reach locked, "to
+    /// teach the capacity without inventing members". That surface existed —
+    /// <see cref="ExpeditionSquadStrip"/>, built and themed — and was consumed only by the
+    /// live view, which is to say it appeared once the expedition had already left and the
+    /// team could no longer be changed. The dispatch menu showed a scrolling stack of text
+    /// buttons instead.
+    /// </para>
+    /// <para>
+    /// The roster below is still the picker: a slot can only clear itself, because choosing
+    /// <em>which</em> hero fills an empty one is a question the roster answers by name. What
+    /// the strip adds is the ceiling and who is currently going.
+    /// </para>
+    /// </remarks>
+    private void RefreshSquadStrip(ExpeditionPanelState panelState)
+    {
+        var selected = new List<ExpeditionPanelState.ExpeditionMemberItem>();
+        foreach (CitizenId id in _selectedMemberIds)
+        {
+            foreach (ExpeditionPanelState.ExpeditionMemberItem member in panelState.Members)
+            {
+                if (member.Id == id) selected.Add(member);
+            }
+        }
+
+        for (int index = 0; index < VanguardSlots; index++)
+        {
+            if (index < selected.Count)
+            {
+                ExpeditionPanelState.ExpeditionMemberItem member = selected[index];
+                _squadStrip.ConfigureSlot(
+                    index,
+                    ExpeditionSquadSlot.SlotState.Active,
+                    portrait: null,
+                    shortName: member.Name,
+                    hpRatio: 1);
+                continue;
+            }
+            // Empty is a slot the player can still fill; locked is the ceiling. Beyond what
+            // a request accepts today it is locked rather than empty, because an empty slot
+            // that refuses everything is worse than a closed one.
+            _squadStrip.ConfigureSlot(
+                index,
+                index < ExpeditionRequest.MaxTeamSize
+                    ? ExpeditionSquadSlot.SlotState.Empty
+                    : ExpeditionSquadSlot.SlotState.Locked);
+        }
+    }
+
+    /// <summary>Clears the member standing in a slot. An empty slot is filled from the roster.</summary>
+    private void OnSquadSlotSelected(int slotNumber)
+    {
+        int index = slotNumber - 1;
+        if (index < 0 || index >= _selectedMemberIds.Count) return;
+        _selectedMemberIds.RemoveAt(index);
+        Refresh();
+    }
+
+    /// <summary>How many slots the vanguard surface shows. The canon's ceiling, not today's.</summary>
+    private const int VanguardSlots = 4;
+
     private void PopulateTeamList(ExpeditionPanelState panelState)
     {
         foreach (Node child in _teamList.GetChildren())
@@ -737,20 +812,33 @@ public partial class ExpeditionPanel : Control
                 continue;
             }
 
-            bool isSelected = _selectedMemberIds.Contains(member.Id);
-            bool canToggleOn = member.CanJoinExpedition && (isSelected || !atCapacity);
+            // Whoever is already going is shown in a slot, and a slot is where they are
+            // taken out again. Listing them here as well gave the same person two
+            // controls that did opposite things.
+            if (_selectedMemberIds.Contains(member.Id)) continue;
             Button button = StandardButtons.TextAction(
                 member.Name,
                 DescribeExpeditionEligibility(panelState, member));
             button.Alignment = HorizontalAlignment.Left;
             button.CustomMinimumSize = new Vector2(0, 40);
-            button.ToggleMode = true;
-            button.ButtonPressed = isSelected;
-            button.Disabled = !canToggleOn;
-            button.ThemeTypeVariation = isSelected ? "HudButtonSelected" : "HudButton";
+            button.Disabled = !member.CanJoinExpedition || atCapacity;
+            button.ThemeTypeVariation = "HudButton";
             CitizenId heroId = member.Id;
-            button.Toggled += pressed => OnTeamMemberToggled(heroId, pressed);
+            button.Pressed += () => OnTeamMemberToggled(heroId, true);
             _teamList.AddChild(button);
+        }
+
+        // An empty bordered box is worse than a redundant control: it reads as something
+        // that failed to load. When everyone eligible is already in a slot, say so.
+        if (_teamList.GetChildCount() == 0)
+        {
+            var none = new Label
+            {
+                Text = UiText.Get("ui.expedition.roster_empty"),
+                ThemeTypeVariation = "HudCaption",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            };
+            _teamList.AddChild(none);
         }
     }
 

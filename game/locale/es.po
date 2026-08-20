@@ -792,6 +792,9 @@ msgstr "Regresar tras un contratiempo"
 msgid "ui.expedition.posture_hint"
 msgstr "Elige la orden permanente que seguirá el equipo si el encuentro sale mal."
 
+msgid "ui.expedition.roster_empty"
+msgstr "Todos los incorporados ya van en el escuadrón."
+
 msgid "ui.expedition.team_label"
 msgstr "Equipo"
 

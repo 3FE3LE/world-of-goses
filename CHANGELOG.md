@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El menú de despacho ya muestra el escuadrón
+
+**2026-08-19** · presentación · 1869 pruebas superadas
+
+El canon dice, desde antes de esta semana, que la superficie de preparación muestra **cuatro
+slots** con los que quedan fuera de alcance bloqueados, *«para enseñar la capacidad sin
+inventar miembros»*. Estaba construido: `ExpeditionSquadStrip` y `ExpeditionSquadSlot`, con
+estados, retrato, nombre y barras. Y lo consumía la **vista de la expedición en marcha** —
+es decir, aparecía cuando el equipo ya no se podía cambiar. En el menú con el que se
+despacha, el equipo seguía siendo una pila de botones de texto en un scroll.
+
+Ahora los cuatro slots están donde se decide: el fundador en el 1 con su barra de vida, el 2
+vacío, el 3 y el 4 bloqueados. Un slot ocupado se vacía pulsándolo. El roster de abajo deja
+de ser el mecanismo de selección y pasa a ser lo que siempre debió: de dónde se elige a
+quién poner y dónde se lee por qué alguien no puede ir.
+
+Dos cosas que salieron al hacerlo, las dos de la misma familia:
+
+- **el mismo héroe tenía dos controles** que hacían lo contrario — el slot lo quitaba, el
+  botón del roster lo ponía. Quien ya va desapareció de la lista;
+- y entonces la lista se quedaba **vacía y con borde**, que lee como algo que no cargó. Ahora
+  dice por qué está vacía.
+
+Lo que sigue fuera, y el canon lo llama explícitamente *vanguardia futura*: formación,
+posiciones, roles, prioridades y equipo por miembro. Esto es la capacidad y la elección de
+quién va.
+
 ## La postura de retirada por fin decide algo
 
 **2026-08-19** · expediciones · 1869 pruebas superadas
