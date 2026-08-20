@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Andar cuesta, y se paga en la moneda que ya existía
+
+**2026-08-19** · expediciones · ciudadanos · 1861 pruebas superadas
+
+Andar no costaba nada personal. La escala anterior cobraba cansancio y experiencia de
+Supervivencia por **segmento** —una cuenta fija por salida— y la salida que contaba dejó de
+existir cuando se quitó el techo de distancia: un camino que puede tener cientos de tramos
+no tiene un número fijo de nada. Traducir la constante la habría multiplicado por veinte,
+no convertido, así que se dejó en cero con el motivo escrito y esperando una decisión.
+
+La decisión no necesitaba una unidad nueva, porque ya había una. El coste se cobra por
+**persona-día fuera de la ciudad**, leído de `MemberTicksAway`: ya se persiste, ya se cobra
+por miembro, y ya es el denominador de la ración. `DEC-0027` reutiliza el apetito de la
+propia ciudad por exactamente este motivo — dos números para una misma ausencia se separan
+la primera vez que uno se mueve. Hambre, cansancio y lo que el camino enseña los paga la
+misma cosa: estar ahí fuera.
+
+El ritmo del cansancio tampoco se eligió: está anclado en el suelo de la condición, y la
+frase que hace es su justificación — **un día entero fuera es exactamente lo que hace falta
+para llegar al suelo**. Una jornada a pie en el borde de lo que la ciudad conoce deja a
+alguien deshecho; un recado de media hora cuesta la veinteava parte. Medido, una salida sale
+por unos doce puntos de cien y un par de puntos de Supervivencia.
+
+Y algo que salió al cobrarlo, que conviene decir en voz alta: **el cansancio no se acumula
+entre salidas.** El ciudadano guarda el factor de condición resultante y no la fatiga que lo
+produjo, así que se ve al volver y desaparece la próxima vez que algo lo derive. Es el mismo
+defecto que ya estaba anotado en la issue del factor de condición: el factor se persiste
+como segunda autoridad al lado de sus propias causas. Cobrar el camino no lo causó, lo
+destapó.
+
+El bucle no se movió: 20 semillas, 60 salidas cada una, 1,49 sitios entre los que elegir.
+
 ## Un encuentro que nadie mira ya cuesta algo
 
 **2026-08-19** · expediciones · 1859 pruebas superadas

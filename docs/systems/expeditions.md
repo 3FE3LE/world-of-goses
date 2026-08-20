@@ -38,6 +38,18 @@ no: `ExpeditionMemberResult` describe lo que una salida le hizo a una persona,
 sobre un `Citizen`, que antes era verdad de nadie porque el mundo también escribía
 salud por su cuenta.
 
+**Andar cuesta, y se paga por estar fuera.** El cansancio y la experiencia de
+Supervivencia se cobran por **persona-día fuera de la ciudad** (`DEC-0032`), leídos de
+`MemberTicksAway`. Un día entero fuera cuesta exactamente el suelo de la condición: una
+jornada a pie en el borde de lo que la ciudad conoce deja a alguien deshecho, y un recado
+de media hora cuesta la veinteava parte. No es una unidad nueva — es la misma con la que
+se cobra la ración, porque hambre, cansancio y lo que el camino enseña los paga la misma
+cosa: estar ahí fuera.
+
+El cansancio **no se acumula** entre salidas: el ciudadano guarda el factor de condición
+resultante y no la fatiga que lo produjo, así que se ve al volver y desaparece la próxima
+vez que algo lo derive. Es el mismo defecto que nombra la issue del factor de condición.
+
 **Un encuentro que nadie mira también cuesta.** Sólo la ruta autoral tiene combate
 observable, así que hasta hace poco cualquier otra salida se encontraba con algo, salía
 peor parada y volvía intacta. Ahora, sin sesión, las consecuencias se derivan del

@@ -397,6 +397,40 @@ A discovery reveals another instance of a resource the city already works, not a
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
 
+## DEC-0032 — Being away is the unit: the road is paid for in person-days
+
+**Accepted** 2026-08-19 · expeditions, citizens
+
+Fatigue and Survival experience are charged per **person-day away from the city**, read
+from `Expedition.MemberTicksAway`. A whole day away costs exactly
+`FatigueForMinimumCondition`, so a full day on foot at the edge of what the city knows
+leaves a person spent, and a half-hour errand costs a twentieth of that.
+
+*Why this unit and not a new one.* It is not a new unit. `MemberTicksAway` is already
+persisted, already charged per member, and already the denominator of the ration:
+`DEC-0027` reuses the city's own appetite for exactly this reason — two numbers for one
+absence drift apart the first time either moves. Hunger, tiredness and what the road
+teaches are all paid for by the same thing, which is being out there.
+
+*Why the old scale could not be translated.* It charged per *segment*, a fixed count per
+run, and the run stopped existing when the distance ceiling went (`DEC-0028`). A road that
+can be hundreds of stretches long has no fixed number of anything: multiplying the old
+per-segment number by the stretches walked would have multiplied the cost twentyfold, not
+converted it. The rate was left at zero with the reason in the code until this decision
+replaced the unit rather than the number.
+
+*Why the fatigue rate is derived and not picked.* The anchor is
+`FatigueForMinimumCondition`, and the sentence it makes is the justification: a day away
+is what it takes to reach the floor. `SurvivalExperiencePerDayAway` keeps the old
+per-segment value with its unit corrected and stays PROVISIONAL — there is no equivalent
+anchor for how fast a profession is learned.
+
+*What this does not do, and it matters.* Fatigue does not accumulate across sorties. A
+citizen stores the resulting `ConditionFactor`, not the fatigue that produced it, so the
+tiredness shows up as a worse condition on return and is gone the next time anything
+derives it. That is the same defect `#40` names: the factor is persisted as a second
+authority beside its own causes. Charging the road exposed it rather than caused it.
+
 ## DEC-0031 — A city is never left with nowhere to go, and the road decides how much choice it has
 
 **Accepted** 2026-08-19 · expeditions, city

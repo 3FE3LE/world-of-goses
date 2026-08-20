@@ -37,8 +37,17 @@ public sealed record CombatBalanceConfig
     /// <summary>Experience granted to every survivor for completing an encounter.</summary>
     public double ExperiencePerEncounterCleared { get; init; } = 40.0;
 
-    /// <summary>Survival experience granted per expedition segment travelled.</summary>
-    public double SurvivalExperiencePerSegment { get; init; } = 15.0;
+    /// <summary>
+    /// Survival experience granted for one person-day away from the city. PROVISIONAL.
+    /// </summary>
+    /// <remarks>
+    /// The number is the old per-segment one with its unit corrected. Segments were a
+    /// fixed count per run, and the run they counted stopped existing when the distance
+    /// ceiling went (`DEC-0028`); a road that can be hundreds of stretches long has no
+    /// fixed number of anything. Being away for a day, on the other hand, is measured and
+    /// persisted already.
+    /// </remarks>
+    public double SurvivalExperiencePerDayAway { get; init; } = 15.0;
 
     // ---- Technique budget -------------------------------------------------
 
@@ -212,8 +221,14 @@ public sealed record CombatBalanceConfig
     /// <summary>Fatigue a combatant accumulates per step it acts.</summary>
     public double FatiguePerAction { get; init; } = 1.5;
 
-    /// <summary>Fatigue accumulated by every member per expedition segment.</summary>
-    public double FatiguePerSegment { get; init; } = 8.0;
+    /// <summary>Fatigue every member accumulates per person-day away from the city.</summary>
+    /// <remarks>
+    /// Anchored on <see cref="FatigueForMinimumCondition"/> rather than picked: a whole day
+    /// away from the city is exactly what it takes to reach the condition floor. That is a
+    /// sentence with a meaning — a full day on foot at the edge of what the city knows
+    /// leaves a person spent — and it needs no second number to defend.
+    /// </remarks>
+    public double FatiguePerDayAway { get; init; } = 100.0;
 
     /// <summary>Fatigue at which ConditionFactor reaches its floor.</summary>
     public double FatigueForMinimumCondition { get; init; } = 100.0;

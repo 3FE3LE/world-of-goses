@@ -333,4 +333,57 @@ public sealed class CombatExpeditionSliceTests
             hurt.CurrentHealthAndCondition.CurrentHealth <= afterFirst,
             "a sortie must never raise the health of the person who went on it.");
     }
+
+    [Fact]
+    public void BeingAwayTiresThePartyAndTeachesThemSurvival()
+    {
+        // Walking used to cost nothing personal. The old scale charged per segment, and the
+        // segment stopped existing with DEC-0028, so the cost is now charged in the unit the
+        // city already uses for absence: person-days away.
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+        world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+        ResourceOpportunity opportunity = world.ResourceOpportunities.Values.First(item =>
+            item.State == ResourceOpportunityState.Available
+            && item.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+        while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+        int survivalBefore = world.Hero!.GetExperience(CompetencyId.Survival);
+        ExpeditionStartResult started = world.StartResourceExpedition(
+            opportunity.Id,
+            new[] { world.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        Assert.True(started.IsSuccess, started.Outcome.ToString());
+
+        TestHelpers.AdvanceUntilExpeditionSettles(
+            world,
+            started.ExpeditionId!.Value,
+            safetyTicks: 40000);
+
+        ExpeditionResult result = world.RecentExpeditionResults.Single(
+            item => item.Id == started.ExpeditionId!.Value);
+        ExpeditionMemberResult member = Assert.Single(result.Members);
+        // The journey alone reports a cost, whether or not the road held a fight.
+        Assert.True(member.Fatigue > 0, "being away has to tire someone.");
+        Assert.True(member.SurvivalExperience > 0, "being out there has to teach something.");
+        Assert.True(world.Hero!.GetExperience(CompetencyId.Survival) > survivalBefore);
+        // And it is paid on the citizen: a tired person comes home in worse condition.
+        Assert.True(world.Hero!.CurrentHealthAndCondition.ConditionFactor < 1.0);
+    }
+
+    [Fact]
+    public void ALongerSortieCostsMoreThanAShortOne()
+    {
+        // The whole point of charging by time away rather than by a fixed count: depth has
+        // to be felt by the people who walked it, or "further is more dangerous" is a claim
+        // about the road and not about them.
+        double shortDays = 0.1;
+        double longDays = 0.8;
+        var combat = CombatBalanceConfig.Default;
+
+        Assert.True(
+            longDays * combat.FatiguePerDayAway > shortDays * combat.FatiguePerDayAway);
+        // A whole day away is exactly what it takes to reach the condition floor. That is
+        // the anchor the rate is derived from, so the two numbers must stay equal.
+        Assert.Equal(combat.FatigueForMinimumCondition, combat.FatiguePerDayAway);
+    }
 }

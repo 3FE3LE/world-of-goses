@@ -37,13 +37,44 @@ public static class ExpeditionConsequences
     {
         ArgumentNullException.ThrowIfNull(expedition);
         ArgumentNullException.ThrowIfNull(citizens);
+        double daysAway = DaysAwayPerMember(expedition);
         return session is not null
-            ? FromSession(session, balance)
-            : FromOutcome(expedition, citizens, balance);
+            ? FromSession(session, daysAway, balance)
+            : FromOutcome(expedition, citizens, daysAway, balance);
     }
 
     /// <summary>
-    /// What an unwatched fight cost the people in it, derived from its outcome.
+    /// What being away cost one person, in the unit the city already charges for absence.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Walking used to cost nothing at all. The old scale charged fatigue and Survival per
+    /// <em>segment</em> — a fixed count per run — and the run stopped existing when the
+    /// distance ceiling went (<c>DEC-0028</c>): a road that can be hundreds of stretches
+    /// long has no fixed number of anything, and translating the constant would have
+    /// multiplied it rather than converted it.
+    /// </para>
+    /// <para>
+    /// So the cost is charged in <strong>person-days away</strong>, which is not a new unit:
+    /// <see cref="Expedition.MemberTicksAway"/> is already persisted, already charged per
+    /// member, and already the denominator of the ration —
+    /// <see cref="ExpeditionSupplyRules"/> reuses the city's own appetite for exactly this
+    /// reason, that two numbers for one absence would drift apart. Fatigue, hunger and what
+    /// the road teaches are all paid for by the same thing: being out there.
+    /// </para>
+    /// </remarks>
+    private static double DaysAwayPerMember(Expedition expedition)
+    {
+        int members = expedition.MemberIds.Count;
+        if (members <= 0) return 0;
+        return expedition.MemberTicksAway
+            / (double)members
+            / GameClock.TicksPerInGameDay;
+    }
+
+    /// <summary>
+    /// What the sortie cost the people on it when nobody watched the fight: the journey
+    /// always, and the encounter when there was one.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -71,15 +102,15 @@ public static class ExpeditionConsequences
     private static IReadOnlyList<ExpeditionMemberResult> FromOutcome(
         Expedition expedition,
         IReadOnlyDictionary<CitizenId, Citizen> citizens,
+        double daysAway,
         CombatBalanceConfig? balance)
     {
-        if (expedition.EncounterOutcome is not ExpeditionEncounterOutcome outcome)
-        {
-            return Array.Empty<ExpeditionMemberResult>();
-        }
+        // A sortie that met nothing still walked, and walking now costs something, so this
+        // no longer returns early on a missing outcome — it reports the journey alone.
+        ExpeditionEncounterOutcome? outcome = expedition.EncounterOutcome;
         CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
-        double toll = HealthTollFor(outcome);
-        int cleared = outcome == ExpeditionEncounterOutcome.Setback ? 0 : 1;
+        double toll = outcome is ExpeditionEncounterOutcome met ? HealthTollFor(met) : 0;
+        int cleared = outcome is ExpeditionEncounterOutcome.Setback or null ? 0 : 1;
         var results = new List<ExpeditionMemberResult>(expedition.MemberIds.Count);
         foreach (CitizenId memberId in expedition.MemberIds)
         {
@@ -93,11 +124,11 @@ public static class ExpeditionConsequences
                 // the other is a number only the statistics service can produce.
                 RemainingHealth: 1 - toll,
                 MaxHealth: 1,
-                Fatigue: 0,
+                Fatigue: daysAway * combat.FatiguePerDayAway,
                 Injuries: Array.Empty<InjuryKind>(),
                 WeaponFamily: citizen.EquipmentLoadout.Weapon?.Family,
                 WeaponExperience: cleared * combat.ExperiencePerEncounterCleared,
-                SurvivalExperience: 0));
+                SurvivalExperience: daysAway * combat.SurvivalExperiencePerDayAway));
         }
         return results;
     }
@@ -120,6 +151,7 @@ public static class ExpeditionConsequences
     /// <summary>Per-member consequences read off a fight that was actually watched.</summary>
     private static IReadOnlyList<ExpeditionMemberResult> FromSession(
         CombatSession session,
+        double daysAway,
         CombatBalanceConfig? balance)
     {
         CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
@@ -148,21 +180,15 @@ public static class ExpeditionConsequences
                 Incapacitated: member.IsDefeated,
                 RemainingHealth: member.CurrentHealth,
                 MaxHealth: member.MaxHealth,
-                // What the fight cost, and only that. Walking does not tire anyone
-                // yet: the fixed "segment" the travel scale was written against
-                // stopped existing when the distance ceiling went (DEC-0028), and a
-                // road that is now hundreds of stretches long would multiply the old
-                // per-segment number instead of translating it. Issue-tracked rather
-                // than guessed.
-                Fatigue: member.Fatigue,
+                // The fight and the road. A fight tires you where you stand; being out
+                // there tires you for as long as you are out.
+                Fatigue: member.Fatigue + (daysAway * combat.FatiguePerDayAway),
                 Injuries: new List<InjuryKind>(member.Injuries),
                 WeaponFamily: member.WeaponFamily,
                 // A member who did not come back keeps half of what they learned:
                 // the lesson happened, the person carrying it did not finish it.
                 WeaponExperience: member.IsAlive ? weaponExperience : weaponExperience * 0.5,
-                // Zero for the same reason fatigue carries only the fight: the
-                // journey has no unit of Survival left to pay in.
-                SurvivalExperience: 0));
+                SurvivalExperience: daysAway * combat.SurvivalExperiencePerDayAway));
         }
         return results;
     }
