@@ -239,4 +239,98 @@ public sealed class CombatExpeditionSliceTests
             WeaponFamily: citizen.EquipmentLoadout.Weapon!.Family,
             WeaponExperience: weaponExperience,
             SurvivalExperience: 0);
+
+    [Fact]
+    public void AFightNobodyWatchedStillCostsThePartySomething()
+    {
+        // Only the authored opening route is watched. Before this, every other sortie cost
+        // its party nothing: a group could meet something, come off worse, and walk home at
+        // full health having learned nothing at all.
+        //
+        // Sorties are dispatched until one actually meets something, because a stretch of
+        // road holding an encounter is a roll — a sortie that met nothing costing nothing is
+        // the correct outcome, not the one under test.
+        CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
+        for (int round = 0; round < 12; round++)
+        {
+            foreach (ResourceType stored in new[]
+            {
+                ResourceType.Food,
+                ResourceType.Wood,
+                ResourceType.Branches,
+                ResourceType.WildFood,
+                ResourceType.PlantFiber,
+                ResourceType.SmallStone,
+            })
+            {
+                world.Resources.TryConsume(stored, world.Resources.Total(stored));
+            }
+            world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+            world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
+            ResourceOpportunity? opportunity = world.ResourceOpportunities.Values
+                .FirstOrDefault(item =>
+                    item.State == ResourceOpportunityState.Available
+                    && item.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+            if (opportunity is null) break;
+            while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+            double healthBefore = world.Hero!.CurrentHealthAndCondition.CurrentHealth
+                ?? double.MaxValue;
+            ExpeditionStartResult started = world.StartResourceExpedition(
+                opportunity.Id,
+                new[] { world.Hero!.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess) break;
+            TestHelpers.AdvanceUntilExpeditionSettles(
+                world,
+                started.ExpeditionId!.Value,
+                safetyTicks: 40000);
+            ExpeditionResult result = world.RecentExpeditionResults.Single(
+                item => item.Id == started.ExpeditionId!.Value);
+            if (result.EncounterOutcome is null) continue;
+
+            // The encounter resolved abstractly — no session, so no log — and there is a
+            // per-member description anyway.
+            Assert.Empty(result.CombatLog);
+            Assert.NotEmpty(result.Members);
+            Assert.True(
+                world.Hero!.CurrentHealthAndCondition.CurrentHealth < healthBefore,
+                "an unwatched fight has to cost the party something.");
+            return;
+        }
+        Assert.Fail("No sortie met anything in twelve tries.");
+    }
+
+    [Fact]
+    public void ComingHomeNeverHealsAnyone()
+    {
+        // The toll is a share of what the party had, and the share is scaled onto the
+        // citizen's own maximum. Without the floor those two together would hand health
+        // back to whoever left wounded — treatment is the shelter's job.
+        List<Citizen> party = Party();
+        var service = new CombatExpeditionService();
+        Citizen hurt = party[0];
+        double persistentMax = hurt.CurrentHealthAndCondition.CurrentHealth ?? 0;
+        service.ApplyResult(
+            party,
+            new[] { MemberResult(hurt, weaponExperience: 0) with
+            {
+                RemainingHealth = 0.4,
+                MaxHealth = 1,
+            } });
+        double afterFirst = hurt.CurrentHealthAndCondition.CurrentHealth!.Value;
+
+        // A second sortie that went perfectly reports almost no toll at all.
+        service.ApplyResult(
+            party,
+            new[] { MemberResult(hurt, weaponExperience: 0) with
+            {
+                RemainingHealth = 1,
+                MaxHealth = 1,
+            } });
+
+        Assert.True(afterFirst < persistentMax || persistentMax == 0);
+        Assert.True(
+            hurt.CurrentHealthAndCondition.CurrentHealth <= afterFirst,
+            "a sortie must never raise the health of the person who went on it.");
+    }
 }

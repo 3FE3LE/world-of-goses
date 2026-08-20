@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 
 namespace WorldofGoses.Domain.Combat;
@@ -25,16 +26,103 @@ namespace WorldofGoses.Domain.Combat;
 public static class ExpeditionConsequences
 {
     /// <summary>
-    /// Per-member consequences of <paramref name="session"/>. Empty when the
-    /// expedition's encounter was resolved abstractly.
+    /// Per-member consequences of an expedition, from its combat session when the fight
+    /// was watched and from its outcome when it was not.
     /// </summary>
     public static IReadOnlyList<ExpeditionMemberResult> For(
+        Expedition expedition,
         CombatSession? session,
+        IReadOnlyDictionary<CitizenId, Citizen> citizens,
         CombatBalanceConfig? balance = null)
     {
-        if (session is null) return System.Array.Empty<ExpeditionMemberResult>();
-        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
+        ArgumentNullException.ThrowIfNull(expedition);
+        ArgumentNullException.ThrowIfNull(citizens);
+        return session is not null
+            ? FromSession(session, balance)
+            : FromOutcome(expedition, citizens, balance);
+    }
 
+    /// <summary>
+    /// What an unwatched fight cost the people in it, derived from its outcome.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only the authored opening route is watched, so before this every other sortie cost
+    /// its party <em>nothing</em>: a group could meet something, come off worse, and walk
+    /// home at full health having learned nothing. "Danger rises with depth" had no
+    /// consequence outside one route — the same argument
+    /// <see cref="ExpeditionExplorationConfig.AbstractEncounterTicks"/> already makes about
+    /// time.
+    /// </para>
+    /// <para>
+    /// Health is expressed as a <strong>fraction of what they had</strong>, never as an
+    /// absolute: an absolute would have to guess at a maximum this type cannot compute, and
+    /// <see cref="CombatExpeditionService.ApplyResult"/> scales the ratio onto the
+    /// citizen's own maximum. Paired with the rule that applying a result never raises
+    /// health, that makes it impossible for a sortie to heal the person who went on it.
+    /// </para>
+    /// <para>
+    /// Injuries are deliberately not reported here. A setback already goes through
+    /// <c>CityWorld.ApplyExpeditionWound</c>, which asks whether the city can treat a wound
+    /// at all before recording one (<c>WoundRules.CanCityCarryWound</c>); a second,
+    /// unguarded source would wound a founder the city cannot look after.
+    /// </para>
+    /// </remarks>
+    private static IReadOnlyList<ExpeditionMemberResult> FromOutcome(
+        Expedition expedition,
+        IReadOnlyDictionary<CitizenId, Citizen> citizens,
+        CombatBalanceConfig? balance)
+    {
+        if (expedition.EncounterOutcome is not ExpeditionEncounterOutcome outcome)
+        {
+            return Array.Empty<ExpeditionMemberResult>();
+        }
+        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
+        double toll = HealthTollFor(outcome);
+        int cleared = outcome == ExpeditionEncounterOutcome.Setback ? 0 : 1;
+        var results = new List<ExpeditionMemberResult>(expedition.MemberIds.Count);
+        foreach (CitizenId memberId in expedition.MemberIds)
+        {
+            if (!citizens.TryGetValue(memberId, out Citizen? citizen)) continue;
+            results.Add(new ExpeditionMemberResult(
+                citizen.Id,
+                citizen.Name,
+                Survived: true,
+                Incapacitated: false,
+                // A ratio, not a health value: one is what the party has left of itself,
+                // the other is a number only the statistics service can produce.
+                RemainingHealth: 1 - toll,
+                MaxHealth: 1,
+                Fatigue: 0,
+                Injuries: Array.Empty<InjuryKind>(),
+                WeaponFamily: citizen.EquipmentLoadout.Weapon?.Family,
+                WeaponExperience: cleared * combat.ExperiencePerEncounterCleared,
+                SurvivalExperience: 0));
+        }
+        return results;
+    }
+
+    /// <summary>
+    /// What each outcome costs, as a share of the health the party still had. PROVISIONAL.
+    /// </summary>
+    /// <remarks>
+    /// A clean win is not free — something was fought — and a setback is not fatal, because
+    /// death has its own decision and its own consequences. The shape is what matters: worse
+    /// outcome, higher toll, and none of them zero.
+    /// </remarks>
+    private static double HealthTollFor(ExpeditionEncounterOutcome outcome) => outcome switch
+    {
+        ExpeditionEncounterOutcome.FullSuccess => 0.05,
+        ExpeditionEncounterOutcome.PartialSuccess => 0.15,
+        _ => 0.35,
+    };
+
+    /// <summary>Per-member consequences read off a fight that was actually watched.</summary>
+    private static IReadOnlyList<ExpeditionMemberResult> FromSession(
+        CombatSession session,
+        CombatBalanceConfig? balance)
+    {
+        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
         var techniqueCounts = new Dictionary<string, int>();
         foreach (CombatLogEntry entry in session.Log)
         {

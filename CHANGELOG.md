@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Un encuentro que nadie mira ya cuesta algo
+
+**2026-08-19** · expediciones · 1859 pruebas superadas
+
+Sólo la ruta autoral tiene combate observable. Todas las demás salidas resolvían su
+encuentro de forma abstracta, y sin sesión no había estado por miembro: un grupo podía
+encontrarse con algo, salir peor parado y **volver intacto y sin haber aprendido nada**.
+«El peligro crece con la profundidad» no tenía consecuencia fuera de una sola ruta — el
+mismo argumento que ya justificaba que una pelea abstracta cueste ticks.
+
+Ahora, sin sesión, las consecuencias se derivan del resultado: peor resultado, más peaje,
+y ninguno cero. Un grupo que se encuentra con algo vuelve tocado y con lo aprendido del
+arma que llevaba.
+
+La parte delicada era no curar a nadie por descuido. El peaje se expresa como
+**proporción de lo que el grupo tenía**, no como un valor absoluto que ese código no puede
+calcular, y aplicar un resultado **nunca sube** la salud: curar es trabajo del refugio y
+tiene su propio camino. Sin esa regla, la proporción escalada sobre el máximo del
+ciudadano le habría devuelto salud al que salió herido.
+
+Las heridas siguen sin reportarse por ahí, a propósito: un contratiempo ya pasa por
+`WoundRules.CanCityCarryWound`, que pregunta si la ciudad puede tratar una herida antes de
+registrarla. Una segunda fuente sin ese guardián heriría a un fundador que nadie puede
+cuidar.
+
+El bucle no se movió: 20 semillas, 60 salidas cada una, 1,49 sitios entre los que elegir.
+
 ## El panel de expediciones deja de ser un párrafo
 
 **2026-08-19** · presentación · 1857 pruebas superadas

@@ -535,7 +535,8 @@ public sealed class CityWorld
     private void ApplyExpeditionConsequences(Expedition expedition)
     {
         _combatSessions.TryGetValue(expedition.Id, out CombatSession? session);
-        IReadOnlyList<ExpeditionMemberResult> members = ExpeditionConsequences.For(session);
+        IReadOnlyList<ExpeditionMemberResult> members =
+            ExpeditionConsequences.For(expedition, session, _citizens);
         if (members.Count > 0)
         {
             var party = new List<Citizen>(expedition.MemberIds.Count);

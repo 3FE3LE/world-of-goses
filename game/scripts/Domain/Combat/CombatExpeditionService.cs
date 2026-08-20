@@ -236,6 +236,14 @@ public sealed class CombatExpeditionService
             double remainingHealth = member.MaxHealth <= 0
                 ? 0
                 : persistentMaxHealth * Math.Clamp(member.RemainingHealth / member.MaxHealth, 0, 1);
+            // Coming home from an expedition never heals anyone. The ratio is scaled onto
+            // the citizen's own maximum, and an unwatched fight reports its toll as a
+            // share of what the party had rather than an absolute nobody measured — so
+            // without this the two together could hand a wounded founder health back.
+            // Treatment is the shelter's job and goes through its own path.
+            double healthOnDeparture =
+                citizen.CurrentHealthAndCondition.CurrentHealth ?? persistentMaxHealth;
+            remainingHealth = Math.Min(remainingHealth, healthOnDeparture);
             ConditionFactorBreakdown condition = CombatConditionFactor.Derive(
                 remainingHealth,
                 persistentMaxHealth,

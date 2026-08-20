@@ -36,7 +36,18 @@ no: `ExpeditionMemberResult` describe lo que una salida le hizo a una persona,
 `ExpeditionConsequences` lo deriva de la sesión que el mundo ya construyó, y
 `CombatExpeditionService.ApplyResult` es quien lo escribe — el único que escribe
 sobre un `Citizen`, que antes era verdad de nadie porque el mundo también escribía
-salud por su cuenta. `ExpeditionRoute` y `ExpeditionRouteProfile` se conservan como
+salud por su cuenta.
+
+**Un encuentro que nadie mira también cuesta.** Sólo la ruta autoral tiene combate
+observable, así que hasta hace poco cualquier otra salida se encontraba con algo, salía
+peor parada y volvía intacta. Ahora, sin sesión, las consecuencias se derivan del
+**resultado**: peor resultado, más peaje, y ninguno cero. Se expresa como **proporción de
+lo que el grupo tenía**, nunca como un absoluto que este código no puede calcular, y
+aplicar un resultado **nunca sube** la salud de nadie — curar es trabajo del refugio y
+tiene su propio camino. Las heridas no se reportan por ahí: un contratiempo ya pasa por
+`WoundRules.CanCityCarryWound`, que pregunta si la ciudad puede tratar una herida antes
+de registrarla, y una segunda fuente sin ese guardián heriría a un fundador que nadie
+puede cuidar. `ExpeditionRoute` y `ExpeditionRouteProfile` se conservan como
 datos sin llamador: son la semilla del sistema de rutas con bifurcaciones.
 
 El panel de depuración **observa**: lee expediciones activas y las últimas
