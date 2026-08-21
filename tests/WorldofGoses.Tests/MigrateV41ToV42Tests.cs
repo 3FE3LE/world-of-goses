@@ -50,8 +50,12 @@ public sealed class MigrateV41ToV42Tests
         });
 
         WorldSave migrated = WorldPersistence.MigrateV41ToV42(v41);
-
         Assert.Equal(42, migrated.Version);
+
+        // Chain the remainder through MigrateToCurrent rather than naming each step:
+        // this test is about the v41 → v42 conversion, and the chain only exists so the
+        // result reaches a version Validate will accept.
+        migrated = WorldPersistence.MigrateToCurrent(migrated);
         Assert.Equal(WorldSave.CurrentVersion, migrated.Version);
         Assert.Null(expedition.SupplyResource);
         Assert.Equal(0, expedition.SupplyAmount);

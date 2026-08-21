@@ -1528,10 +1528,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -2458,6 +2458,9 @@ msgstr ""
 msgid "ui.expedition.objective_summary"
 msgstr ""
 
+msgid "ui.expedition.objective_summary_distant"
+msgstr ""
+
 msgid "ui.expedition.objective.food"
 msgstr ""
 
@@ -3211,10 +3214,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
 msgid "Wood remains"

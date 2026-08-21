@@ -101,11 +101,11 @@ public sealed class ExpeditionDepthCalibrationTests
         }
         report.AppendLine();
 
-        report.AppendLine("Shape 2 - an objective that only exists out there (the projection)");
+        report.AppendLine("Shape 2 - the source is out there, and now it is the rule");
         report.AppendLine("------------------------------------------------------------------");
-        report.AppendLine("Same seven units, but the resource is not found before the given depth.");
-        report.AppendLine("One ration, orders to press on. A row that turns for supplies is a");
-        report.AppendLine("depth today's reservation cannot fund.");
+        report.AppendLine("Same seven units, but the source is not found before the given depth -");
+        report.AppendLine("which is what a discovered source now records (#81). A row that turns");
+        report.AppendLine("for supplies is a depth the provisions carried cannot fund.");
         report.AppendLine();
         report.AppendLine("  beyond  depth      of axis  stretch  finds  fights  sites  ate    turned for");
         foreach (double fraction in new[] { 0.0, 0.10, 0.25, 0.50, 0.75, 1.0 })

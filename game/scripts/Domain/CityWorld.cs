@@ -332,7 +332,10 @@ public sealed class CityWorld
         }
 
         var id = new ExpeditionId(_nextExpeditionId++);
-        ExpeditionObjective objective = ObjectiveFor(request, carryCapacity);
+        ExpeditionObjective objective = ObjectiveFor(
+            request,
+            carryCapacity,
+            resourceOpportunity?.DistancePx ?? 0);
         // Provisions, never a requirement. A party shoulders the share of the larder
         // it can carry, and a city with an empty store still sends its people out —
         // whether someone can walk through the gate is a fact about them, not about
@@ -3577,10 +3580,18 @@ public sealed class CityWorld
                 index * ExpeditionExplorationConfig.Default.StretchPx);
             switch (held)
             {
-                case ExpeditionStretchOutcome.Find:
+                case ExpeditionStretchOutcome.Find
+                    when expedition.Objective.CountsAsFindAt(
+                        index * ExpeditionExplorationConfig.Default.StretchPx):
                     // Picked up in passing: a find costs no time, because walking
                     // past something and bending down for it is the same walk.
                     expedition.RecordFind(1);
+                    break;
+                case ExpeditionStretchOutcome.Find:
+                    // Something, but not this. The source is further out, so the road
+                    // up to it holds nothing for this errand — which is what makes the
+                    // party keep walking into the deep end of the curves instead of
+                    // filling its bag by the gate.
                     break;
                 case ExpeditionStretchOutcome.Discovery:
                     TryRevealResourceOpportunity(expedition, index);
@@ -3633,6 +3644,11 @@ public sealed class CityWorld
         int available = AvailableMaterialOpportunityCount();
         if (available >= ExpeditionExplorationConfig.Default.MaximumAvailableOpportunities)
         {
+            // Counted, not swallowed. Now that a deep sortie walks the far end of the
+            // discovery curve it can meet more sources in one road than the city may
+            // hold, and a bound that drops them silently reads as a rate that never
+            // rose. The report says how many the road offered and nobody could take.
+            _metrics.RecordOpportunityMissedForLackOfRoom();
             return;
         }
 
@@ -3648,7 +3664,16 @@ public sealed class CityWorld
             if (existing.Value >= nextId) nextId = existing.Value + 1;
         }
         var id = new ResourceOpportunityId(nextId);
-        if (!_resourceOpportunities.TryAdd(id, new ResourceOpportunity(id, kind))) return;
+        // The source keeps the place it was found in. A sortie sent against it walks
+        // out here before it can work it, so recognition pushes the frontier outward
+        // instead of handing out another errand next door.
+        double distancePx = stretchIndex * ExpeditionExplorationConfig.Default.StretchPx;
+        if (!_resourceOpportunities.TryAdd(
+                id,
+                new ResourceOpportunity(id, kind, distancePx: distancePx)))
+        {
+            return;
+        }
 
         _metrics.RecordOpportunityDiscovered();
         _log.Record(
@@ -3681,7 +3706,10 @@ public sealed class CityWorld
     /// (DEC-0022): its purpose is a story beat at a known place.
     /// </para>
     /// </remarks>
-    private static ExpeditionObjective ObjectiveFor(ExpeditionRequest request, int carryCapacity)
+    private static ExpeditionObjective ObjectiveFor(
+        ExpeditionRequest request,
+        int carryCapacity,
+        double sourceDistancePx)
     {
         double outboundLengthPx =
             Math.Max(1, request.DurationTicks / 2.0) * CityTravel.WalkPixelsPerTick;
@@ -3696,7 +3724,11 @@ public sealed class CityWorld
                     // for two would keep walking outward for six it can never deliver.
                     carryCapacity > 0
                         ? Math.Min(request.Reward.Amount, carryCapacity)
-                        : request.Reward.Amount)
+                        : request.Reward.Amount,
+                    // Where the source is. Still not a ceiling: the party walks until
+                    // it has its amount, and what this says is only that the near
+                    // country does not hold it.
+                    sourceDistancePx)
                 : ExpeditionObjective.Waypoint(outboundLengthPx);
     }
 

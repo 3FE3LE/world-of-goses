@@ -78,6 +78,13 @@ public sealed class ExpeditionSave
     public int ObjectiveAmount { get; set; }
 
     /// <summary>
+    /// How far out the source of a gathering objective is: the road closer in than this
+    /// holds nothing for that errand. Zero before v43, and zero for a source in near
+    /// country.
+    /// </summary>
+    public double ObjectiveFoundBeyondPx { get; set; }
+
+    /// <summary>
     /// How much of the objective's resource the party is carrying, and the last
     /// stretch of road already diced. The pair is what makes a reopened save meet
     /// the road it was already on instead of a fresh one.

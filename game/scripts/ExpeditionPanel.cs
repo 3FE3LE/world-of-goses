@@ -612,11 +612,23 @@ public partial class ExpeditionPanel : Control
                 // store anything: the party shoulders what food there is and brings
                 // back what it did not eat. What it can afford is a question about
                 // how long it stays out, and the road is where that is answered.
-                : UiText.Format(
-                    "ui.expedition.objective_summary",
-                    objectiveAmount,
-                    ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
-                    selected.CarryCapacity);
+                //
+                // A source out in the country says so, because that is the decision:
+                // the road up to it holds nothing for this errand, and everything past
+                // the near country is more dangerous and more worth walking. A near
+                // source says nothing — there is no distance to warn about.
+                : selected.DistanceMetres > 0
+                    ? UiText.Format(
+                        "ui.expedition.objective_summary_distant",
+                        objectiveAmount,
+                        ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
+                        selected.CarryCapacity,
+                        selected.DistanceMetres)
+                    : UiText.Format(
+                        "ui.expedition.objective_summary",
+                        objectiveAmount,
+                        ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
+                        selected.CarryCapacity);
     }
 
     private void ConfigureObjectiveButton(

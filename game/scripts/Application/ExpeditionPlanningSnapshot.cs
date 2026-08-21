@@ -34,9 +34,18 @@ public sealed record ExpeditionPlanningSnapshot(
         int MaximumReturn,
         int CarryCapacity,
         string DisplayName,
-        bool AccessUnlocked)
+        bool AccessUnlocked,
+        double DistancePx = 0)
     {
         public ResourceType? RewardResource => Reward.Resource;
+
+        /// <summary>
+        /// How far out the source is, in the same unit the rail card shows depth in.
+        /// Zero is near country, and reads as such: the player is told a distance only
+        /// when there is one to walk.
+        /// </summary>
+        public int DistanceMetres =>
+            (int)System.Math.Round(DistancePx / CityTravel.WalkPixelsPerTick);
         /// <summary>
         /// Room for something is enough. It used to ask for <c>MinimumReturn</c> — the
         /// worst of three planned outcomes — which stopped meaning anything when a
@@ -75,7 +84,8 @@ public sealed record ExpeditionPlanningSnapshot(
                 definition.DisplayName,
                 opportunity.Kind == ResourceOpportunityKind.SpiritTrailSearch
                     ? spiritTrailUnlocked
-                    : unlocked));
+                    : unlocked,
+                opportunity.DistancePx));
         }
         return new ExpeditionPlanningSnapshot(unlocked, spiritTrailUnlocked, capacity, opportunities);
     }

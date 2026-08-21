@@ -573,7 +573,8 @@ internal static class WorldSaveApplier
                     state,
                     opportunity.ReservedByExpeditionId is int expeditionId
                         ? new ExpeditionId(expeditionId)
-                        : null));
+                        : null,
+                    Math.Max(0, opportunity.DistancePx)));
         }
 
         world._expeditions.Clear();
@@ -850,6 +851,9 @@ internal static class WorldSaveApplier
         {
             return null;
         }
-        return ExpeditionObjective.Gather(resource, expedition.ObjectiveAmount);
+        return ExpeditionObjective.Gather(
+            resource,
+            expedition.ObjectiveAmount,
+            Math.Max(0, expedition.ObjectiveFoundBeyondPx));
     }
 }

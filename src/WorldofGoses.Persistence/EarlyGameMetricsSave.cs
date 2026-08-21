@@ -59,6 +59,9 @@ public sealed class EarlyGameMetricsSave
     /// <inheritdoc cref="SortiesMeasured"/>
     public int OpportunitiesExhausted { get; set; }
 
+    /// <inheritdoc cref="OpportunitiesExhausted"/>
+    public int OpportunitiesMissedForRoom { get; set; }
+
     /// <summary>Cumulative units gathered, keyed by <see cref="ResourceType"/> name.</summary>
     public Dictionary<string, int> Gathered { get; set; } = new();
 

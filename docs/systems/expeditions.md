@@ -206,12 +206,33 @@ un enemigo o nada, y *nada* es el caso más frecuente.
 - Los números viven en `ExpeditionExplorationConfig` y son **provisionales**. Lo
   que fija el diseño es la forma, no los valores.
 
-**Nunca se queda la ciudad sin ningún sitio al que ir** (`DEC-0031`). La tirada del
-camino abre fuentes a un ritmo deliberadamente por debajo de una por salida, así que la
-reserva de sitios **tiende a bajar**; y el grupo que gasta la última fuente material
-vuelve sabiendo dónde hay otra. El suelo es explícito, no probabilístico. Juntas, las
-dos reglas dan la forma que el pilar quiere: casi siempre un sitio donde ir, a veces
-dos, ninguno nunca. **La profundidad compra la elección, no la supervivencia.**
+### Una fuente tiene sitio
+
+Lo que se encuentra caminando **se queda donde se encontró** (`ResourceOpportunity.DistancePx`),
+y una salida enviada a esa fuente tiene que llegar hasta ahí: el camino más cerca no
+tiene nada *para ese recado* (`ExpeditionObjective.FoundBeyondPx`). No es un techo —el
+grupo sigue andando hasta tener su cantidad y sigue sin máximo—, es que la comarca
+cercana no lo tiene.
+
+Es lo único que hace la profundidad **observable** (`DEC-0035`, #81). Un objetivo acotado
+sólo por una cantidad termina en torno a un décimo del eje sea cual sea el eje —cerca de
+la ciudad el hallazgo es más probable, la bolsa se llena antes, y las dos cosas se
+cancelan—, así que los extremos profundos de las tres curvas eran inalcanzables en la
+práctica. Las dos fuentes con las que empieza la ciudad están a distancia cero, que es la
+verdad: son el suelo junto a la puerta. La apertura no cambia.
+
+Y el reconocimiento se vuelve acumulativo: la primera fuente que abre el camino queda a
+la profundidad a la que se encontró, la salida que va a trabajarla gasta su camino allí
+—donde la curva de descubrimiento es más empinada— y lo que encuentra queda más lejos
+todavía. La frontera se empuja sola.
+
+**Nunca se queda la ciudad sin ningún sitio al que ir** (`DEC-0031`). El grupo que gasta
+la última fuente material vuelve sabiendo dónde hay otra: el suelo es explícito, no
+probabilístico. **La profundidad compra la elección, no la supervivencia** — y ahora
+compra más de la que compraba: medido sobre veinte semillas, las fuentes abiertas por
+salida pasaron de 0,675 a 1,014 y los sitios disponibles al despachar de 1,49 a 2,88,
+contra un tope de cuatro. Que eso sea demasiada elección es una decisión de balance, y se
+lee del informe (`MeasureHowManySortiesACityGets`), no de esta frase.
 
 No es un respawn: nada repone una fuente gastada; el suelo **revela** otra, tan
 agotable como la que sustituye y con su propio viaje que pagar, y la crónica la registra

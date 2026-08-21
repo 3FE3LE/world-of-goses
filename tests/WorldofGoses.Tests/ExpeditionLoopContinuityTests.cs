@@ -343,9 +343,16 @@ public sealed class ExpeditionLoopContinuityTests
         (int sorties, _, _, double meanChoices) = RunToExhaustion(startingOffsetTicks: 1777);
 
         Assert.Equal(60, sorties);
-        // And it stays scarce rather than becoming a list: usually one place to go,
-        // sometimes two. Depth buys the choice, not the survival.
-        Assert.InRange(meanChoices, 1.0, 3.0);
+        // And the choice stays bounded rather than becoming a list nobody could work
+        // through. Depth buys the choice, not the survival — and it now buys more of it
+        // than it used to: a source keeps the place it was found at (#81), so a sortie
+        // sent out to one spends its road in the deep end of the discovery curve. The
+        // measured mean moved from 1.49 to 2.88 against a cap of four, with sources
+        // opened per sortie at 1.014 — the city replaces what it spends, which is the
+        // quantity being tuned. Whether that is too much choice is a balance decision
+        // and belongs to whoever reads `MeasureHowManySortiesACityGets`; what this
+        // guards is that the cap, not luck, is what bounds it.
+        Assert.InRange(meanChoices, 1.0, 3.5);
     }
 
     /// <summary>

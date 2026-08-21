@@ -397,6 +397,49 @@ would be beaten once and never again. A roll on the road is the same mechanism t
 rest of exploration already uses, it never stalls, and it is deterministic from the
 expedition seed and the stretch index like everything else.
 
+## DEC-0035 — A source has a place, and that is what makes depth observable
+
+**Accepted** 2026-08-20 · expeditions, city
+
+A resource opportunity records the distance it was found at
+(`ResourceOpportunity.DistancePx`), and a gathering objective demands it
+(`ExpeditionObjective.FoundBeyondPx`): closer in than the source, the road holds nothing
+for that errand. It is not a ceiling and not a waypoint — the party still walks until it
+has its amount, and there is still no maximum distance (DEC-0028). What the distance says
+is that the near country does not hold this.
+
+*Why the shape and not the numbers.* Measured, an objective bounded only by an amount
+ends at about a tenth of the depth axis **whatever the axis is**: near the city finds are
+likelier, the bag fills sooner, and the two cancel. Shortening the axis from six times the
+authored route to one moved sources opened per sortie from 0.675 to 0.692 — nothing. So
+`FindChanceWhenDeep`, `EncounterChanceWhenDeep` and `DiscoveryChanceWhenDeep` were
+unreachable in practice and *«danger and reward grow with depth»* was built and could not
+be seen. Moving a far value that nothing reaches does nothing; moving a near one flattens
+the design instead of fixing it.
+
+*Why the source's own place, rather than a depth per resource type.* Recognition already
+opens sources by walking (DEC-0029), so the depth is a fact the world already produces:
+where the party was standing when it found it. A table of "wood is near, stone is far"
+would have been a second authority to keep in step with the biome the game does not have
+yet, and it would have made every instance of a resource equally far. This way the frontier
+walks itself outward — the sortie sent to a source found at a tenth of the axis spends its
+road out there, where the discovery curve is steeper, and what it finds sits deeper still.
+The city's two starting sources are at zero, which is the truth about them, so the opening
+is untouched.
+
+*Measured, over twenty seeds.* Mean depth per sortie 10% → **20.3%** of the axis. Sources
+opened per sortie 0.675 → **1.014**: the city now replaces what it spends. Available
+choices at dispatch 1.49 → **2.88** against a cap of four, which is the one number that
+moved further than the pillar's prose describes ("usually one place to go, sometimes two").
+The loop still runs sixty sorties on every seed, so nothing starves; whether 2.88 is too
+much choice is a balance decision and the far-end chances are, for the first time,
+reachable enough for tuning them to mean something. The cap that bounds it no longer bites
+in silence: `OpportunitiesMissedForRoom` counts the sources a full list had to refuse.
+
+*What it does not do.* It does not touch the chances, the cap, or the objective's amount.
+The amount is still `min(FullReturn, free store room)` — the store still has a say in how
+deep a sortie goes, which is its own defect and its own issue.
+
 A discovery reveals another instance of a resource the city already works, not a new
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.

@@ -16,6 +16,47 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una fuente tiene sitio, y por fin la profundidad se ve
+
+**2026-08-20** · expediciones · esquema 42 → 43 · 1885 pruebas superadas
+
+«Peligro y recompensa crecen con la profundidad» estaba construido y **no se
+observaba**. La causa no eran las cifras: un objetivo acotado sólo por una cantidad
+termina en torno a un décimo del eje sea cual sea el eje —cerca de la ciudad el hallazgo
+es más probable, la bolsa se llena antes, y las dos cosas se cancelan—, así que los
+extremos profundos de las tres curvas eran inalcanzables. Medido: acortar el eje de seis
+veces la ruta autoral a una vez movió las fuentes abiertas por salida de 0,675 a 0,692.
+Nada.
+
+Ahora **lo que se encuentra caminando se queda donde se encontró**, y una salida enviada
+a esa fuente tiene que llegar hasta allí: el camino más cerca no tiene nada para ese
+recado. No es un techo — el grupo sigue andando hasta tener su cantidad y sigue sin
+máximo.
+
+Lo que un jugador puede ver ahora y antes no:
+
+- **La profundidad paga.** Media por salida: 10 % → **20,3 %** del eje. Con la fuente
+  más allá del 50 % del eje, una salida llega al 56 % con 14 peleas y abre 4,9 sitios;
+  antes ninguna salida pasaba del 12 % por mucho que se movieran las cifras.
+- **El reconocimiento es acumulativo.** La primera fuente que abre el camino queda a la
+  profundidad donde se encontró; la salida que va a trabajarla gasta su camino allí, y lo
+  que encuentra queda más lejos todavía. La frontera se empuja sola.
+- **El menú lo dice.** Una fuente que está en el campo declara a cuántos metros, y que
+  más cerca no hay. Una fuente cercana no dice nada, porque no hay distancia que avisar.
+
+Las dos fuentes con las que empieza la ciudad están a distancia cero — son el suelo junto
+a la puerta — así que la apertura no cambia.
+
+Lo que se movió más de lo que el pilar describe, y conviene decirlo: los sitios
+disponibles al despachar pasaron de 1,49 a **2,88** contra un tope de cuatro, y las
+fuentes abiertas por salida de 0,675 a **1,014**, o sea que la ciudad ya reemplaza lo que
+gasta. El bucle sigue dando 60 salidas en las veinte semillas, así que nadie se queda sin
+sitio; si eso es demasiada elección es una decisión de balance, y los extremos lejanos de
+las curvas son por primera vez alcanzables como para que tocarlos signifique algo. El tope
+además dejó de morder en silencio: el informe cuenta las fuentes que una lista llena tuvo
+que rechazar.
+
+
 ## La comida se come por jornada, y salir no cuesta nada
 
 **2026-08-20** · expediciones, ciudad · esquema 41 → 42 · 1876 pruebas superadas

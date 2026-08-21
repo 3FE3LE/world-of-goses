@@ -362,6 +362,7 @@ public static class WorldPersistence
                 Kind = ResourceOpportunityKindSaveIds.ToId(opportunity.Kind),
                 State = ResourceOpportunityStateSaveIds.ToId(opportunity.State),
                 ReservedByExpeditionId = opportunity.ReservedByExpeditionId?.Value,
+                DistancePx = opportunity.DistancePx,
             });
         }
 
@@ -400,6 +401,7 @@ public static class WorldPersistence
                     ? ResourceTypeSaveIds.ToId(objectiveResource)
                     : null,
                 ObjectiveAmount = expedition.Objective.Amount,
+                ObjectiveFoundBeyondPx = expedition.Objective.FoundBeyondPx,
                 CollectedAmount = expedition.CollectedAmount,
                 LastRolledStretchIndex = expedition.LastRolledStretchIndex,
                 MemberTicksAway = expedition.MemberTicksAway,
@@ -482,6 +484,7 @@ public static class WorldPersistence
             DeliveredTotal = metrics.DeliveredTotal,
             OpportunitiesDiscovered = metrics.OpportunitiesDiscovered,
             OpportunitiesExhausted = metrics.OpportunitiesExhausted,
+            OpportunitiesMissedForRoom = metrics.OpportunitiesMissedForRoom,
         };
         foreach (KeyValuePair<ResourceType, int> entry in metrics.Gathered)
         {
@@ -539,7 +542,8 @@ public static class WorldPersistence
             save.OpportunitiesDiscovered,
             save.OpportunitiesExhausted,
             gathered,
-            consumed);
+            consumed,
+            save.OpportunitiesMissedForRoom);
     }
 
     internal static CitizenProfileSave CaptureProfile(CitizenProfile profile)
@@ -2247,6 +2251,7 @@ public static class WorldPersistence
                 39 => MigrateV39ToV40(save),
                 40 => MigrateV40ToV41(save),
                 41 => MigrateV41ToV42(save),
+                42 => MigrateV42ToV43(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3388,6 +3393,36 @@ public static class WorldPersistence
     /// happened once (<c>DEC-0018</c>). An older save that still carries the property on
     /// disk simply has it ignored on read.
     /// </remarks>
+    /// <summary>
+    /// v42 → v43. A source has a place, and a gathering objective demands it.
+    /// </summary>
+    /// <remarks>
+    /// Every source a v42 city knew about is near country, and that is not a compromise:
+    /// the two it starts with are the ground by the gate, and a discovered one had no
+    /// place to record because nothing recorded one. Zero is therefore the truth for all
+    /// of them, and an in-flight party keeps gathering exactly where it already was.
+    /// Back-filling a plausible depth would move sources the player has already seen.
+    /// </remarks>
+    public static WorldSave MigrateV42ToV43(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 42)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV42ToV43 expects version 42 but found {save.Version}.");
+        }
+        foreach (ResourceOpportunitySave opportunity in save.ResourceOpportunities)
+        {
+            opportunity.DistancePx = 0;
+        }
+        foreach (ExpeditionSave expedition in save.Expeditions)
+        {
+            expedition.ObjectiveFoundBeyondPx = 0;
+        }
+        save.Version = 43;
+        return save;
+    }
+
     /// <summary>
     /// v41 → v42. Food is charged by the jornada, so an expedition carries provisions
     /// instead of meeting a supply requirement.

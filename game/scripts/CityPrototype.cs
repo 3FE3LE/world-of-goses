@@ -448,6 +448,11 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-idle-cache-ready":
+                // The owed fixture: sorties unlocked and sources untouched, which is the
+                // only state in which the material objective summary renders at all.
+                ShowFreshExpeditionPlanningForVisualRegression(finishTheCache: true);
+                break;
             case "expedition-idle-fresh":
                 // The live slot has spent every source it started with, so the panel there
                 // can only ever show "this finite opportunity is used up" — which meant the
@@ -2142,11 +2147,19 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// Opens the planning panel on a hermetic city with untouched opportunities, so the
     /// objective summary can be reviewed instead of the depleted-source message.
     /// </summary>
-    private void ShowFreshExpeditionPlanningForVisualRegression()
+    private void ShowFreshExpeditionPlanningForVisualRegression(
+        bool finishTheCache = false)
     {
         // The night is driven to dawn because it is what builds the Campfire and the
         // Cache: without them the panel answers "finish those first" and the summary is
         // still not what a reviewer sees.
+        //
+        // Except the night stops at the Campfire, so it never was: three capture passes
+        // in a row recorded the material objective summary as unobserved because both
+        // material objectives stay disabled without the Cache. `finishTheCache` is that
+        // owed fixture — the module is authorised and its progress seeded, the same seam
+        // the night itself uses, rather than a founder working a multi-day site inside a
+        // screenshot.
         CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
         CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
         var fixture = new CityWorld();
@@ -2162,9 +2175,49 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         fixture.SeedStartingForests();
         fixture.SeedStartingOpportunities();
         if (!DriveFirstNightToDawnForVisualFixture(fixture)) return;
+        if (finishTheCache && !FinishFoundingSiteModuleForVisualFixture(
+                fixture,
+                FoundingSiteModule.Cache))
+        {
+            return;
+        }
         controller.SeedFixtureWorld(fixture);
         OpenAndValidateExpeditionPanel(
             GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// Finishes one founding-site module in a fixture world by paying for it and
+    /// seeding its progress, which is what the first night already does for its own
+    /// modules.
+    /// </summary>
+    private static bool FinishFoundingSiteModuleForVisualFixture(
+        CityWorld world,
+        FoundingSiteModule module)
+    {
+        ConstructionProject? project = world.Projects.Values.FirstOrDefault(
+            candidate => candidate.Kind == ConstructionKind.FoundingSite);
+        if (project is null)
+        {
+            GD.PushError("Planning fixture has no founding site to extend.");
+            return false;
+        }
+        foreach (RecipeInput input in FoundingSiteRules.InputsFor(module))
+        {
+            world.Resources.DepositToCityInventory(input.Resource, input.Amount);
+        }
+        ConstructionAuthorizationResult authorization =
+            world.TryAuthorizeFoundingSiteModule(project.Id, module);
+        if (!authorization.IsSuccess)
+        {
+            GD.PushError($"Planning fixture could not authorise {module}: {authorization.Outcome}.");
+            return false;
+        }
+        project.SeedProgressForFixture(project.RequiredWork);
+        world.AdvanceWorldTick();
+        if (world.HasFoundingSiteModule(module)) return true;
+        GD.PushError($"Planning fixture seeded {module} and it did not complete.");
+        return false;
     }
 
     private void ShowExpeditionForVisualRegression(ExpeditionFixtureState state)

@@ -825,6 +825,9 @@ msgstr "Libera espacio en el Almacén para al menos el retorno mínimo."
 msgid "ui.expedition.objective_summary"
 msgstr "Va a por {0} de {1}, y puede traer {2} de vuelta."
 
+msgid "ui.expedition.objective_summary_distant"
+msgstr "Va a por {0} de {1}, y puede traer {2} de vuelta. La fuente está a {3} m: más cerca no hay."
+
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No requiere provisiones. Sigue el rastro del espíritu hasta su objetivo."
 
