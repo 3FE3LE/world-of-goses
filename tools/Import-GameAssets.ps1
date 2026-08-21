@@ -60,28 +60,18 @@ $promotedRelative = @(
 
 $failures = [System.Collections.Generic.List[string]]::new()
 
-# Godot resolution — explicit argument, $GODOT env var the setup
-# action exports, the repo's documented local install path, then PATH.
-# An importer that silently does nothing because it could not find the
-# engine is worse than no importer, so an unresolvable engine is a
-# failure, never a skip.
-$candidates = @(
-    $GodotPath,
-    $env:GODOT,
-    "C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe"
-) | Where-Object { $_ }
-
-$resolvedGodot = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $resolvedGodot) {
-    $onPath = Get-Command "godot" -ErrorAction SilentlyContinue
-    if ($onPath) { $resolvedGodot = $onPath.Source }
+# Godot resolution lives in tools/Get-GodotPath.ps1 for the whole
+# repository, so upgrading the editor cannot silently invalidate a path
+# baked in here. An importer that silently does nothing because it could
+# not find the engine is worse than no importer, so an unresolvable
+# engine is a failure, never a skip.
+try {
+    $GodotPath = & (Join-Path $PSScriptRoot "Get-GodotPath.ps1") -GodotPath $GodotPath
 }
-if (-not $resolvedGodot) {
-    Write-Error ("FAILED: no Godot binary found. Tried: " +
-        (($candidates + "godot (PATH)") -join ", "))
+catch {
+    Write-Error "FAILED: $($_.Exception.Message)"
     exit 1
 }
-$GodotPath = $resolvedGodot
 if (-not (Test-Path -LiteralPath $projectFile)) {
     Write-Error "FAILED: project.godot not found at $projectFile"
     exit 1

@@ -54,7 +54,7 @@ public sealed class FirstCitizenOnTheRoadTests
         Assert.True(met.Amount > 0, "someone met on the road was met somewhere.");
 
         // And the answer is still the player's.
-        Assert.Equal(1, world.Citizens.Count);
+        Assert.Single(world.Citizens);
         Assert.True(world.TryAcceptPendingProspect().IsSuccess);
         Assert.Equal(2, world.Citizens.Count);
     }
@@ -74,14 +74,14 @@ public sealed class FirstCitizenOnTheRoadTests
         // Declined: the prospect is gone and the city is still alone.
         Assert.True(world.TryDeclinePendingProspect());
         Assert.Null(world.PendingProspect);
-        Assert.Equal(1, world.Citizens.Count);
+        Assert.Single(world.Citizens);
 
         RunSorties(world, count: 6);
 
         Assert.Null(world.PendingProspect);
         Assert.Equal(metAt, world.FirstCitizenMetAtTick);
         Assert.Single(
-            world.Log.Events.Where(evt => evt.Kind == WorldEventKind.CitizenMetOnTheRoad));
+            world.Log.Events, evt => evt.Kind == WorldEventKind.CitizenMetOnTheRoad);
     }
 
     /// <summary>

@@ -37,7 +37,8 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    # Optional. tools/Get-GodotPath.ps1 resolves the newest installed build
+    # when this is empty, and falls through a path that no longer exists.
     [string]$GodotPath,
 
     [Parameter(Mandatory = $true)]
@@ -53,7 +54,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $projectPath = Resolve-Path (Join-Path $PSScriptRoot "..\game")
-$resolvedGodot = Resolve-Path -LiteralPath $GodotPath
+$resolvedGodot = Resolve-Path -LiteralPath (& (Join-Path $PSScriptRoot "Get-GodotPath.ps1") -GodotPath $GodotPath)
 $resolvedOutput = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $resolvedOutput | Out-Null
 

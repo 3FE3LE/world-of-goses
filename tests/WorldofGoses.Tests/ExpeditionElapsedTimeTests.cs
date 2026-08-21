@@ -57,8 +57,8 @@ public class ExpeditionElapsedTimeTests
         Expedition expedition = world.Expeditions[expeditionId];
 
         ExpeditionTimeEvent encounter = Assert.Single(
-            expedition.TimeEvents.Where(
-                entry => entry.Kind == ExpeditionTimeEventKind.Encounter));
+            expedition.TimeEvents,
+            entry => entry.Kind == ExpeditionTimeEventKind.Encounter);
         Assert.True(encounter.Ticks > 0, "an encounter that took no time is not an encounter");
         Assert.Equal(estimated, expedition.DispatchEstimateTick);
         Assert.Equal(encounter.Ticks, expedition.EstimateDeltaTicks);

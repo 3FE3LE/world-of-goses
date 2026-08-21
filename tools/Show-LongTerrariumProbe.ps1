@@ -3,7 +3,7 @@ param(
     [int]$Rows = 8,
     [ValidateSet(3, 9)]
     [int]$Columns = 9,
-    [string]$GodotPath = "C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe"
+    [string]$GodotPath = (& (Join-Path $PSScriptRoot "Get-GodotPath.ps1"))
 )
 
 $ErrorActionPreference = "Stop"

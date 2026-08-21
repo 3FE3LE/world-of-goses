@@ -16,6 +16,35 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El editor sube a 4.7.2, y la CI deja de estar roja antes de existir
+
+**2026-08-21** · herramientas, integración continua · esquema 44 (sin cambios) · 1906 pruebas superadas
+
+Actualizar el editor a **Godot 4.7.2** rompió en silencio casi todo lo que lanza el motor.
+Nueve sitios llevaban la versión metida en el nombre del fichero: cuatro herramientas
+(`New-SessionSnapshot`, `Test-GodotBoot`, `Import-GameAssets`, `Show-LongTerrariumProbe`),
+cuatro comandos documentados en `visual-regression.md`, y el pin de la CI. Ninguno podía
+avisar de nada: apuntaban a un `.exe` que ya no existía.
+
+Ahora la resolución vive en **un solo sitio**, `tools/Get-GodotPath.ps1` — argumento
+explícito, `$env:GODOT` (la variable que exporta la acción de CI), la build instalada más
+nueva bajo `C:\Tools\Godot`, y `godot` en el PATH. Compara versiones parseadas y no
+cadenas, porque un orden alfabético pone 4.7.10 antes que 4.7.2, y busca sin recursión para
+que la copia de respaldo guardada en un subdirectorio no gane la comparación. Una ruta que
+ya no existe **cae al candidato siguiente** en vez de morir, así que la próxima
+actualización del editor no será un cambio de nueve ficheros: no será ninguno.
+
+Y por el camino, algo peor: **la CI estaba roja y no había forma de verlo**. El gate compila
+con `-warnaserror`, el `.sln` de `game/` incluye el proyecto de pruebas, así que cuatro
+advertencias xUnit de los tests de ayer eran cuatro *errores* en CI. Nada se había empujado,
+así que el pipeline nunca corrió y nadie se enteró. El check que documenta el contrato
+—`dotnet build` a secas— es más débil que el gate, y esa diferencia es exactamente por qué
+no se veía desde local.
+
+Medido con 4.7.2: build 0 errores y 0 advertencias con `-warnaserror`, 1906/1906, arranque
+headless limpio, contexto de agentes 486/486, catálogos 1110/345.
+
+
 ## El primer vecino llega andando
 
 **2026-08-21** · ciudadanos, expediciones · esquema 43 → 44 · 1906 pruebas superadas
@@ -43,6 +72,14 @@ una persona que nadie quería esperaba para siempre — y como un prospecto pend
 al siguiente, ignorar a uno **congelaba la población de la ciudad** para el resto de la
 partida. Ahora hay «Dejarle seguir camino», la crónica lo registra, y el hito no vuelve a
 dispararse: quien dice no, dice no.
+
+**Verificado con un click de verdad**, un día después y con el escritorio tranquilo: el pase
+de ayer dejó a deber la pulsación porque el arnés se negó tres veces a traer la ventana al
+frente. Ahora está disparada en 1280×720 y 1920×1080 — el prospecto desaparece, el botón de
+rechazo desaparece con él, «Reclutar ciudadano» cae a deshabilitado porque ya no hay a quién
+reclutar, la población se queda en 1/5, y la crónica firma el recibo: «Rovan siguió su
+camino». Esa línea es la parte que una prueba de dominio no puede dar, porque demuestra que
+la pulsación llegó al botón y no a un ancestro que filtra el input.
 
 Ir **a buscar** gente sigue necesitando consistorial —no se manda por alguien sin tener
 dónde recibirlo—, pero encontrar a alguien en un camino andado por piedra no es una

@@ -57,11 +57,15 @@ restore the defect.
 
 ## Capture command
 
-Run from the repository root with Godot 4.7.1 .NET:
+Run from the repository root. The engine binary is resolved by
+`tools/Get-GodotPath.ps1` — the newest `Godot_v*-stable_mono_win64.exe` under
+`C:\Tools\Godot`, or `$env:GODOT` in CI. Pass `-GodotPath` only to pin a
+specific build; a path that no longer exists falls through to the newest one
+rather than failing, which is what an editor upgrade used to do to every
+command on this page.
 
 ```powershell
 pwsh ./tools/Capture-VisualMatrix.ps1 `
-  -GodotPath C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe `
   -OutputDirectory $env:TEMP\world-of-goses-visual `
   -StateName macro-current
 ```
@@ -72,7 +76,6 @@ balloon:
 
 ```powershell
 pwsh ./tools/Capture-VisualMatrix.ps1 `
-  -GodotPath C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe `
   -OutputDirectory $env:TEMP\world-of-goses-visual `
   -StateName firstnight-advanced `
   -VisualFixture firstnight-manifested `
@@ -90,7 +93,6 @@ PowerShell preserves the string array:
 
 ```powershell
 & ./tools/Capture-VisualMatrix.ps1 `
-  -GodotPath C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe `
   -OutputDirectory $env:TEMP\world-of-goses-visual `
   -StateName construction-underway `
   -NormalizedClicks @('0.247,0.102', '0.57,0.75')
@@ -133,7 +135,6 @@ failure:
 
 ```powershell
 pwsh ./tools/Capture-TypographySpecimen.ps1 `
-  -GodotPath C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe `
   -OutputDirectory $env:TEMP\world-of-goses-typography
 ```
 
@@ -418,6 +419,7 @@ path to its domain effect. Open a GitHub issue for any failed state.
 | 2026-08-20 | `expedition-summary` (new) | 1280×720, 1920×1080 | Pass, closes #59. The return summary, from a real sortie the fixture dispatches and walks to its end rather than a composed example: *«Búsqueda de madera caída / Volvió con lo que fue a buscar / 8 de 8 · 368 m andados · 2 horas 44 minutos»*, then the road — «Estimado al partir: 1 hora 12 minutos / Encuentro: +8 minutos / Encuentro: +8 minutos / Buscarlo: +1 hora 16 minutos / Tardó: 2 horas 44 minutos (+1 hora 32 minutos)» — then who came back: «Aster — sin heridas, 85 % de vida». Two things the capture caught that code review would not. The first pass rendered **nothing**: `SeedFixtureWorld` installs a fixture through Capture/ApplyTo and a finished sortie's description is deliberately not persisted, so the round trip dropped it; the fixture now reads the snapshot before seeding. The second pass rendered a list that **did not add up** — two encounters accounting for sixteen minutes of a ninety-two minute delay — which is why the search itself is now a named line instead of an unexplained remainder. Manifest: `%TEMP%\wog-summary-visual`. |
 | 2026-08-20 | `expedition-two-parties` (new) | 1280×720, 1920×1080 | Pass, closes #84. Two parties out at once — impossible before, because a journey in flight hid the whole preparation surface. The rail reads `EXPEDICIONES · 2`, and the panel's status line names both, localized: *«En marcha: Recolección de comida cercana, Búsqueda de madera caída»*. Two defects the capture paid for and review would not have. The first render **overflowed a 720p viewport** at both ends — the title was cut and `Cerrar` fell off the bottom — because the active block and the preparation surface both wanted full height; the panel now gives the full block only when it was opened *about* a party (the rail's details button) and otherwise says in one line who is out, which is also the truer division of labour: the panel prepares, the rail watches. The second was **untranslated**: the also-out line printed the route's raw display name, so a Spanish panel read "Fallen Wood Search" — a route's name is a msgid and has to go through the catalogue like the active title does. Known tightness, not a regression: with two parties out the roster scroll is squeezed to about two rows; it scrolls and is legible, and a crowded modal is its own question. Manifest: `%TEMP%\wog-two-parties`. |
 | 2026-08-21 | `prospect-waiting` (new) | 1280×720, 1920×1080 | Pass for the state the accept/decline pair exists for and no capture had: *«Rovan espera una respuesta»* over the roster, with **Reclutar ciudadano** enabled and **Dejarle seguir camino** beside it. Three things had to be fixed to see it at all, and each was hiding the state rather than being cosmetic: the presentation fixture helper re-authorised a founding-site module the authored night had already built (refused as `PrerequisitesNotMet`, so the fixture bailed before opening anything); `MigrantPanel.ShowForVisualRegression` **accepted the prospect on the way in**, which is why every roster capture for months showed a citizen and never a decision; and the recruit button was enabled with nobody waiting, offering an action against no one. **Not verified with a real click:** the harness refused three times to bring the window to the foreground (`could not bring the Godot window to the foreground`, the guard from this document's own note), so the decline button was never actually pressed. The action itself is covered by a domain test — the prospect goes, the chronicle records it, and the milestone does not fire again — but the click path is owed a pass on a quiet desktop. Manifest: `%TEMP%\wog-prospect`. |
+| 2026-08-21 | `prospect-waiting` → decline | 1280×720, 1920×1080 | Pass, and it discharges the click the row above owed. The desktop was quiet: both resolutions settled at their requested size on the first attempt, no foreground refusal and no `960x480`. A real click at `0.499,0.830` pressed **Dejarle seguir camino**, and every consequence is on the frame — the *«Rovan espera una respuesta»* line is gone, the decline button is gone with it (it is bound to a waiting prospect, so its absence is the state), **Reclutar ciudadano** has fallen to disabled because there is no longer anyone to recruit, population holds at `1/5`, and the rail steps `REGISTRO · 3` → `· 4` for *«Rovan siguió su camino · Día 1 · 00:02»*. That chronicle line is the part a domain test cannot give: it proves the press reached the button rather than a Stop-filtered ancestor, and that the refusal reached the world. Frame budget note, not a claim: 1920×1080 spiked once to 63.3 ms in the fixture's first frames, the startup spike this document already records, so this pass makes no performance claim either. Manifest: `prospect-declined-*` under the session scratch directory. |
 
 Two harness defects were fixed on the way to that row and are worth keeping on their own. `Capture-TypographySpecimen.ps1` never passed `--windowed` and passed the scene path after it rather than before; and `TypographySpecimen` shot on a fixed frame count, so on a 2560×1440 desktop it silently wrote a 2560×1440 image into a file named `1280x720`. It now pins its own window through `DisplayServer` — the same thing `VisualRegressionHarness.ApplyCaptureWindowSize` does, and for the reason already documented there — and waits in elapsed seconds rather than frames, because this scene renders thousands of frames per second and a frame budget that looked like ten seconds expired in a fraction of one.
 
