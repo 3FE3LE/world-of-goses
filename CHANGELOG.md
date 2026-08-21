@@ -16,6 +16,36 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Dos partidas fuera a la vez, y un salto offline que ya no se come el camino
+
+**2026-08-20** · expediciones · 1898 pruebas superadas
+
+La ciudad no podía tener dos expediciones en marcha. No por diseño: un `foreach` en
+`StartExpedition` rechazaba cualquier despacho si había una activa, y el panel escondía
+**toda** la superficie de preparación mientras alguien estuviera fuera. Con salidas de una
+tarde eso no se notaba; desde que una salida profunda puede estar fuera varias jornadas,
+significaba que la mitad exterior del juego se apagaba durante días.
+
+Ahora hay un solo sistema de expediciones que sostiene tantos viajes como gente haya para
+mandar. Lo que acota no es un cerrojo de ciudad, es lo que ya acotaba: quien está fuera es
+un compromiso exclusivo —nadie va en dos partidas— y una fuente la reserva la partida que
+va a trabajarla —dos partidas no pueden trabajar la misma—. El cerrojo no añadía nada a
+ninguna de las dos.
+
+Lo que un jugador puede hacer ahora y antes no: **preparar y despachar una segunda salida
+mientras la primera camina**. El menú lo dice en una línea («En marcha: Recolección de
+comida cercana, Búsqueda de madera caída») y el riel las lista con su tarjeta cada una.
+
+**Y un defecto de determinismo que este cambio destapó.** El lote offline pedía a cada
+expedición cuántos ticks faltan para su próxima frontera y **descartaba los ceros** con un
+`Where(remaining => remaining > 0)`. Pero cero no significa «no tengo frontera», significa
+«párate aquí»: un grupo justo en el borde del tramo que acaba de cruzar, o en una pelea
+abstracta que vence este mismo tick. Medido con dos partidas en marcha, la sesión viva
+andaba una de ellas 512 px mientras la puesta al día andaba **7.680** — porque tras el
+primer borde saltaba todos los tramos siguientes en vez de tirarlos. El patrón correcto ya
+estaba dos líneas más abajo, para los viajes de ciudadanos.
+
+
 ## Al volver, la expedición se cuenta
 
 **2026-08-20** · expediciones, presentación · 1892 pruebas superadas

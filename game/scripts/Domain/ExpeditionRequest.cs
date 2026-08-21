@@ -98,7 +98,6 @@ public enum ExpeditionStartOutcome
     MemberUnavailable = 3,
     InvalidRequest = 4,
     MissingSupplies = 5,
-    AlreadyActive = 6,
     TownHallUnavailable = 7,
     DuplicateMember = 8,
     MemberNotHero = 9,

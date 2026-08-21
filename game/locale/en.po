@@ -3217,3 +3217,6 @@ msgstr "{0} — unhurt, {1}% health"
 
 msgid "ui.expedition_summary.event.search"
 msgstr "Searching for it"
+
+msgid "ui.expedition.also_out"
+msgstr "Out now: {0}"

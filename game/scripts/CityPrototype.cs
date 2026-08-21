@@ -448,6 +448,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-two-parties":
+                ShowTwoActiveExpeditionsForVisualRegression();
+                break;
             case "expedition-summary":
                 ShowExpeditionSummaryForVisualRegression();
                 break;
@@ -2212,6 +2215,66 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         {
             return;
         }
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// Two parties out at once, which the city could not do at all until #84: a journey
+    /// in flight used to hide the whole preparation surface, so a deep sortie switched
+    /// the outer half of the game off for as long as it lasted.
+    /// </summary>
+    private void ShowTwoActiveExpeditionsForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.TryConsume(
+            ResourceType.Food,
+            fixture.Resources.Total(ResourceType.Food));
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 2);
+
+        // A second person who can be sent. The founder alone could never have shown this.
+        Citizen companion = new(
+            new CitizenId(42),
+            "Vela",
+            appearanceSeed: 4242,
+            NewFounderProfile(LineageId.Eirune));
+        fixture.RegisterCitizen(companion);
+        if (!fixture.TryIncorporateHero(companion.Id).IsSuccess)
+        {
+            GD.PushError("Two-party fixture could not incorporate a second hero.");
+            return;
+        }
+        foreach (ResourceOpportunityKind kind in new[]
+        {
+            ResourceOpportunityKind.NearbyFoodForage,
+            ResourceOpportunityKind.FallenWoodSearch,
+        })
+        {
+            ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+                candidate => candidate.Kind == kind
+                    && candidate.State == ResourceOpportunityState.Available);
+            Citizen? free = fixture.Citizens.Values.FirstOrDefault(
+                citizen => citizen.CanJoinExpedition);
+            if (source is null || free is null)
+            {
+                GD.PushError($"Two-party fixture ran out of {(source is null ? "sources" : "people")}.");
+                return;
+            }
+            ExpeditionStartResult started = fixture.StartResourceExpedition(
+                source.Id,
+                new[] { free.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess)
+            {
+                GD.PushError($"Two-party fixture could not dispatch: {started.Outcome}.");
+                return;
+            }
+        }
+        for (int spent = 0; spent < 40; spent++) fixture.AdvanceWorldTick();
+
         controller.SeedFixtureWorld(fixture);
         OpenAndValidateExpeditionPanel(
             GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));

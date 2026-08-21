@@ -1531,10 +1531,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1633,10 +1633,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
 msgid "Strength"
@@ -2471,6 +2471,9 @@ msgid "ui.expedition.active_posture"
 msgstr ""
 
 msgid "ui.expedition.active_turned_on_supplies"
+msgstr ""
+
+msgid "ui.expedition.also_out"
 msgstr ""
 
 msgid "ui.expedition.begin_treatment"

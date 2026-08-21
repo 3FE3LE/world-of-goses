@@ -280,8 +280,6 @@ public partial class ExpeditionPanel : Control
         // condition of leaving, so there is no dispatch left to refuse over it.
         return result.Outcome switch
         {
-            ExpeditionStartOutcome.AlreadyActive =>
-                UiText.Get("ui.expedition.dispatch_active_hint"),
             ExpeditionStartOutcome.MemberUnavailable =>
                 UiText.Get("ui.expedition.dispatch_member_unavailable"),
             ExpeditionStartOutcome.TownHallUnavailable =>
@@ -374,15 +372,17 @@ public partial class ExpeditionPanel : Control
     {
         ExpeditionPanelState panelState = _controller.GetExpeditionPanelState();
         ExpeditionPlanningSnapshot planning = _controller.GetExpeditionPlanningSnapshot();
-        ExpeditionPanelState.ActiveExpeditionItem? active = panelState.ActiveExpedition;
-        // Honour the requested expedition id even when the panel is in
-        // recovery-fixture mode — that mode suppresses the auto-pick but
-        // the request id is still authoritative when present.
-        if (_requestedExpeditionId is ExpeditionId requested
-            && requested == active?.Id)
+        // The party this panel is talking about: the one the player asked to see, or the
+        // first still out. The rest are named below it, because the panel is where a
+        // sortie is prepared and the rail is where every journey is watched.
+        ExpeditionPanelState.ActiveExpeditionItem? active = null;
+        foreach (ExpeditionPanelState.ActiveExpeditionItem candidate in panelState.ActiveExpeditions)
         {
-            // No-op: keep the active one we already picked.
+            if (_requestedExpeditionId is ExpeditionId wanted && candidate.Id != wanted) continue;
+            active = candidate;
+            break;
         }
+        active ??= panelState.ActiveExpeditions.Count > 0 ? panelState.ActiveExpeditions[0] : null;
         PresentedExpeditionId = active?.Id;
 
         // Selection only matters while there is no active expedition to
@@ -408,7 +408,11 @@ public partial class ExpeditionPanel : Control
             }
         }
 
-        bool showTeamPicker = active is null;
+        // Always. A party already out used to hide the whole preparation surface, so the
+        // city could not even look at a second sortie until the first came home — which
+        // once a deep journey lasted jornadas meant the outer half of the game went dark
+        // for days (#84). What stops a dispatch now is having nobody who can go.
+        const bool showTeamPicker = true;
         _teamHeader.Visible = showTeamPicker;
         _teamScroll.Visible = showTeamPicker;
         _retreatHeader.Visible = showTeamPicker;
@@ -423,7 +427,10 @@ public partial class ExpeditionPanel : Control
 
         ExpeditionPlanningSnapshot.OpportunityItem? selectedOpportunity =
             planning.Opportunities.FirstOrDefault(item => item.Id == _selectedOpportunityId);
-        bool canChooseTeam = active is null && _selectedMemberIds.Count > 0;
+        // A party already out no longer stops another leaving: the city can hold as many
+        // journeys as it has people to send (#84). What still stops a dispatch is having
+        // nobody selected who can go.
+        bool canChooseTeam = _selectedMemberIds.Count > 0;
         bool canDispatch = canChooseTeam
             && planning.ResourceSortiesUnlocked
             && selectedOpportunity is { CanDispatch: true };
@@ -433,10 +440,7 @@ public partial class ExpeditionPanel : Control
         // is broken. The status label above already tells them about the
         // active expedition; this hint covers the most common silent
         // failure (no eligible member selected).
-        _dispatchButton.TooltipText = UiText.Get(
-            active is null
-                ? "ui.expedition.dispatch_no_member_hint"
-                : "ui.expedition.dispatch_active_hint");
+        _dispatchButton.TooltipText = UiText.Get("ui.expedition.dispatch_no_member_hint");
         _prospectButton.Disabled = !canChooseTeam
             || !panelState.HasTownHall
             || panelState.HasPendingProspect;
@@ -452,19 +456,45 @@ public partial class ExpeditionPanel : Control
         // posture, phase, and a sentence about territory the player could do nothing with
         // — and showed none of the model the rail card had been projecting for weeks: no
         // objective, no depth, no supply left, no reason for turning back.
-        _statusLabel.Visible = active is null;
-        _activeBlock.Visible = active is not null;
-        if (active is null)
+        // Two surfaces now compete for one modal, so which one gets the room is decided
+        // by what the player came for. Opening the panel *about* a party — the rail's
+        // details button — shows it in full. Opening the panel to prepare shows the
+        // preparation surface and says in one line who is already out, because the rail
+        // is where journeys are watched. Measured: with both blocks at full height the
+        // panel overflowed a 720p viewport at the top and the bottom, and a modal that
+        // runs off the screen hides the dispatch button it exists for.
+        bool detailed = active is not null && _requestedExpeditionId is not null;
+        _activeBlock.Visible = detailed;
+        _statusLabel.Visible = true;
+        _statusLabel.Text = ComposeStatusText(panelState);
+        _statusLabel.TooltipText = string.Empty;
+        if (detailed)
         {
-            _statusLabel.Text = _lastDispatchFailure.Length > 0
-                ? _lastDispatchFailure
-                : UiText.Get("ui.expedition.team_hint");
-            _statusLabel.TooltipText = string.Empty;
+            RefreshActiveBlock(active!, panelState.CurrentTick);
         }
-        else
+    }
+
+    /// <summary>
+    /// The status line: who is already out, then whatever the player needs to know about
+    /// the dispatch they are preparing.
+    /// </summary>
+    /// <remarks>
+    /// The names go through the catalogue exactly like the active block's title. A
+    /// route's display name is a msgid, and printing it raw put "Fallen Wood Search"
+    /// under an otherwise Spanish panel — caught in a capture, not in review.
+    /// </remarks>
+    private string ComposeStatusText(ExpeditionPanelState panelState)
+    {
+        string hint = _lastDispatchFailure.Length > 0
+            ? _lastDispatchFailure
+            : UiText.Get("ui.expedition.team_hint");
+        if (panelState.ActiveExpeditions.Count == 0) return hint;
+        var out_ = new List<string>();
+        foreach (ExpeditionPanelState.ActiveExpeditionItem item in panelState.ActiveExpeditions)
         {
-            RefreshActiveBlock(active, panelState.CurrentTick);
+            out_.Add(UiText.Get(item.DisplayName));
         }
+        return $"{UiText.Format("ui.expedition.also_out", string.Join(", ", out_))}\n{hint}";
     }
 
     /// <summary>

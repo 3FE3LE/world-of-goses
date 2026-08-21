@@ -3370,3 +3370,6 @@ msgstr "{0} — sin heridas, {1}% de vida"
 
 msgid "ui.expedition_summary.event.search"
 msgstr "Buscarlo"
+
+msgid "ui.expedition.also_out"
+msgstr "En marcha: {0}"

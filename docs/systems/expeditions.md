@@ -28,7 +28,13 @@ El jugador la configura; no la pilota.
 | Presentación del camino | `ExpeditionPathRenderer` + `ExpeditionPathComposition` + `ExpeditionPathCamera` |
 | Vista | `ExpeditionLiveView`, `ExpeditionStage`, `ExpeditionRail` |
 
-**Hay un solo sistema de expediciones.** Existió un segundo —dos encuentros, una
+**Hay un solo sistema de expediciones, y sostiene tantos viajes como gente haya para
+mandar.** No hay cerrojo de ciudad: lo que acota es el modelo de compromisos —quien está
+fuera es un compromiso exclusivo, así que nadie va en dos partidas— y la reserva de la
+oportunidad, así que dos partidas no pueden trabajar una misma fuente. El cerrojo que
+había no añadía nada a ninguna de las dos, y en cuanto una salida profunda podía estar
+fuera varias jornadas (`DEC-0034`, `DEC-0035`) significaba que la mitad exterior del juego
+se apagaba durante días. Existió además un segundo sistema —dos encuentros, una
 bifurcación y un resultado por miembro— que sólo alcanzaba el panel de depuración,
 así que los números que un revisor leía los producía una orquestación que ningún
 jugador podía tocar. La forma correcta de aquel modelo sobrevive y la orquestación

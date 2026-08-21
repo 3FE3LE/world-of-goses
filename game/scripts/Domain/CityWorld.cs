@@ -323,14 +323,13 @@ public sealed class CityWorld
         {
             return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
         }
-        foreach (Expedition existing in _expeditions.Values)
-        {
-            if (existing.Status == ExpeditionStatus.Active)
-            {
-                return ExpeditionStartResult.Fail(ExpeditionStartOutcome.AlreadyActive);
-            }
-        }
-
+        // No "one at a time" guard. There is one expedition system and it holds as many
+        // journeys as the city has people to send (#84): what bounds it is the
+        // commitment model — a citizen away is an exclusive commitment, so nobody can be
+        // in two parties — and the opportunity reservation, so two parties cannot work
+        // one source. A city-wide lock added nothing to either, and once a deep sortie
+        // could be out for several jornadas (DEC-0034, DEC-0035) it meant the outer half
+        // of the game switched off for days at a time.
         var id = new ExpeditionId(_nextExpeditionId++);
         ExpeditionObjective objective = ObjectiveFor(
             request,
@@ -5154,12 +5153,22 @@ public sealed class CityWorld
             .DefaultIfEmpty(int.MaxValue)
             .Min();
         tickCount = Math.Min(tickCount, recoveryBoundary);
-        int expeditionBoundary = _expeditions.Values
-            .Where(expedition => expedition.Status == ExpeditionStatus.Active)
-            .Select(ExpeditionTicksUntilNextBoundary)
-            .Where(remaining => remaining > 0)
-            .DefaultIfEmpty(int.MaxValue)
-            .Min();
+        // Zero means "stop here", not "no boundary", so it cannot be filtered out like a
+        // quiescent subsystem's. A party standing on the stretch edge it has just crossed,
+        // or in an abstract fight due to resolve on this very tick, is asking for a
+        // stepped tick — and dropping that answer let the batch swallow the whole
+        // remaining span: measured with two parties in flight, a live session walked one
+        // of them 512 px while the catch-up walked it 7,680, because every stretch after
+        // the first edge was jumped instead of rolled. The travel boundary below already
+        // had this shape; the expeditions did not.
+        int expeditionBoundary = int.MaxValue;
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active) continue;
+            int untilBoundary = ExpeditionTicksUntilNextBoundary(expedition);
+            if (untilBoundary <= 0) return 0;
+            expeditionBoundary = Math.Min(expeditionBoundary, untilBoundary);
+        }
         tickCount = Math.Min(tickCount, expeditionBoundary);
         int cropBoundary = _cultivationSites.Values
             .Where(site => site.State is CultivationPlotState.Sown
