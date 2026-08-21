@@ -794,3 +794,60 @@ is `false` in this environment and the tracked mirror entries are regular
 files, so copies are the committed, portable form. Symlinks in a working tree
 are a local convenience a fresh clone would not reproduce. Mirrors are
 committed, and `Validate-AgentContext.ps1` fails if they drift.
+
+
+## DEC-0037 — One combat, observed or not; watching only adds the player's hand
+
+**Accepted** 2026-08-21 · combat, expeditions, citizens, presentation
+
+Two rules, and they are not preferences:
+
+> **There is no "20 ticks per fight".**
+
+> **The observed fight and the unobserved fight are the same fight. Observing it only
+> adds the possibility of intervening through active abilities.**
+
+**Duration is derived, never assigned.** A fight lasts as long as what happens in it takes
+— health, damage, attacks, cooldowns, states, regeneration, events. `AbstractEncounterTicks`
+is the opposite of that: a flat toll that stands in for a fight nobody modelled, and it
+goes. DPT stays useful as an *estimate of combat capacity*; it must never become a way to
+decide how long a fight lasted. A hundred DPT against a hundred HP does not mean "dies in
+one tick and the encounter ends", because the tick is not the unit the fight is made of.
+
+**One model, including the authored one.** The opening's encounter with the fire spirit uses
+the same model every later fight uses. Today `CityWorld.UsesObservableCombat` admits the
+built model only when the founder walks the Spirit Trail alone, and charges everything else
+the flat toll — measured across twenty seeds and 1200 sorties, that is 4114 fights of which
+none reach the model (`ObservableCombatReachTests`). The gate goes; the authored encounter
+keeps its narrative role and loses its mechanical privilege.
+
+**The fight does not wait.** Basic attacks and automatic behaviour continue, cooldowns
+advance, damage and events land, whether or not anyone is looking. A player who opens the
+view does not switch the system on; they gain the ability to fire **active abilities** in
+real time, whenever a cooldown allows it. Activating one plays its animation immediately,
+and the animation shows the action that actually happened — not a flourish over a resolved
+number. An ability may lengthen or shorten the fight.
+
+**Targeting is a rule, not a click.** Active abilities have no manual target selection.
+The target comes from configurable automatic rules — frontmost enemy, rearmost, melee,
+ranged, and whatever priorities later need — the way a unit's engagement pattern is
+configured, without this becoming a tower defense. What the player does during an expedition
+is fire what is available; what the party attacks is what it was told to prefer.
+
+**Offline and manual are one system with one difference.** Offline the fight runs on the
+normal rules with no player abilities, so it performs worse; that gap is a legitimate
+consequence of nobody being there, not a second combat system. The engineering consequence
+has to be stated, because it is the trap DEC-0036 refused in another costume:
+`CityWorld.TryAdvanceQuiescentTicks` already declines to batch while any session is active,
+so once every encounter opens a session the batcher must be able to *step the real model*
+rather than approximate it. And for a save to replay to the same place, an ability
+activation is an input and has to be recorded as one — same fight plus same inputs, same
+outcome. A fight that resolved one way live and another way on catch-up would be the same
+divergence, however the numbers were reached.
+
+**The founder is authorial, not privileged.** Its only difference is that it was constructed
+deliberately rather than generated. In combat the player sees and directs every citizen the
+same way. Heroism already lives as an accumulated role on `Citizen` and not as a parallel
+person type (DEC-0002's shape), and expedition membership requiring that role is a
+privilege by another name; unwinding it is its own work, tracked as an issue, and must land
+before more gameplay is built on the assumption.

@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Un solo combate, se mire o no
+
+**2026-08-21** · contrato · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+Este incremento no cambia nada que un jugador pueda ver todavía: es `DEC-0037`, y está aquí
+porque el combate construido llevaba meses sin ejecutarse y la alternativa era seguir
+ampliándolo sin conectarlo.
+
+Dos reglas quedan grabadas: **no existe «20 ticks por combate»**, y **el combate observado y
+el no observado son el mismo combate**. La duración se deriva de lo que ocurre —vida, daño,
+ataques, cooldowns, estados, eventos— y nunca se asigna; el DPT vuelve a ser lo que era, una
+estimación de capacidad, no una forma de decidir cuánto duró una pelea. El encuentro autoral
+con el espíritu del fuego usa el mismo modelo que cualquier combate posterior: conserva su
+papel narrativo y pierde el privilegio mecánico.
+
+El combate no espera al jugador. Ataques básicos y cooldowns avanzan mire alguien o no; abrir
+la vista no enciende el sistema, añade **habilidades activas** en tiempo real, disponibles por
+cooldown, con su animación disparada al instante y reflejando la acción real. El objetivo no
+se pincha: sale de reglas configurables —frontal, trasero, melee, ranged— como se configura
+el patrón de una unidad, sin que esto se vuelva un tower defense.
+
+Y el fundador deja de ser especial por decreto: es **autoral, no privilegiado**. Su única
+diferencia es haber sido construido a propósito en vez de generado.
+
+Lo que la decisión deja escrito y cuesta trabajo: el batcher ya se desactiva mientras hay una
+sesión de combate viva, así que con un solo modelo tendrá que **avanzar el modelo real por
+lotes** en vez de aproximarlo —aproximarlo es la divergencia que `DEC-0036` ya había
+rechazado— y una activación de habilidad es una entrada que hay que registrar para que un save
+se rehaga en el mismo sitio. Issues #91 (el combate) y #90 (selección de acciones y
+desacoplar al fundador, que va primero).
+
+
 ## Cuántas peleas vería el combate que ya está construido
 
 **2026-08-21** · combate, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas
