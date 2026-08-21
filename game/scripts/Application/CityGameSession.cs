@@ -702,6 +702,16 @@ public sealed class CityGameSession
 
     public bool HasPendingProspect => _world.PendingProspect is not null;
 
+    /// <summary>Who is waiting for an answer, or null when nobody is.</summary>
+    public string? PendingProspectName => _world.PendingProspect?.Name;
+
+    public bool TryDeclinePendingProspect()
+    {
+        bool declined = _world.TryDeclinePendingProspect();
+        if (declined) MarkDirty();
+        return declined;
+    }
+
     public int CurrentProductionRate(BuildingId buildingId) =>
         _world.CurrentProductionRate(buildingId);
 

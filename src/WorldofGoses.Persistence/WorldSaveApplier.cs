@@ -738,6 +738,7 @@ internal static class WorldSaveApplier
         // the same tick the session that wrote it would have.
         world.RestampTravelDurations();
 
+        world.SetFirstCitizenMetAtTickForRestore(save.FirstCitizenMetAtTick);
         if (save.PendingProspectSeed is int prospectSeed)
         {
             // The profile is regenerated, not stored, so every input the

@@ -27,6 +27,8 @@ public static class WorldEventRetention
         or WorldEventKind.ExpeditionRetreated
         or WorldEventKind.FoodRationShortfall
         or WorldEventKind.ExpeditionRationShortfall
+        or WorldEventKind.CitizenMetOnTheRoad
+        or WorldEventKind.ProspectMovedOn
         or WorldEventKind.ExpeditionEncounterResolved
         or WorldEventKind.ResourceOpportunityDiscovered
         or WorldEventKind.NaturalResourceRegrew

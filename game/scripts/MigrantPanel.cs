@@ -25,6 +25,8 @@ public partial class MigrantPanel : Control
     [Export] public NodePath ControllerPath { get; set; } = "../../../../CityWorldController";
     [Export] public NodePath ModalHostPath { get; set; } = "../ModalHost";
     [Export] public NodePath RecruitButtonPath { get; set; } = "Surface/Margin/Layout/RecruitButton";
+    [Export] public NodePath DeclineButtonPath { get; set; } =
+        "Surface/Margin/Layout/DeclineButton";
     [Export] public NodePath CloseButtonPath { get; set; } = "Surface/Margin/Layout/CloseButton";
     [Export] public NodePath StatusLabelPath { get; set; } = "Surface/Margin/Layout/StatusLabel";
     [Export] public NodePath CitizenListPath { get; set; } = "Surface/Margin/Layout/BodyScroll/Body/CitizenList/Rows";
@@ -33,6 +35,7 @@ public partial class MigrantPanel : Control
     private CityWorldController _controller = null!;
     private ModalHost _modalHost = null!;
     private Button _recruitButton = null!;
+    private Button _declineButton = null!;
     private Button _closeButton = null!;
     private Label _statusLabel = null!;
     private VBoxContainer _citizenList = null!;
@@ -47,12 +50,14 @@ public partial class MigrantPanel : Control
         _controller = GetNode<CityWorldController>(ControllerPath);
         _modalHost = GetNode<ModalHost>(ModalHostPath);
         _recruitButton = GetNode<Button>(RecruitButtonPath);
+        _declineButton = GetNode<Button>(DeclineButtonPath);
         _closeButton = GetNode<Button>(CloseButtonPath);
         _statusLabel = GetNode<Label>(StatusLabelPath);
         _citizenList = GetNode<VBoxContainer>(CitizenListPath);
         _detailLabel = GetNode<Label>(DetailLabelPath);
 
         _recruitButton.Pressed += OnRecruitPressed;
+        _declineButton.Pressed += OnDeclinePressed;
         _closeButton.Pressed += OnClosePressed;
         _controller.CitizensChanged += OnCitizensChanged;
         _controller.BuildingStateChanged += OnWorldStateChanged;
@@ -85,11 +90,14 @@ public partial class MigrantPanel : Control
     }
 
     /// <summary>A12: <c>internal</c> and gated on the harness.</summary>
-    internal void ShowForVisualRegression()
+    internal void ShowForVisualRegression(bool acceptPendingProspect = true)
     {
         if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
         RosterSnapshot roster = _controller.GetRosterSnapshot();
-        if (roster.HeroId.HasValue && roster.CitizenCount < 2)
+        // Accepting on the way in is what the roster captures want, and it is exactly what
+        // hid the waiting state: every fixture answered for the player before the panel was
+        // ever drawn, so the accept/decline pair had never been seen.
+        if (acceptPendingProspect && roster.HeroId.HasValue && roster.CitizenCount < 2)
         {
             _controller.TryAcceptPendingProspect();
         }
@@ -174,6 +182,20 @@ public partial class MigrantPanel : Control
         Refresh();
     }
 
+    /// <summary>
+    /// Says no on the player's behalf. Until this existed the panel could only say yes, so
+    /// a person nobody wanted stood in the camp for ever — and because a waiting prospect
+    /// blocks the next one, ignoring one froze the city's population for good.
+    /// </summary>
+    private void OnDeclinePressed()
+    {
+        if (!_controller.TryDeclinePendingProspect())
+        {
+            Notifier.ShowError(UiText.Get("ui.citizens.nobody_waiting"));
+        }
+        Refresh();
+    }
+
     private void OnClosePressed() => Close();
 
     private void OnCitizensChanged() => Refresh();
@@ -219,17 +241,26 @@ public partial class MigrantPanel : Control
         }
 
         bool hasHero = roster.HeroId.HasValue;
-        _recruitButton.Disabled = !hasHero || roster.IsHousingFull;
+        // Who is standing there, if anyone. A panel that offered "recruit" with nobody
+        // waiting was offering an action against no one.
+        string? waiting = _controller.PendingProspectName();
+        _declineButton.Visible = waiting is not null;
+        _declineButton.Text = UiText.Get("ui.citizens.let_them_move_on");
+        _declineButton.TooltipText = UiText.Get("ui.citizens.let_them_move_on_tooltip");
+        _recruitButton.Disabled = !hasHero || roster.IsHousingFull || waiting is null;
         _recruitButton.TooltipText = !hasHero
             ? UiText.Get("Create a hero first.")
             : roster.IsHousingFull
                 ? UiText.Get("ui.citizens.housing_full")
                 : UiText.Get("ui.citizens.recruit_available");
-        _statusLabel.Text = UiText.Format(
+        string counts = UiText.Format(
             "ui.citizens.count_with_housing",
             roster.CitizenCount,
             migrantCount,
             roster.HousingCapacity);
+        _statusLabel.Text = waiting is null
+            ? counts
+            : $"{UiText.Format("ui.citizens.prospect_waiting", waiting)}\n{counts}";
         RosterSnapshot.RosterEntry? selected = _selectedCitizenId.HasValue
             && entriesById.TryGetValue(_selectedCitizenId.Value, out var found)
             ? found

@@ -16,6 +16,39 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El primer vecino llega andando
+
+**2026-08-21** · ciudadanos, expediciones · esquema 43 → 44 · 1906 pruebas superadas
+
+Hasta ahora la única forma de dejar de ser una ciudad de una persona era **construir una
+institución**: consistorial, que pide seis piedras, que piden una cantera. Medido ayer: la
+cadena funciona, pero una ciudad de uno tenía que levantar un edificio de gobierno antes de
+poder tener a nadie a quien gobernar.
+
+Ahora, cumplidas las salidas que el hito pide, **una salida ordinaria vuelve con alguien**
+(`DEC-0036`, capa 2). Medido: cae en la cuarta salida, el día 2. La crónica dice quién y
+desde cuántos metros vio el fuego, porque llegar a una carpa en medio de la nada hay que
+explicarlo — y lo que se ve es la hoguera.
+
+Dos condiciones que no son burocracia:
+
+- **La hoguera encendida.** Nadie camina hacia una carpa; camina hacia una señal. Es lo que
+  el canon dice de la fogata desde el principio y no se usaba para nada.
+- **Que haya dónde quedarse.** Salió de la primera corrida: el vecino llegaba y no se podía
+  acoger, porque un campamento con hoguera y despensa aloja a cero. Un encuentro que nadie
+  puede aceptar es un callejón sin salida, no una decisión.
+
+Y por fin se puede decir **no**. Faltaba entero: el panel sabía aceptar y nada más, así que
+una persona que nadie quería esperaba para siempre — y como un prospecto pendiente bloquea
+al siguiente, ignorar a uno **congelaba la población de la ciudad** para el resto de la
+partida. Ahora hay «Dejarle seguir camino», la crónica lo registra, y el hito no vuelve a
+dispararse: quien dice no, dice no.
+
+Ir **a buscar** gente sigue necesitando consistorial —no se manda por alguien sin tener
+dónde recibirlo—, pero encontrar a alguien en un camino andado por piedra no es una
+búsqueda.
+
+
 ## Cómo se gana población queda decidido
 
 **2026-08-21** · contrato · 1898 pruebas superadas (sin cambios de comportamiento)

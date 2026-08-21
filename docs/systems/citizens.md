@@ -208,6 +208,18 @@ Ir **a buscar** gente sigue necesitando Casa Consistorial: no se manda por algui
 tener dónde recibirlo. **Encontrarla** en un camino andado por piedra o ramas no es una
 búsqueda y no tiene esa puerta, y por eso el primer Citizen puede llegar mucho antes.
 
+La segunda capa **ya existe**. `PopulationArrivalRules` decide cuándo, y además de las
+salidas pide dos cosas: que la hoguera esté encendida —nadie camina hacia una carpa, camina
+hacia una señal— y que **haya dónde quedarse**, porque un vecino que llega y no se puede
+acoger es un callejón sin salida en vez de una decisión. La puerta que usa no necesita
+consistorial (`CityWorld.TryHostProspectMetOnTheRoad`). Medido: el encuentro cae en la
+cuarta salida, el día 2, y la crónica dice quién y desde cuántos metros vio el fuego.
+
+Y se puede decir **no**. `TryDeclinePendingProspect` faltaba entero: el panel sabía aceptar
+y nada más, así que una persona que nadie quería se quedaba esperando para siempre — y como
+un prospecto pendiente bloquea al siguiente, ignorar a uno congelaba la población de la
+ciudad para el resto de la partida.
+
 Lo que **no** hay todavía: convenciones de nombres por linaje. Los ocho
 documentos de linaje definen gramática visual y sonora pero ninguno dice cómo
 suena un nombre Kovari frente a uno Theryn, así que el repertorio es común a

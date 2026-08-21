@@ -3373,3 +3373,21 @@ msgstr "Buscarlo"
 
 msgid "ui.expedition.also_out"
 msgstr "En marcha: {0}"
+
+msgid "event.citizen_met_on_the_road"
+msgstr "{0} vio la hoguera a {1} m y se acercó"
+
+msgid "event.prospect_moved_on"
+msgstr "{0} siguió su camino"
+
+msgid "ui.citizens.let_them_move_on"
+msgstr "Dejarle seguir camino"
+
+msgid "ui.citizens.let_them_move_on_tooltip"
+msgstr "Decir no. Sigue su camino y el campamento queda libre para encontrar a otra persona."
+
+msgid "ui.citizens.prospect_waiting"
+msgstr "{0} espera una respuesta."
+
+msgid "ui.citizens.nobody_waiting"
+msgstr "No hay nadie esperando una respuesta."

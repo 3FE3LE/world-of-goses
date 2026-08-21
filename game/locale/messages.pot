@@ -469,6 +469,9 @@ msgstr ""
 msgid "event.building_created"
 msgstr ""
 
+msgid "event.citizen_met_on_the_road"
+msgstr ""
+
 msgid "event.crop_harvested"
 msgstr ""
 
@@ -533,6 +536,9 @@ msgid "event.project_progressed"
 msgstr ""
 
 msgid "event.project_resumed"
+msgstr ""
+
+msgid "event.prospect_moved_on"
 msgstr ""
 
 msgid "event.resource_opportunity_discovered"
@@ -766,10 +772,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
 msgid "Forest"
@@ -1633,10 +1639,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"
@@ -1913,6 +1919,18 @@ msgid "ui.citizens.detail"
 msgstr ""
 
 msgid "ui.citizens.housing_full"
+msgstr ""
+
+msgid "ui.citizens.let_them_move_on"
+msgstr ""
+
+msgid "ui.citizens.let_them_move_on_tooltip"
+msgstr ""
+
+msgid "ui.citizens.nobody_waiting"
+msgstr ""
+
+msgid "ui.citizens.prospect_waiting"
 msgstr ""
 
 msgid "ui.citizens.recruit_available"
@@ -3274,10 +3292,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

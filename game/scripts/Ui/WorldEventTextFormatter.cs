@@ -34,6 +34,9 @@ public static class WorldEventTextFormatter
         WorldEventKind.FoodRationShortfall => $"Food ran short: {amount} residents went unfed",
         WorldEventKind.ExpeditionRationShortfall =>
             $"{subjectName} had no food for the day: {amount} rations short",
+        WorldEventKind.CitizenMetOnTheRoad =>
+            $"{subjectName} saw the fire from {amount} m out and walked in",
+        WorldEventKind.ProspectMovedOn => $"{subjectName} moved on",
         WorldEventKind.ExpeditionEncounterResolved =>
             $"{subjectName} encounter: {DescribeEncounterOutcome(amount)}",
         WorldEventKind.WoundSustained => $"{subjectName} returned wounded",
@@ -88,6 +91,13 @@ public static class WorldEventTextFormatter
             "event.expedition_ration_shortfall",
             localizedSubject,
             amount),
+        WorldEventKind.CitizenMetOnTheRoad => UiText.Format(
+            "event.citizen_met_on_the_road",
+            localizedSubject,
+            amount),
+        WorldEventKind.ProspectMovedOn => UiText.Format(
+            "event.prospect_moved_on",
+            localizedSubject),
         WorldEventKind.ExpeditionEncounterResolved => UiText.Format(
             "event.expedition_encounter_resolved", localizedSubject, DescribeEncounterOutcomeLocalized(amount)),
         WorldEventKind.WoundSustained => UiText.Format("event.wound_sustained", localizedSubject),

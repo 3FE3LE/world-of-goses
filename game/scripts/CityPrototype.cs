@@ -633,6 +633,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 GetNode<MigrantPanel>(CityNodePaths.MigrantPanel)
                     .ShowForVisualRegression();
                 break;
+            case "prospect-waiting":
+                ShowProspectWaitingForVisualRegression();
+                break;
             case "migrant-cube":
                 ShowMigrantCubeForVisualRegression();
                 break;
@@ -1411,6 +1414,43 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// <summary>
     /// Builds a city that actually holds a migrant, so the capture can show the
     /// per-citizen cube variation of <c>DEC-0019</c>.
+
+    /// <summary>
+    /// Someone standing in the camp waiting for an answer — the state the accept/decline
+    /// pair exists for, and the one no capture had because every fixture accepted the
+    /// prospect on the way to showing something else.
+    /// </summary>
+    private void ShowProspectWaitingForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        foreach (FoundingSiteModule module in new[]
+        {
+            FoundingSiteModule.Bedroll,
+            FoundingSiteModule.Canopy,
+        })
+        {
+            if (!FinishFoundingSiteModuleForVisualFixture(fixture, module)) return;
+        }
+
+        // Met on the road, which needs no Town Hall (DEC-0036): a camp cannot send for
+        // people but it can meet one.
+        int citySeed = MigrantGenerator.CitySeed(fixture.Hero!);
+        CitizenProfile profile = MigrantGenerator.Profile(citySeed, fixture.CurrentTick, 42);
+        string name = MigrantGenerator.Name(citySeed, fixture.CurrentTick, 42);
+        if (fixture.TryHostProspectMetOnTheRoad(profile, name)
+            != CityWorld.MigrantOutcome.Success)
+        {
+            GD.PushError("Prospect fixture could not host anyone.");
+            return;
+        }
+
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        GetNode<MigrantPanel>(CityNodePaths.MigrantPanel)
+            .ShowForVisualRegression(acceptPendingProspect: false);
+    }
     ///
     /// Hosting a prospect needs a Town Hall and accepting one needs free
     /// housing, and the default fixture world has neither: the first version of
@@ -2401,6 +2441,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         CityWorld world,
         FoundingSiteModule module)
     {
+        // Already there is done: the authored night builds some of these itself, and asking
+        // for one twice is refused as an unmet prerequisite rather than ignored.
+        if (world.HasFoundingSiteModule(module)) return true;
         ConstructionProject? project = world.Projects.Values.FirstOrDefault(
             candidate => candidate.Kind == ConstructionKind.FoundingSite);
         if (project is null)

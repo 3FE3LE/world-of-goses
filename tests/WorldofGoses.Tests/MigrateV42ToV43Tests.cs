@@ -46,6 +46,10 @@ public sealed class MigrateV42ToV43Tests
         WorldSave migrated = WorldPersistence.MigrateV42ToV43(v42);
 
         Assert.Equal(43, migrated.Version);
+
+        // The rest of the chain is not this test's subject; it runs so the result reaches a
+        // version Validate accepts.
+        migrated = WorldPersistence.MigrateToCurrent(migrated);
         Assert.Equal(WorldSave.CurrentVersion, migrated.Version);
         Assert.All(migrated.ResourceOpportunities, o => Assert.Equal(0, o.DistancePx));
         Assert.All(migrated.Expeditions, e => Assert.Equal(0, e.ObjectiveFoundBeyondPx));

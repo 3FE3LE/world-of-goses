@@ -68,6 +68,7 @@ public sealed class WorldSave
     ///   <item><description>v41 — the ConditionFactor stops being persisted. It was stored on the citizen beside the very causes it is derived from — health, stamina and a carried wound — which made it a second authority: nothing recomputed it, so a save written before a derivation rule changed loaded with a factor those causes no longer produce, and that had already happened once (see the v30 note below). It is now derived on demand by <c>CitizenStatisticsService.ConditionFactorFor</c> and stored nowhere, so there is nothing to migrate and nothing to lose; an older save that still carries the property has it ignored. Tiredness is read from stamina rather than from a combat fatigue number, because stamina is the half that persists and recovers, and an expedition's toll is charged against it.</description></item>
     ///   <item><description>v42 — food stops being charged per member-tick and is eaten by the jornada (DEC-0034). An expedition persists the meals it has taken (<c>RationsEaten</c>) because consumption is now an event at the city's own daybreak rather than a fraction derived from <c>MemberTicksAway</c>, and <c>SupplyResource</c>/<c>SupplyAmount</c> are repurposed: they used to name the material a route <em>required</em> to be dispatched at all — a unit of Branches for a food forage, which the consumption code then ate as a ration — and now name the food the party set out carrying. <c>MigrateV41ToV42</c> hands an in-flight party's hold back to the store and clears its reservation: there is no honest way to turn a unit of Branches into provisions, so the party keeps walking on the jornada it already ate at home and turns for the gate at the next daybreak, which is what a party with empty packs does under the new rule.</description></item>
     ///   <item><description>v43 — a source has a place (<c>ResourceOpportunitySave.DistancePx</c>) and a gathering objective demands it (<c>ObjectiveFoundBeyondPx</c>), so the road closer in than the source holds nothing for that errand (#81). The measurement gains the sources a full list had to refuse (<c>OpportunitiesMissedForRoom</c>). <c>MigrateV42ToV43</c> writes zero into both distances, and that is the truth rather than a compromise: the two sources a city starts with are the ground by the gate, and a discovered one had no place to record because nothing recorded one. Back-filling a plausible depth would move sources the player has already been shown.</description></item>
+    ///   <item><description>v44 — the city remembers whether it has already met its first neighbour (<c>FirstCitizenMetAtTick</c>, <c>DEC-0036</c>). A milestone rather than a derived fact: the directed meeting happens once, at the far end of an ordinary errand and with no Town Hall involved, so a save that forgot it would hand out a free neighbour again on every reload. <c>MigrateV43ToV44</c> stamps a city that already holds more than one citizen as met at the tick the save was written — it is plainly past the milestone, and back-dating it to a journey nobody recorded would invent history — and leaves a city still alone at null, which is the truth about it.</description></item>
     /// </list>
     /// <para>
     /// The v30 note above described the combat expression as derived from the
@@ -77,7 +78,7 @@ public sealed class WorldSave
     /// date loads with a different expression than it used to.
     /// </para>
     /// </summary>
-    public const int CurrentVersion = 43;
+    public const int CurrentVersion = 44;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -136,6 +137,14 @@ public sealed class WorldSave
     /// the seed of the first migrant of any city is always 2.
     /// </remarks>
     public int? PendingProspectArrivalTick { get; set; }
+
+    /// <summary>
+    /// When this city met its first neighbour on the road, or null while it still has not
+    /// (schema v44, <c>DEC-0036</c>). A milestone, so it is persisted rather than derived:
+    /// the directed meeting happens once, and a save that forgot it would hand out a second
+    /// free neighbour on every reload.
+    /// </summary>
+    public int? FirstCitizenMetAtTick { get; set; }
 
     /// <summary>
     /// The authored first night (schema v31). Nullable because a world without a

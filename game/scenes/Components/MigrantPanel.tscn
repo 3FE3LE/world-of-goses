@@ -83,6 +83,12 @@ layout_mode = 2
 theme_type_variation = "HudButtonSelected"
 text = "Recruit citizen"
 
+[node name="DeclineButton" type="Button" parent="Surface/Margin/Layout"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_type_variation = "HudButton"
+text = "Let them move on"
+
 [node name="CloseButton" type="Button" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2

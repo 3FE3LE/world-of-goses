@@ -3220,3 +3220,21 @@ msgstr "Searching for it"
 
 msgid "ui.expedition.also_out"
 msgstr "Out now: {0}"
+
+msgid "event.citizen_met_on_the_road"
+msgstr "{0} saw the fire from {1} m out and walked in"
+
+msgid "event.prospect_moved_on"
+msgstr "{0} moved on"
+
+msgid "ui.citizens.let_them_move_on"
+msgstr "Let them move on"
+
+msgid "ui.citizens.let_them_move_on_tooltip"
+msgstr "Say no. They walk on, and the camp is free to meet someone else."
+
+msgid "ui.citizens.prospect_waiting"
+msgstr "{0} is waiting for an answer."
+
+msgid "ui.citizens.nobody_waiting"
+msgstr "Nobody is waiting for an answer."

@@ -899,6 +899,15 @@ public partial class CityWorldController : Node
     /// <summary>True when a Town Hall is awaiting an accepted prospect.</summary>
     public bool HasPendingProspect() => _session.HasPendingProspect;
 
+    public string? PendingProspectName() => _session.PendingProspectName;
+
+    public bool TryDeclinePendingProspect()
+    {
+        bool declined = _session.TryDeclinePendingProspect();
+        if (declined) EmitSignal(SignalName.CitizensChanged);
+        return declined;
+    }
+
     /// <summary>Read-only projection of one Cultivation Site's lifecycle.</summary>
     public CultivationSiteSnapshot? GetCultivationSiteSnapshot(BuildingId siteId) =>
         _session.GetCultivationSiteSnapshot(siteId);

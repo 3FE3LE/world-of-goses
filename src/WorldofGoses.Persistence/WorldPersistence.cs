@@ -76,6 +76,7 @@ public static class WorldPersistence
             PendingProspectSeed = world.PendingProspect?.Seed,
             PendingProspectName = world.PendingProspect?.Name,
             PendingProspectArrivalTick = world.PendingProspect?.ArrivalTick,
+            FirstCitizenMetAtTick = world.FirstCitizenMetAtTick,
         };
         foreach ((ResourceType resource, int amount) in world.Resources.Entries()
             .Where(entry => entry.Location.Kind == ResourceLocationKind.CityInventory)
@@ -2252,6 +2253,7 @@ public static class WorldPersistence
                 40 => MigrateV40ToV41(save),
                 41 => MigrateV41ToV42(save),
                 42 => MigrateV42ToV43(save),
+                43 => MigrateV43ToV44(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3403,6 +3405,29 @@ public static class WorldPersistence
     /// of them, and an in-flight party keeps gathering exactly where it already was.
     /// Back-filling a plausible depth would move sources the player has already seen.
     /// </remarks>
+    /// <summary>
+    /// v43 → v44. The city remembers whether it has already met its first neighbour.
+    /// </summary>
+    /// <remarks>
+    /// A city that already has more than one citizen is plainly past the milestone, so it is
+    /// stamped as met at the tick the save was written — not back-dated to a journey nobody
+    /// recorded. A city still alone has not met anyone, and null is the truth. Writing null
+    /// for everyone would have handed an established city a free neighbour on its next
+    /// sortie.
+    /// </remarks>
+    public static WorldSave MigrateV43ToV44(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 43)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV43ToV44 expects version 43 but found {save.Version}.");
+        }
+        save.FirstCitizenMetAtTick = save.Citizens.Count > 1 ? save.CurrentTick : null;
+        save.Version = 44;
+        return save;
+    }
+
     public static WorldSave MigrateV42ToV43(WorldSave save)
     {
         ArgumentNullException.ThrowIfNull(save);

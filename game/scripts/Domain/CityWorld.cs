@@ -98,6 +98,15 @@ public sealed class CityWorld
     public IReadOnlyDictionary<CitizenId, Citizen> Citizens => _citizens;
     public CitizenProspect? PendingProspect { get; private set; }
     internal void SetPendingProspectForRestore(CitizenProspect? prospect) => PendingProspect = prospect;
+
+    /// <summary>
+    /// When this city met its first neighbour on the road, or null while it still has not.
+    /// A milestone and not a counter: the directed meeting happens once (DEC-0036), and
+    /// whether the player took them in afterwards is their own answer.
+    /// </summary>
+    public int? FirstCitizenMetAtTick { get; private set; }
+
+    internal void SetFirstCitizenMetAtTickForRestore(int? tick) => FirstCitizenMetAtTick = tick;
     public IReadOnlyDictionary<BuildingId, Building> Buildings => _buildings;
     public IReadOnlyDictionary<BuildingId, ConstructionProject> Projects => _projects;
     public IReadOnlyDictionary<BuildingId, CultivationSite> CultivationSites =>
@@ -563,6 +572,60 @@ public sealed class CityWorld
     }
 
     /// <summary>
+    /// The first neighbour, met at the far end of an ordinary errand.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The second layer of the population contract (DEC-0036), and the only one that is
+    /// both deterministic and inside a diced journey. The road decided where the party went
+    /// and how long it took; what this decides is that at the furthest point of that
+    /// particular sortie there was someone — walking back with them, standing in the camp,
+    /// waiting for an answer the player still owns.
+    /// </para>
+    /// <para>
+    /// It needs no Town Hall, which is the whole point: a camp cannot send for people, but
+    /// it can meet one. And it needs the fire to be lit, because nobody walks towards a tent
+    /// in the middle of nowhere — they walk towards a signal.
+    /// </para>
+    /// </remarks>
+    private void TryMeetFirstCitizenOnTheRoad(Expedition expedition)
+    {
+        if (Hero is null) return;
+        if (!PopulationArrivalRules.FirstCitizenIsDue(
+                expedition.Objective.Kind,
+                _metrics.SortiesMeasured,
+                HasFoundingSiteModule(FoundingSiteModule.Campfire),
+                IsFirstNightActive,
+                FirstCitizenMetAtTick.HasValue,
+                PendingProspect is not null,
+                AvailableHousing > 0))
+        {
+            return;
+        }
+
+        int seed = NextCitizenId();
+        int citySeed = MigrantGenerator.CitySeed(Hero);
+        CitizenProfile profile = MigrantGenerator.Profile(citySeed, _tick, seed);
+        string name = MigrantGenerator.Name(citySeed, _tick, seed);
+        if (TryHostExpeditionProspect(profile, name, seed, wentLookingForThem: false)
+            != MigrantOutcome.Success)
+        {
+            return;
+        }
+
+        FirstCitizenMetAtTick = _tick;
+        // Where they were met, in the unit every other distance is shown in. It is the
+        // sortie's own furthest point, because that is where the party turned.
+        double metPx = expedition.TurnaroundPositionX ?? expedition.PositionX;
+        _log.Record(
+            _tick,
+            WorldEventKind.CitizenMetOnTheRoad,
+            WorldEventSubject.Citizen(new CitizenId(seed), name),
+            (int)Math.Round(metPx / CityTravel.WalkPixelsPerTick),
+            expedition.DispatchEventId);
+    }
+
+    /// <summary>
     /// Keeps the last few finished expeditions for the balance surfaces to read.
     /// Bounded and not persisted: it is a description of what just happened, and a
     /// reloaded world re-derives one rather than restoring a stale copy.
@@ -740,6 +803,28 @@ public sealed class CityWorld
     /// when <paramref name="name"/> is null/empty so test fixtures
     /// do not need a separate name source.
     /// </summary>
+    /// <summary>
+    /// Says no. The person walks on, and the camp is free to meet another.
+    /// </summary>
+    /// <remarks>
+    /// Staying is not owed to anyone and neither is taking someone in (DEC-0036), but until
+    /// this existed there was only a yes: a prospect nobody answered sat in
+    /// <see cref="PendingProspect"/> for ever, and because a waiting prospect blocks the
+    /// next one, ignoring one froze the city's population permanently. A refusal is a
+    /// decision; a decision that cannot be made is a bug.
+    /// </remarks>
+    public bool TryDeclinePendingProspect()
+    {
+        if (PendingProspect is null) return false;
+        CitizenProspect leaving = PendingProspect;
+        PendingProspect = null;
+        _log.Record(
+            _tick,
+            WorldEventKind.ProspectMovedOn,
+            WorldEventSubject.Citizen(new CitizenId(leaving.Seed), leaving.Name));
+        return true;
+    }
+
     public MigrantResult TryAcceptPendingProspect()
     {
         if (Hero is null)
@@ -833,10 +918,38 @@ public sealed class CityWorld
         return TryHostExpeditionProspect(profile, name, NextCitizenId());
     }
 
-    private MigrantOutcome TryHostExpeditionProspect(CitizenProfile profile, string name, int seed)
+    /// <summary>
+    /// Someone met on the road is now standing in the camp waiting for an answer.
+    /// </summary>
+    /// <remarks>
+    /// The other door, and the one that needs no Town Hall: a camp cannot send for people
+    /// but it can meet one (DEC-0036). Named after the fiction rather than after the flag it
+    /// passes, because "hosted without the institution" is not what happened — what happened
+    /// is that they walked back with the party.
+    /// </remarks>
+    public MigrantOutcome TryHostProspectMetOnTheRoad(CitizenProfile profile, string name)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return TryHostExpeditionProspect(
+            profile,
+            name,
+            NextCitizenId(),
+            wentLookingForThem: false);
+    }
+
+    private MigrantOutcome TryHostExpeditionProspect(
+        CitizenProfile profile,
+        string name,
+        int seed,
+        bool wentLookingForThem = true)
     {
         if (Hero is null) return MigrantOutcome.InvalidProfile;
-        if (!_buildings.Values.Any(building => building.Kind == BuildingKind.TownHall))
+        // Sending *for* someone needs a Town Hall: a city cannot go and fetch a person
+        // with nowhere to receive them. **Meeting** someone on a road walked for stone is
+        // not a search, and gating it would make the first neighbour wait for an
+        // institution the camp cannot build yet (DEC-0036).
+        if (wentLookingForThem
+            && !_buildings.Values.Any(building => building.Kind == BuildingKind.TownHall))
         {
             return MigrantOutcome.TownHallRequired;
         }
@@ -3205,6 +3318,7 @@ public sealed class CityWorld
             {
                 _resources.Release(reservationId);
             }
+            TryMeetFirstCitizenOnTheRoad(expedition);
             // The encounter always resolves before completion (see
             // AdvanceExpeditionPhases), but a defensively-missing
             // outcome (e.g. a DurationTicks=0 edge no validation should

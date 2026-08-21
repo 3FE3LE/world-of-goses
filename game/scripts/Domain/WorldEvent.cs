@@ -35,6 +35,15 @@ public enum WorldEventKind
     /// home, so the city's wording would have been false about both.
     /// </summary>
     ExpeditionRationShortfall,
+
+    /// <summary>
+    /// The road held someone. Not a resource and not a fight: a person met at the far end
+    /// of an errand, who walked back with the party and is now waiting for an answer.
+    /// </summary>
+    CitizenMetOnTheRoad,
+
+    /// <summary>The camp said no, or said nothing, and the person walked on.</summary>
+    ProspectMovedOn,
     ExpeditionEncounterResolved,
     ExpeditionRetreated,
     WoundSustained,
