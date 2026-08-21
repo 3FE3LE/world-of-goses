@@ -3163,3 +3163,57 @@ msgstr "Quit game"
 
 msgid "ui.pause.quit_tooltip"
 msgstr "Save and close the game. The city keeps running while you are away."
+
+msgid "ui.expedition_summary.road"
+msgstr "The road"
+
+msgid "ui.expedition_summary.party"
+msgstr "Who came back"
+
+msgid "ui.expedition_summary.close"
+msgstr "Close"
+
+msgid "ui.expedition_summary.objective_met"
+msgstr "Home with what it went for."
+
+msgid "ui.expedition_summary.came_home_short"
+msgstr "Home with less than it went for: what comes back is what was picked up."
+
+msgid "ui.expedition_summary.turned_on_supplies"
+msgstr "Turned back: the food would not have lasted the walk home."
+
+msgid "ui.expedition_summary.came_home"
+msgstr "Home."
+
+msgid "ui.expedition_summary.haul"
+msgstr "{0} of {1}"
+
+msgid "ui.expedition_summary.walked"
+msgstr "{0} m walked"
+
+msgid "ui.expedition_summary.estimated"
+msgstr "Projected at dispatch: {0}"
+
+msgid "ui.expedition_summary.moved_by"
+msgstr "{0}: {1}"
+
+msgid "ui.expedition_summary.final"
+msgstr "Actually took: {0} ({1})"
+
+msgid "ui.expedition_summary.event.encounter"
+msgstr "Encounter"
+
+msgid "ui.expedition_summary.event.forced_march"
+msgstr "Forced march"
+
+msgid "ui.expedition_summary.event.clear_road"
+msgstr "Clear road"
+
+msgid "ui.expedition_summary.member_wounded"
+msgstr "{0} — wounded, {1}% health"
+
+msgid "ui.expedition_summary.member_unhurt"
+msgstr "{0} — unhurt, {1}% health"
+
+msgid "ui.expedition_summary.event.search"
+msgstr "Searching for it"

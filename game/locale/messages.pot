@@ -1633,10 +1633,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"
@@ -2405,6 +2405,60 @@ msgid "ui.expedition_rail.view"
 msgstr ""
 
 msgid "ui.expedition_rail.view_tooltip"
+msgstr ""
+
+msgid "ui.expedition_summary.came_home"
+msgstr ""
+
+msgid "ui.expedition_summary.came_home_short"
+msgstr ""
+
+msgid "ui.expedition_summary.close"
+msgstr ""
+
+msgid "ui.expedition_summary.estimated"
+msgstr ""
+
+msgid "ui.expedition_summary.event.clear_road"
+msgstr ""
+
+msgid "ui.expedition_summary.event.encounter"
+msgstr ""
+
+msgid "ui.expedition_summary.event.forced_march"
+msgstr ""
+
+msgid "ui.expedition_summary.event.search"
+msgstr ""
+
+msgid "ui.expedition_summary.final"
+msgstr ""
+
+msgid "ui.expedition_summary.haul"
+msgstr ""
+
+msgid "ui.expedition_summary.member_unhurt"
+msgstr ""
+
+msgid "ui.expedition_summary.member_wounded"
+msgstr ""
+
+msgid "ui.expedition_summary.moved_by"
+msgstr ""
+
+msgid "ui.expedition_summary.objective_met"
+msgstr ""
+
+msgid "ui.expedition_summary.party"
+msgstr ""
+
+msgid "ui.expedition_summary.road"
+msgstr ""
+
+msgid "ui.expedition_summary.turned_on_supplies"
+msgstr ""
+
+msgid "ui.expedition_summary.walked"
 msgstr ""
 
 msgid "ui.expedition.active_objective_gather"
@@ -3217,10 +3271,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
 msgid "Wood remains"

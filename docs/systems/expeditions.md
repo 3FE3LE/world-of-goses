@@ -473,6 +473,25 @@ logra transportarla.
   miembros reales, salud/stamina, posiciones, HP y feedback de
   ataque/skill/impacto/knockback reutilizando `CombatantView`.
 - **`ExpeditionPanel`** conserva la planificación y el despacho.
+- **`ExpeditionSummaryPanel`** cuenta la salida **al volver**, que es lo único que un
+  jugador puede hacer con una expedición que no pilotó: entenderla. Dice por qué está en
+  casa (con lo que fue a buscar, con menos, o porque la comida no habría alcanzado), lo
+  que trajo frente a lo que recogió, el terreno andado, y **el tiempo con sus causas en
+  el orden en que pasaron**: estimado al partir, cada cosa que lo movió, y lo que tardó
+  con su diferencia firmada.
+
+  Dos reglas lo gobiernan. La vista **no calcula ni deduce**: los tiempos, los eventos y
+  la diferencia salen de `ExpeditionSummarySnapshot`, que lee el registro que el dominio
+  escribió mientras el grupo andaba, así que el resumen no puede contar una historia que
+  el viaje no tuvo. Y **la cuenta cuadra**: lo que los eventos cuestan más lo que costó
+  la búsqueda es exactamente la diferencia contra la estimación — medido en una salida
+  real, dos encuentros explicaban dieciséis minutos de un retraso de noventa y dos, y una
+  lista que sólo los enseñara dejaría al lector haciendo una suma que no sale.
+
+  Es el relato de una sesión y no un registro restaurable: la descripción de una salida
+  terminada no se persiste a propósito (`CityWorld.RecordExpeditionResult`), así que una
+  ciudad reabierta no tiene resumen que mostrar. `ExpeditionSummarySnapshotTests` lo fija,
+  para que el día que tenga que sobrevivir sea una decisión y no una sorpresa.
 - Los sprites de expedición son los más detallados del juego; hoy siguen siendo
   provisionales.
 

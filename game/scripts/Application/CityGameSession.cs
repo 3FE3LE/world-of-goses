@@ -624,6 +624,10 @@ public sealed class CityGameSession
     public ExpeditionRailSnapshot GetExpeditionRailSnapshot() =>
         ExpeditionRailSnapshot.From(_world);
 
+    /// <summary>The newest finished sortie, or null when the world remembers none.</summary>
+    public ExpeditionSummarySnapshot? GetLatestExpeditionSummary() =>
+        ExpeditionSummarySnapshot.Latest(_world);
+
     public ExpeditionLiveSnapshot? GetExpeditionLiveSnapshot(ExpeditionId expeditionId) =>
         ExpeditionLiveSnapshot.From(_world, expeditionId);
 

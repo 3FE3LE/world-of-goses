@@ -16,6 +16,50 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Al volver, la expedición se cuenta
+
+**2026-08-20** · expediciones, presentación · 1892 pruebas superadas
+
+Una expedición se configura y se resuelve sola, así que lo único que el jugador puede
+hacer con ella es **entenderla después** — y no había dónde. La crónica decía «regresó
+con +8» y nada más: ni que el camino tardó una hora y media más de lo estimado, ni que
+dos peleas lo frenaron, ni si volvió por hambre o con lo que fue a buscar.
+
+Ahora, al llegar, un resumen dice de un vistazo:
+
+```text
+Búsqueda de madera caída
+Volvió con lo que fue a buscar.
+8 de 8 · 368 m andados · 2 horas 44 minutos
+
+El camino
+Estimado al partir: 1 hora 12 minutos
+Encuentro:            +8 minutos
+Encuentro:            +8 minutos
+Buscarlo:       +1 hora 16 minutos
+Tardó: 2 horas 44 minutos (+1 hora 32 minutos)
+
+Quién volvió
+Aster — sin heridas, 85 % de vida
+```
+
+Dos reglas lo gobiernan, y las dos salieron de mirar la captura y no el código:
+
+- **La vista no calcula ni deduce.** Los tiempos, los eventos y la diferencia los escribió
+  el dominio mientras el grupo andaba, así que el resumen no puede contar una historia que
+  el viaje no tuvo.
+- **La cuenta cuadra.** La primera versión enseñaba dos encuentros de ocho minutos contra
+  un retraso de noventa y dos, y dejaba al lector con una suma que no sale. El resto era la
+  búsqueda en sí —una estimación de recolección se proyecta de las probabilidades del
+  camino, y un grupo que tuvo que andar más para llenar la bolsa llega tarde por una razón
+  que ningún evento va a llevar— y ahora es una línea con nombre.
+
+Y una limitación por escrito: es el relato de una sesión, no un registro restaurable. La
+descripción de una salida terminada no se persiste a propósito, así que una ciudad reabierta
+no tiene resumen que mostrar. Hay una prueba que lo fija, para que el día que deba sobrevivir
+sea una decisión y no una sorpresa.
+
+
 ## El regreso dice por qué, y el hambre del camino no habla como la de la ciudad
 
 **2026-08-20** · expediciones, presentación · 1887 pruebas superadas

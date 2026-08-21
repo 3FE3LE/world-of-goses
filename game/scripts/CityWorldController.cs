@@ -842,6 +842,9 @@ public partial class CityWorldController : Node
     public ExpeditionRailSnapshot GetExpeditionRailSnapshot() =>
         _session.GetExpeditionRailSnapshot();
 
+    public ExpeditionSummarySnapshot? GetLatestExpeditionSummary() =>
+        _session.GetLatestExpeditionSummary();
+
     public ExpeditionLiveSnapshot? GetExpeditionLiveSnapshot(ExpeditionId expeditionId) =>
         _session.GetExpeditionLiveSnapshot(expeditionId);
 

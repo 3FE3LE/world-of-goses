@@ -448,6 +448,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-summary":
+                ShowExpeditionSummaryForVisualRegression();
+                break;
             case "expedition-turned-hungry":
                 ShowHungryReturnForVisualRegression();
                 break;
@@ -2212,6 +2215,61 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         controller.SeedFixtureWorld(fixture);
         OpenAndValidateExpeditionPanel(
             GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// The return summary of a real sortie: dispatched against a real source and walked
+    /// to its end, so the times, the haul and the road are the ones the domain wrote
+    /// rather than a composed example.
+    /// </summary>
+    private void ShowExpeditionSummaryForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 2);
+
+        ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.State == ResourceOpportunityState.Available
+                && candidate.Kind == ResourceOpportunityKind.FallenWoodSearch);
+        if (source is null)
+        {
+            GD.PushError("Summary fixture found no wood source to send anyone to.");
+            return;
+        }
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            source.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Summary fixture could not dispatch: {started.Outcome}.");
+            return;
+        }
+        Expedition expedition = fixture.Expeditions[started.ExpeditionId!.Value];
+        for (int spent = 0; spent < 8_000 && expedition.Status == ExpeditionStatus.Active; spent++)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        if (expedition.Status == ExpeditionStatus.Active)
+        {
+            GD.PushError("Summary fixture ran out of ticks before the party came home.");
+            return;
+        }
+
+        // Read before seeding, and that is not a shortcut: seeding installs the fixture
+        // through Capture/ApplyTo, and a finished sortie's description is deliberately
+        // not persisted (`CityWorld.RecordExpeditionResult`), so the round trip drops it.
+        // The snapshot is a plain record and survives.
+        ExpeditionSummarySnapshot? summary = ExpeditionSummarySnapshot.Latest(fixture);
+        controller.SeedFixtureWorld(fixture);
+        if (summary is null)
+        {
+            GD.PushError("Summary fixture finished a sortie and the world remembers none.");
+            return;
+        }
+        GetNode<ExpeditionSummaryPanel>(CityNodePaths.CenterExpeditionSummaryPanel)
+            .Present(summary);
     }
 
     /// <summary>
