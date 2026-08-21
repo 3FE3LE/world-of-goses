@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Cuántas peleas vería el combate que ya está construido
+
+**2026-08-21** · combate, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+`Domain/Combat` es un modelo completo —técnicas, efectos de estado, catálogo de enemigos,
+estado espacial, factores de condición— y `CityWorld.UsesObservableCombat` sólo lo admite
+cuando **el fundador recorre el Rastro del Espíritu, solo**. Todo lo demás se cobra
+`AbstractEncounterTicks` y no toca una línea de ese modelo. Si eso es el privilegio
+deliberado de un hito autoral o un accidente de la apertura es una decisión de diseño, y no
+se puede argumentar en prosa: depende de cuántas peleas mostraría cada regla.
+
+Medido sobre 20 semillas y 1200 salidas: **4114 peleas, 3,2–3,7 por salida, cero
+alcanzables por la regla vigente.** Con una ciudad de tres la única regla que descarta algo
+es «que el fundador vaya dentro», y baja al 48,6 %.
+
+Dos cosas que el arnés destapó y que no se buscaban:
+
+- **Una ciudad con raciones para dos partidas no puede mandar ni una.** Depositar comida
+  para dos llena la bodega, y una bodega llena es un rechazo de salida
+  (`InsufficientReturnCapacity`): 20 de 20 semillas, al primer despacho. Es la issue #85
+  ocurriendo, no una hipótesis.
+- **Una pareja nunca sale.** En 600 rondas con tres héroes incorporados, la composición fue
+  600 en solitario y **cero en compañía**: 437 veces sólo dos podían salir a la vez, porque
+  quien acaba de volver está herido y la recuperación es una acción manual del jugador. Los
+  cuatro huecos de vanguardia existen; la gente para llenarlos, en la práctica, no.
+
+
 ## El editor sube a 4.7.2, y la CI deja de estar roja antes de existir
 
 **2026-08-21** · herramientas, integración continua · esquema 44 (sin cambios) · 1906 pruebas superadas
