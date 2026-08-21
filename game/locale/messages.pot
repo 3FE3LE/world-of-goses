@@ -499,6 +499,9 @@ msgstr ""
 msgid "event.expedition_failed"
 msgstr ""
 
+msgid "event.expedition_ration_shortfall"
+msgstr ""
+
 msgid "event.expedition_retreated"
 msgstr ""
 
@@ -1528,10 +1531,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1630,10 +1633,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
 msgid "Strength"
@@ -3214,10 +3217,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

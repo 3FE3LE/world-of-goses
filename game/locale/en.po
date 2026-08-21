@@ -1121,6 +1121,9 @@ msgstr "{0} joined the city"
 msgid "event.food_ration_shortfall"
 msgstr "Food ran short: {0} residents went unfed"
 
+msgid "event.expedition_ration_shortfall"
+msgstr "{0} had no food for the day: {1} rations short"
+
 msgid "event.expedition_encounter_resolved"
 msgstr "{0} encounter: {1}"
 

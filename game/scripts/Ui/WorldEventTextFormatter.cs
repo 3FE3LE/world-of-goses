@@ -32,6 +32,8 @@ public static class WorldEventTextFormatter
         WorldEventKind.ExpeditionRetreated => $"{subjectName} retreated and returned",
         WorldEventKind.MigrantArrived => $"{subjectName} joined the city",
         WorldEventKind.FoodRationShortfall => $"Food ran short: {amount} residents went unfed",
+        WorldEventKind.ExpeditionRationShortfall =>
+            $"{subjectName} had no food for the day: {amount} rations short",
         WorldEventKind.ExpeditionEncounterResolved =>
             $"{subjectName} encounter: {DescribeEncounterOutcome(amount)}",
         WorldEventKind.WoundSustained => $"{subjectName} returned wounded",
@@ -82,6 +84,10 @@ public static class WorldEventTextFormatter
         WorldEventKind.ExpeditionRetreated => UiText.Format("event.expedition_retreated", localizedSubject),
         WorldEventKind.MigrantArrived => UiText.Format("event.migrant_arrived", localizedSubject),
         WorldEventKind.FoodRationShortfall => UiText.Format("event.food_ration_shortfall", amount),
+        WorldEventKind.ExpeditionRationShortfall => UiText.Format(
+            "event.expedition_ration_shortfall",
+            localizedSubject,
+            amount),
         WorldEventKind.ExpeditionEncounterResolved => UiText.Format(
             "event.expedition_encounter_resolved", localizedSubject, DescribeEncounterOutcomeLocalized(amount)),
         WorldEventKind.WoundSustained => UiText.Format("event.wound_sustained", localizedSubject),

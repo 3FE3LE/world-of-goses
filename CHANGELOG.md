@@ -16,6 +16,36 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El regreso dice por qué, y el hambre del camino no habla como la de la ciudad
+
+**2026-08-20** · expediciones, presentación · 1887 pruebas superadas
+
+Hoy el camino ganó tres formas de decidir un viaje —la comida por jornada, la jornada
+que no se puede pagar, la fuente que está más lejos de lo que se lleva— y el jugador no
+veía ninguna. Volver con lo que buscabas y volver por hambre se seguían viendo igual.
+
+- **El riel dice el motivo.** `TurnedOnSupplies` estaba proyectado desde #77 con un
+  comentario que decía *«una superficie que muestra un giro tiene que poder decir por
+  qué»*, y sólo lo leía el menú de despacho. La tarjeta del riel —que es donde se mira
+  un viaje— mostraba `Regresando` y nada más. Ahora dice: «Dio la vuelta: la comida no
+  habría alcanzado para volver.»
+- **Un defecto de esta misma tarde, corregido.** Una partida que amanece sin comida en
+  el camino escribía el evento de la **ciudad**: «Escasez de comida: 1 residentes se
+  quedaron sin comer» — falso sobre los residentes, que estaban en casa comiendo, y
+  falso sobre el grupo, que estaba a dos jornadas. Tiene su propio evento y su propio
+  texto.
+- **Y se puede ver.** Fixture nuevo `expedition-turned-hungry`: bodega vacía, salida
+  tarde en el día, y un grupo que gira porque el camino de vuelta más su colchón ya no
+  caben antes del amanecer. Es el estado que la regla de comida existe para producir y
+  del que no había ni una captura.
+
+Medido de paso: el evento de carencia es **difícil de alcanzar a propósito**. Una salida
+de varias jornadas come una ración por amanecer y el juicio la manda a casa **antes** de
+la comida que no podría pagar, así que la última ración es el colchón que la trae y no la
+que se perdió. Eso es la decisión de producto que tomaste, y ahora hay una prueba que la
+fija.
+
+
 ## Una fuente tiene sitio, y por fin la profundidad se ve
 
 **2026-08-20** · expediciones · esquema 42 → 43 · 1885 pruebas superadas

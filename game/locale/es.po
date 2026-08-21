@@ -1117,6 +1117,9 @@ msgstr "{0} se unió a la ciudad"
 msgid "event.food_ration_shortfall"
 msgstr "Escasez de comida: {0} residentes se quedaron sin comer"
 
+msgid "event.expedition_ration_shortfall"
+msgstr "{0} amaneció sin comida en el camino: faltaron {1} raciones"
+
 msgid "event.expedition_encounter_resolved"
 msgstr "{0} encuentro: {1}"
 

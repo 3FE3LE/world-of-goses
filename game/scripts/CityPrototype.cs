@@ -448,6 +448,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-turned-hungry":
+                ShowHungryReturnForVisualRegression();
+                break;
             case "expedition-idle-cache-ready":
                 // The owed fixture: sorties unlocked and sources untouched, which is the
                 // only state in which the material objective summary renders at all.
@@ -2147,6 +2150,31 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// Opens the planning panel on a hermetic city with untouched opportunities, so the
     /// objective summary can be reviewed instead of the depleted-source message.
     /// </summary>
+    /// <summary>
+    /// A city past its first night with the Cache finished, which is the only state in
+    /// which the material objectives are dispatchable at all.
+    /// </summary>
+    private CityWorld? NewCacheReadyPlanningWorld()
+    {
+        CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
+        var fixture = new CityWorld();
+        HeroCreationResult heroResult = fixture.TryCreateHero(new HeroCreationRequest(
+            "Aster",
+            profile,
+            profile.Gender));
+        if (!heroResult.IsSuccess)
+        {
+            GD.PushError($"Planning fixture could not create Founder: {heroResult.Outcome}.");
+            return null;
+        }
+        fixture.SeedStartingForests();
+        fixture.SeedStartingOpportunities();
+        if (!DriveFirstNightToDawnForVisualFixture(fixture)) return null;
+        return FinishFoundingSiteModuleForVisualFixture(fixture, FoundingSiteModule.Cache)
+            ? fixture
+            : null;
+    }
+
     private void ShowFreshExpeditionPlanningForVisualRegression(
         bool finishTheCache = false)
     {
@@ -2179,6 +2207,63 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 fixture,
                 FoundingSiteModule.Cache))
         {
+            return;
+        }
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// A party that turned for home because it had no food for another jornada. The
+    /// state the food rule exists to produce, and the one no capture had: it is built by
+    /// leaving with an empty larder late in the day, which is exactly the risk the rule
+    /// says a player is allowed to run (DEC-0034).
+    /// </summary>
+    private void ShowHungryReturnForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+
+        // Nothing on the shelf, so the party shoulders nothing and owns only the
+        // jornada it left on.
+        fixture.Resources.TryConsume(
+            ResourceType.Food,
+            fixture.Resources.Total(ResourceType.Food));
+        // Late enough in the day that the walk home plus the cushion its orders keep no
+        // longer fits before daybreak.
+        while (GameClock.TickWithinDay(fixture.CurrentTick) != GameClock.WorkdayStartTick - 500)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.State == ResourceOpportunityState.Available
+                && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+        if (source is null)
+        {
+            GD.PushError("Hungry-return fixture found no material source to send anyone to.");
+            return;
+        }
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            source.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Hungry-return fixture could not dispatch: {started.Outcome}.");
+            return;
+        }
+        Expedition expedition = fixture.Expeditions[started.ExpeditionId!.Value];
+        for (int spent = 0; spent < 400 && !expedition.HasTurnedAround; spent++)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        if (expedition.TurnaroundReason != ExpeditionTurnaroundReason.SuppliesLow)
+        {
+            GD.PushError(
+                "Hungry-return fixture wanted a party turned by its food and got "
+                    + $"{expedition.TurnaroundReason}.");
             return;
         }
         controller.SeedFixtureWorld(fixture);

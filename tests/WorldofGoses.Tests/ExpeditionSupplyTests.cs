@@ -183,6 +183,66 @@ public sealed class ExpeditionSupplyTests
     }
 
     /// <summary>
+    /// A journey longer than one jornada eats one ration per member at each daybreak,
+    /// and the judgement turns it for home <em>before</em> it reaches a daybreak it
+    /// cannot pay — so the last ration is the cushion that walks it back rather than the
+    /// meal it starved for. Reaching a jornada unfed is left for the unforeseen.
+    /// </summary>
+    [Fact]
+    public void AMultiJornadaJourneyEatsPerDaybreakAndTurnsBeforeItCannotPay()
+    {
+        CityWorld world = WorldWithFood(8);
+        // A source out past what three jornadas of food can fund. Added directly
+        // because the road opens sources at the depth it happens to reach, and this test
+        // is about the jornada that cannot be paid rather than about finding one.
+        var id = new ResourceOpportunityId(90);
+        world._resourceOpportunities.Add(
+            id,
+            new ResourceOpportunity(
+                id,
+                ResourceOpportunityKind.FallenWoodSearch,
+                distancePx: 500_000));
+
+        while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
+        ExpeditionStartResult started = world.StartResourceExpedition(
+            id,
+            new[] { world.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        Assert.True(started.IsSuccess, started.Outcome.ToString());
+        Expedition expedition = world.Expeditions[started.ExpeditionId!.Value];
+        Assert.Equal(ExpeditionSupplyRules.RationsToCarry(1), expedition.RationsCarried);
+
+        for (int tick = 0; tick < 40_000; tick++)
+        {
+            if (expedition.HasTurnedAround) break;
+            world.AdvanceWorldTick();
+        }
+
+        Assert.Equal(ExpeditionTurnaroundReason.SuppliesLow, expedition.TurnaroundReason);
+        // It was away across daybreaks and it ate for each of them.
+        Assert.True(
+            expedition.RationsEaten >= 2,
+            $"a journey of several jornadas ate {expedition.RationsEaten} rations.");
+        // And it kept the last one: the turn happens before the jornada it could not
+        // feed, which is the whole point of asking the question in time.
+        Assert.True(expedition.RationsRemaining >= 1);
+        Assert.DoesNotContain(
+            world.Log.Events,
+            evt => evt.Kind == WorldEventKind.ExpeditionRationShortfall);
+        // The store is down by exactly the meals taken — no more, and nothing charged
+        // twice: the only citizen this city has is the one out on the road.
+        Assert.Equal(8 - expedition.RationsEaten, world.Resources.Total(ResourceType.Food));
+
+        TestHelpers.AdvanceUntilExpeditionSettles(world, expedition.Id, safetyTicks: 40_000);
+
+        // Home, and what it never ate was never spent.
+        Assert.Equal(8 - expedition.RationsEaten, world.Resources.Total(ResourceType.Food));
+        Assert.Equal(
+            8 - expedition.RationsEaten,
+            world.Resources.Available(ResourceType.Food));
+    }
+
+    /// <summary>
     /// An empty store is not a refusal. Whether someone can walk out of the gate is a
     /// fact about them; what the empty store decides is how long they can stay out.
     /// </summary>

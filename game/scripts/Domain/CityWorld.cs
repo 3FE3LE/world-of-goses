@@ -3943,7 +3943,7 @@ public sealed class CityWorld
             if (eaten >= owed) continue;
             _log.Record(
                 _tick,
-                WorldEventKind.FoodRationShortfall,
+                WorldEventKind.ExpeditionRationShortfall,
                 WorldEventSubject.Expedition(
                     expedition.Id.Value,
                     expedition.DisplayName),

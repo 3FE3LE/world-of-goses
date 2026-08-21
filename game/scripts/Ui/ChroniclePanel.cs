@@ -575,6 +575,7 @@ public partial class ChroniclePanel : VBoxContainer
             WorldEventKind.ProductionBlocked => IconPaths.Warning,
             WorldEventKind.MigrantArrived => IconPaths.Users,
             WorldEventKind.FoodRationShortfall => IconPaths.Warning,
+            WorldEventKind.ExpeditionRationShortfall => IconPaths.Warning,
             WorldEventKind.ExpeditionDispatched => IconPaths.Backpack,
             WorldEventKind.ExpeditionReturned => IconPaths.Backpack,
             WorldEventKind.ExpeditionFailed => IconPaths.Warning,

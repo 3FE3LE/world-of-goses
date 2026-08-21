@@ -28,6 +28,13 @@ public enum WorldEventKind
     ExpeditionFailed,
     ExpeditionCancelled,
     FoodRationShortfall,
+
+    /// <summary>
+    /// A party away from the city reached a jornada it could not feed. Its own kind and
+    /// not the city's: the ones who went unfed are not residents and they are not at
+    /// home, so the city's wording would have been false about both.
+    /// </summary>
+    ExpeditionRationShortfall,
     ExpeditionEncounterResolved,
     ExpeditionRetreated,
     WoundSustained,

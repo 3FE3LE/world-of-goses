@@ -145,7 +145,9 @@ orden de volver, el doble. Los dos valores son el margen base escalado, no dos
 magnitudes nuevas: la relación es lo que dice algo. Y el colchón compra lo
 imprevisto, que es justo lo que lo gasta: una pelea alarga el viaje, la jornada
 cambia igual, y entonces se come. La orden del jugador no puede ganarle a eso; una
-jornada que nadie puede pagar se registra y manda al grupo a casa.
+jornada que nadie puede pagar se registra contra el grupo
+(`WorldEventKind.ExpeditionRationShortfall`, con su propio texto: los que no comieron no
+son residentes y no están en casa) y lo manda de vuelta.
 
 Lo que **todavía no** ocurre, y conviene decirlo: la noche no es aún un evento
 sistémico (ni más encuentros, ni penalización por no dormir), y el hambre acumulada
