@@ -397,6 +397,72 @@ would be beaten once and never again. A roll on the road is the same mechanism t
 rest of exploration already uses, it never stalls, and it is deterministic from the
 expedition seed and the stretch index like everything else.
 
+## DEC-0036 — Population arrives in four layers, and none of them rolls per tick
+
+**Accepted** 2026-08-21 · citizens, expeditions, city, narrative
+
+How a city gains people is decided, and it is deliberately **not** one probabilistic
+system. There are four layers, and each one exists because the previous one cannot do its
+job:
+
+| Stage | How | Nature |
+| --- | --- | --- |
+| First expedition | The opening's own milestone — the authored trail (DEC-0022) | Deterministic |
+| First citizen | A directed event inside an ordinary sortie, after its requirements are met | Deterministic |
+| Later citizens | Met on the road, during expeditions that are otherwise organic | Probabilistic |
+| Spontaneous arrival at the city | Nobody went looking; someone came | Exceptionally improbable |
+
+The first expedition happens before any migrant can arrive, and it keeps the role its
+narration gave it — following the trail is the territory's first discovery — even if the
+concept it follows changes. After the opening's requirements are met (the first night, the
+fire, the spirit's full account), a later sortie can carry a **directed event**: a beat
+placed inside a journey that is otherwise diced. Directed events do not contradict the
+procedural road; they are the story taking a turn it needs, in a place the road provided.
+The first citizen is one of those. From then on, meeting someone is a chance the road
+holds, and the player may decline them: staying is not owed to anyone.
+
+*Why the narrative works at all, and it is the part that was already written.* The founder
+does not build a house first, he builds **a fire, which is a signal and not progress**
+(`onboarding-and-founder.md`), and the arc puts *receiving another person* **before**
+forming a settlement. Nobody arrives for the accommodation — a tent in the middle of
+nowhere is not an offer, it is the price. What draws people is that the anomaly was seen
+from the whole continent: every civilization recorded a distinct effect the same night, so
+there are already people whose instrument, ceremony or record points here. And what makes
+them stay scales with the city: food, a shelter, and other people in the same situation
+beat continuing alone through hostile country.
+
+**The hard rule: no roll per tick.** A chance small enough to look harmless becomes an
+event machine in a session left running, and this game's sessions are meant to be left
+running. Two more reasons make it a rule rather than a preference:
+
+- **It would kill the offline batching.** `CityWorld.TryAdvanceQuiescentTicks` collapses
+  quiescent stretches, and a per-tick roll makes every tick non-quiescent — a catch-up over
+  days would become millions of stepped ticks, or the roll would have to be batched into a
+  different distribution than the live one, which is the same divergence in a costume.
+- **It could not be deterministic.** Encounters are reproducible from persisted state, so a
+  roll has to be seeded from something the save holds. A boundary has a number; a tick in a
+  batch does not have an identity of its own.
+
+So an arrival is asked **at a boundary the batcher already stops at** — daybreak is the one
+that exists (`ApplyResidentFoodRation`) — or at the outer world's own cycle when that lands
+(#65, where "what the outside knows about you" belongs). Small city: extremely improbable.
+Developed city: more probable. The loop is the point — more people, a steadier settlement,
+more reason to stay, more arrivals.
+
+*What keeps its gate and what does not.* Going **looking** for people is a deliberate
+sortie and keeps needing a Town Hall (`ExpeditionStartOutcome.TownHallUnavailable`): a city
+cannot send for someone before it has anywhere to receive them. **Meeting** someone on a
+road walked for stone or branches is not a search and has no such gate, which is what lets
+the first citizen arrive long before a Town Hall exists.
+
+*Numbers are shapes here, not values.* "After two to four gathering sorties" and
+"exceptionally improbable" are the intended feel; the tuned figures belong to a measured
+report and not to this prose, like every other balance number in this repository.
+
+*Deliberately unresolved.* Whether a newcomer stays only while they recover, leaves again,
+is convinced by a settlement that turned out safe, or is held by a circumstance of their
+own — none of that is decided, and none of it has to be for the four layers to stand.
+
 ## DEC-0035 — A source has a place, and that is what makes depth observable
 
 **Accepted** 2026-08-20 · expeditions, city

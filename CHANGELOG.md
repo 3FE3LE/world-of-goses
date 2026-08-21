@@ -16,6 +16,35 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Cómo se gana población queda decidido
+
+**2026-08-21** · contrato · 1898 pruebas superadas (sin cambios de comportamiento)
+
+Este incremento no cambia nada que un jugador pueda ver: es un contrato, y está aquí
+porque la alternativa era volver a mezclar la progresión de población con el sistema
+probabilístico general cada vez que el tema apareciera.
+
+Cuatro capas (`DEC-0036`): la primera expedición como hito determinista, el primer Citizen
+como **evento dirigido dentro de una salida ordinaria**, los siguientes como encuentros en
+el camino, y la llegada espontánea a la ciudad como excepción rarísima que escala con el
+desarrollo del asentamiento y no con el tiempo que la partida lleve encendida.
+
+Y una regla dura, con dos razones que no son de balance: **no se tira por tick**. Una
+tirada por tick volvería no-quiescentes todos los ticks, así que el salto offline dejaría
+de poder saltar nada —una puesta al día de días serían millones de ticks paso a paso— y no
+podría sembrarse de estado persistido, porque una frontera tiene número y un tick dentro de
+un lote no tiene identidad. La pregunta se hace al amanecer, que es la frontera que el lote
+ya respeta.
+
+Lo que hacía falta para que la ficción aguantase ya estaba escrito y sin usar: la fogata es
+**una señal y no progreso**, el arco pone *recibir a otra persona* antes de formar un
+asentamiento, y la anomalía se vio desde todo el continente — hay gente cuyo instrumento
+apunta aquí. Nadie llega por el alojamiento; una carpa en medio de la nada no es la oferta,
+es el precio.
+
+Implementación en #87 (primer Citizen), #89 (encuentros) y #88 (llegada espontánea).
+
+
 ## Dos partidas fuera a la vez, y un salto offline que ya no se come el camino
 
 **2026-08-20** · expediciones · 1898 pruebas superadas

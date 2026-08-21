@@ -170,6 +170,44 @@ experiencia previa en hasta tres competencias, nunca por encima de un nivel
 modesto: aceptar a uno es una decisión —un cantero y un recolector valen cosas
 distintas el mismo día— y no añadir otro trabajador en blanco idéntico.
 
+## Cuándo llega alguien, y por qué
+
+La población se gana en **cuatro capas**, y a propósito no es un solo sistema
+probabilístico (`DEC-0036`):
+
+| Etapa | Cómo | Naturaleza |
+| --- | --- | --- |
+| Primera expedición | El hito de la apertura: la ruta autoral (`DEC-0022`) | Determinista |
+| Primer Citizen | Evento dirigido dentro de una salida ordinaria, cumplidos sus requisitos | Determinista |
+| Citizens siguientes | Encontrados en el camino, en salidas por lo demás orgánicas | Probabilístico |
+| Llegada espontánea a la ciudad | Nadie fue a buscar a nadie: alguien vino | Excepcionalmente improbable |
+
+La primera expedición ocurre **antes** de que pueda llegar cualquier migrante. Un
+**evento dirigido** es un hito colocado dentro de un viaje que por lo demás se tira:
+no contradice el camino procedural, es la historia doblando donde el camino ya la
+llevó. El primer Citizen es uno de esos. A partir de ahí, encontrar a alguien es algo
+que el camino puede tener, y el jugador **puede no aceptarlo**: quedarse no se le debe
+a nadie.
+
+Nadie llega por el alojamiento. El fundador no construye una casa, construye **una
+fogata, que es una señal** ([`onboarding-and-founder.md`](onboarding-and-founder.md)),
+y el arco pone *recibir a otra persona* antes de formar un asentamiento. Lo que atrae
+es que la anomalía se vio desde todo el continente; lo que retiene escala con la
+ciudad, porque comida, refugio y otras personas en la misma situación le ganan a
+seguir solo por territorio hostil.
+
+**Y no se tira por tick.** Una probabilidad que parece inofensiva se convierte en una
+máquina de eventos en una partida que se deja corriendo — y esta se deja corriendo.
+Además rompería dos cosas del motor: el salto por lotes
+(`CityWorld.TryAdvanceQuiescentTicks`) dejaría de poder saltar nada, y una tirada por
+tick no puede sembrarse de estado persistido. La pregunta se hace en una **frontera**
+que el lote ya respeta —el amanecer— y la probabilidad sube con el desarrollo de la
+ciudad, no con el tiempo encendido.
+
+Ir **a buscar** gente sigue necesitando Casa Consistorial: no se manda por alguien sin
+tener dónde recibirlo. **Encontrarla** en un camino andado por piedra o ramas no es una
+búsqueda y no tiene esa puerta, y por eso el primer Citizen puede llegar mucho antes.
+
 Lo que **no** hay todavía: convenciones de nombres por linaje. Los ocho
 documentos de linaje definen gramática visual y sonora pero ninguno dice cómo
 suena un nombre Kovari frente a uno Theryn, así que el repertorio es común a
