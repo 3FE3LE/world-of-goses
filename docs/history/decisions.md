@@ -459,6 +459,16 @@ the first citizen arrive long before a Town Hall exists.
 "exceptionally improbable" are the intended feel; the tuned figures belong to a measured
 report and not to this prose, like every other balance number in this repository.
 
+*What the only door open today does, measured.* `PopulationReachTests` walks it: finish the
+founding site, build a quarry, work six Stone out of it, build the Town Hall, send a contact
+sortie, accept. It works end to end and the housing is not the limit — the founding site
+houses five. What it also shows is that this door has **no rarity at all**: a contact sortie
+brings someone back unless the encounter ends in a setback, and a rested party never rolls
+one, so a city with a Town Hall gains a citizen per sortie for the price of the walk. The
+four layers therefore do not only add doors; they have to **replace a free one**, or the
+rarity the fourth layer is built around will sit next to something that hands out people on
+demand.
+
 *Deliberately unresolved.* Whether a newcomer stays only while they recover, leaves again,
 is convinced by a settlement that turned out safe, or is held by a circumstance of their
 own — none of that is decided, and none of it has to be for the four layers to stand.

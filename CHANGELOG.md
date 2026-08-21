@@ -42,6 +42,14 @@ asentamiento, y la anomalía se vio desde todo el continente — hay gente cuyo 
 apunta aquí. Nadie llega por el alojamiento; una carpa en medio de la nada no es la oferta,
 es el precio.
 
+Y una medición que conviene tener antes de implementarlo: la única puerta abierta hoy
+**funciona entera** —sitio fundacional terminado, cantera, seis piedras, consistorial, salida
+de contacto, aceptar— y el alojamiento no es el límite, porque el sitio fundacional aloja a
+cinco. Lo que no tiene es **ninguna rareza**: una salida de contacto trae a alguien salvo
+contratiempo, y un grupo descansado no saca contratiempos. Así que las cuatro capas no sólo
+añaden puertas: tienen que **sustituir una puerta gratis**. `PopulationReachTests` lo camina
+y lo deja fijado.
+
 Implementación en #87 (primer Citizen), #89 (encuentros) y #88 (llegada espontánea).
 
 
