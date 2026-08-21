@@ -100,7 +100,6 @@ public enum ExpeditionStartOutcome
     MissingSupplies = 5,
     TownHallUnavailable = 7,
     DuplicateMember = 8,
-    MemberNotHero = 9,
     ResourceSortiesUnavailable = 10,
     OpportunityNotFound = 11,
     OpportunityUnavailable = 12,

@@ -35,21 +35,27 @@ public class HeroIncorporationTests
             world.TryIncorporateHero(world.Hero!.Id).Outcome);
     }
 
+    /// <summary>
+    /// Walking is availability, not identity. This test asserted the exact opposite
+    /// until DEC-0037: dispatch refused any member without <c>RoleId.Hero</c>, so the
+    /// founder could leave from birth and everyone else needed a grant first. A citizen
+    /// who is whole, uncommitted and stable sets out, hero or not — and incorporation
+    /// stays available for what it means rather than for what it used to unlock.
+    /// </summary>
     [Fact]
-    public void StartExpedition_RequiresEveryMemberToBeAnIncorporatedHero()
+    public void StartExpedition_AcceptsAnAvailableCitizenWhoWasNeverIncorporated()
     {
         CityWorld world = TestHelpers.NewProductionWorld();
         var citizenId = new CitizenId(4);
         world.Resources.DepositToCityInventory(ResourceType.Wood, 1);
+        Assert.False(world.GetCitizen(citizenId)!.IsHero);
 
-        ExpeditionStartResult rejected = world.StartExpedition(
-            ExpeditionRequest.Reconnaissance(citizenId));
-        Assert.Equal(ExpeditionStartOutcome.MemberNotHero, rejected.Outcome);
-
-        Assert.True(world.TryIncorporateHero(citizenId).IsSuccess);
         ExpeditionStartResult accepted = world.StartExpedition(
             ExpeditionRequest.Reconnaissance(citizenId));
-        Assert.True(accepted.IsSuccess);
+
+        Assert.True(accepted.IsSuccess, accepted.Outcome.ToString());
+        Assert.True(world.IsCitizenOnActiveExpedition(citizenId));
+        Assert.False(world.GetCitizen(citizenId)!.IsHero);
     }
 
     [Fact]

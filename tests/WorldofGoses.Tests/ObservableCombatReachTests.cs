@@ -187,15 +187,13 @@ public sealed class ObservableCombatReachTests
         CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
         world.RegisterCitizen(TestHelpers.NewCitizen(701));
         world.RegisterCitizen(TestHelpers.NewCitizen(702));
-        // Walking requires RoleId.Hero: CityWorld rejects any member whose
-        // CanJoinExpedition is false, and that property starts with IsHero. Two
-        // explicit incorporations are what turns three residents into three people
-        // who can leave — a player action, not a test shortcut.
-        foreach (Citizen resident in world.Citizens.Values.Where(c => !c.IsHero).ToList())
-        {
-            HeroIncorporationResult incorporated = world.TryIncorporateHero(resident.Id);
-            Assert.True(incorporated.IsSuccess, incorporated.Outcome.ToString());
-        }
+        // No incorporation. Until DEC-0037 this harness needed two TryIncorporateHero
+        // calls before anyone but the founder could walk; membership is availability now,
+        // so three residents are three people who can leave. That the numbers below are
+        // unchanged without the grants is the proof the gate protected nothing.
+        Assert.All(
+            world.Citizens.Values.Where(c => c.Id != world.Hero!.Id),
+            resident => Assert.False(resident.IsHero));
         for (int tick = 0; tick < startingOffsetTicks; tick++) world.AdvanceWorldTick();
 
         var journeys = new List<Journey>();

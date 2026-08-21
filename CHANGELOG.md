@@ -16,6 +16,34 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Caminar deja de ser un privilegio
+
+**2026-08-21** · ciudadanos, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+Primer incremento de #90. Hasta ahora, salir de la ciudad exigía el rol `Hero`:
+`CanJoinExpedition` empezaba por `IsHero`, y el despacho rechazaba con `MemberNotHero` a
+cualquier miembro que no lo tuviera. El fundador lo tenía de nacimiento; **todos los demás
+necesitaban que el jugador se los concediera** con una incorporación explícita antes de poder
+dar un paso fuera.
+
+Ahora la pertenencia a una expedición es **disponibilidad, no identidad** (`DEC-0037`): lo que
+impide salir es una herida, un compromiso que ya se debe, o las constantes vitales. Nunca
+quién eres. `MemberNotHero` desaparece porque era un fallo inalcanzable en cuanto la
+condición se fue.
+
+Medido, y es la parte que importa: el arnés `ObservableCombatReachTests` **necesitaba dos
+incorporaciones** para que una ciudad de tres pudiera despachar a alguien que no fuera el
+fundador. Quitadas, los números salen **idénticos** —600 salidas, 1923 peleas, 3,21 por
+salida, mismas causas de parada— con cero concesiones de rol. La puerta no protegía nada;
+sólo hacía que la ciudad pareciera necesitar permiso.
+
+Queda en pie el resto de #90, y ahí está el trabajo de verdad: el macro sigue modelando **un
+solo caminante** (`_heroIsGatheringOutsideHome`, `_heroAmbientRoute`, y sólo pregunta
+`GatheringTaskFor(heroId)`) aunque el dominio ya sepa quién recolecta, y la selección
+observada sigue fijada al fundador. Nota abierta: `TryIncorporateHero` concede ahora un rol
+que no abre ninguna puerta.
+
+
 ## Un solo combate, se mire o no
 
 **2026-08-21** · contrato · esquema 44 (sin cambios) · 1907 pruebas superadas

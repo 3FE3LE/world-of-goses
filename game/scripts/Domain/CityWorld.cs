@@ -251,10 +251,9 @@ public sealed class CityWorld
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MemberNotFound);
             }
-            if (!member.IsHero)
-            {
-                return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MemberNotHero);
-            }
+            // No hero check. Membership is availability, not identity (DEC-0037):
+            // requiring RoleId.Hero to walk made the founder privileged by birth and
+            // everyone else a grant, which is the coupling that issue #90 unwinds.
             if (!member.CanJoinExpedition)
             {
                 return ExpeditionStartResult.Fail(
