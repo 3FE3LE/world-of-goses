@@ -49,7 +49,9 @@ caused by expeditions, not an arbitrary unlock list.
 
 ## Core invariants
 
-- Real citizens depart. Only citizens incorporated as heroes participate.
+- Real citizens depart. Who may leave is availability, not identity: a wound, a
+  commitment already owed, or their vitals (`DEC-0037`). Requiring the hero role to
+  walk was the privilege issue #90 removed.
   *(bible/05)*
 - The expedition includes the outbound leg and the return. It does not end
   on reaching the objective; it must return or trigger emergency return.
