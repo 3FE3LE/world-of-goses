@@ -59,10 +59,11 @@ internal sealed class MacroInteractionController
             if (rect.HasPoint(position))
                 return new MacroHit(MacroHitKind.Tree, rect, tree, default, 0);
         }
-        foreach ((Rect2 rect, CitizenId citizenId) in hitRects.CitizenClickableRects)
+        int citizenIndex = NearestContainingRect(position, hitRects.CitizenClickableRects);
+        if (citizenIndex >= 0)
         {
-            if (rect.HasPoint(position))
-                return new MacroHit(MacroHitKind.Citizen, rect, default, citizenId, 0);
+            (Rect2 rect, CitizenId citizenId) = hitRects.CitizenClickableRects[citizenIndex];
+            return new MacroHit(MacroHitKind.Citizen, rect, default, citizenId, 0);
         }
         foreach ((Rect2 rect, int buildingId) in hitRects.BuildingClickableRects)
         {
@@ -70,6 +71,35 @@ internal sealed class MacroInteractionController
                 return new MacroHit(MacroHitKind.Building, rect, default, default, buildingId);
         }
         return MacroHit.None;
+    }
+
+    /// <summary>
+    /// Which of the citizen rects a click means: among those that contain the point, the
+    /// one whose sprite centre is nearest. Returns -1 when the click contains none.
+    /// </summary>
+    /// <remarks>
+    /// First-match used to win, and the view adds the founder's carrier to that list
+    /// before anybody else's, so two people standing on the same doorway anchor always
+    /// resolved to the founder however precisely the player aimed. That is what made
+    /// "pick who acts, then pick what they act on" impossible to even start: the pick
+    /// silently returned the founder. Ties keep list order so the answer stays
+    /// deterministic, which a capture depends on.
+    /// </remarks>
+    internal static int NearestContainingRect(
+        Vector2 position,
+        IReadOnlyList<(Rect2 Rect, CitizenId CitizenId)> candidates)
+    {
+        int nearest = -1;
+        float nearestDistance = float.MaxValue;
+        for (int index = 0; index < candidates.Count; index++)
+        {
+            if (!candidates[index].Rect.HasPoint(position)) continue;
+            float distance = position.DistanceSquaredTo(candidates[index].Rect.GetCenter());
+            if (distance >= nearestDistance) continue;
+            nearestDistance = distance;
+            nearest = index;
+        }
+        return nearest;
     }
 
     private MacroStreetRenderer.TreeBox? _selectedTree;

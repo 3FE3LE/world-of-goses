@@ -4073,6 +4073,28 @@ public partial class MacroStreetLiveView : Node2D
         journey.Carrier.CancelMotion();
     }
 
+
+    /// <summary>
+    /// A stable sideways place at a shared anchor, so two people standing in the same
+    /// doorway do not occupy the same pixel.
+    /// </summary>
+    /// <remarks>
+    /// Every citizen sent to an anchor used to take its exact lateral, so a city of two
+    /// drew one sprite on top of another and a click could only ever resolve to one of
+    /// them — the founder, who is added to the hit list first. Offsets step by
+    /// <see cref="RouteClearancePx"/>, which is already "half a body plus a margin" in
+    /// this view's own units rather than a number picked to look right, and they are
+    /// derived from the id so the same person always stands in the same spot: a capture
+    /// taken twice has to land on the same pixel. Slot zero is deliberately unused —
+    /// it belongs to the founder, whose carrier is still placed by the other walker
+    /// system and sits on the anchor itself.
+    /// </remarks>
+    internal static float AnchorCrowdOffsetPx(CitizenId citizenId)
+    {
+        int slot = (((citizenId.Value % 4) + 4) % 4) + 1;
+        float magnitude = (slot + 1) / 2 * RouteClearancePx;
+        return slot % 2 == 1 ? magnitude : -magnitude;
+    }
     private void SetJourneyPosition(
         CitizenJourney journey,
         PlotBox plot,
@@ -4083,7 +4105,7 @@ public partial class MacroStreetLiveView : Node2D
             ? anchors.Waiting
             : anchors.Entrance;
         journey.Street = anchor.Street;
-        journey.Lateral = anchor.Lateral;
+        journey.Lateral = anchor.Lateral + AnchorCrowdOffsetPx(journey.CitizenId);
         journey.DepthAnchor = journey.Street;
         journey.DepthTarget = null;
     }

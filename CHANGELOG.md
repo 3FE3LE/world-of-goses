@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Dos personas en la misma puerta son dos personas
+
+**2026-08-21** · presentación · esquema 44 (sin cambios) · 1928 pruebas superadas
+
+Cuarto incremento de #90, y arregla lo que el click real destapó ayer: escoger a alguien que
+no fuera el fundador era **imposible**, por dos motivos que se sumaban.
+
+**Todos ocupaban el mismo píxel.** Cualquier ciudadano enviado a un ancla tomaba su lateral
+exacto, así que una ciudad de dos dibujaba un sprite encima de otro. Ahora cada uno tiene un
+sitio estable al lado, derivado de su id —el mismo siempre, porque una captura repetida tiene
+que caer en el mismo píxel— y separado por `RouteClearancePx`, que ya es «media cuerpo más un
+margen» en las unidades de esta vista y no un número elegido a ojo. La ranura cero queda para
+el fundador, que sigue colocándose por el otro sistema de caminantes.
+
+**Y el hit-test devolvía el primero de la lista.** La vista mete el carrier del fundador antes
+que el de nadie, así que dos rects solapados resolvían siempre a él por mucha precisión que
+pusiera el jugador. Ahora gana **el centro más cercano**, con los empates resueltos por orden
+de lista para que el resultado siga siendo determinista.
+
+**Lo que sigue bloqueado, y ahora el juego lo dice en voz alta.** Al repetir el click real, el
+propio fixture falló con *«could not expose citizen 2 on the macro map»* — antes devolvía al
+fundador en silencio. La causa es una regla deliberada y documentada: un ciudadano que
+descansa en casa **no se dibuja**, precisamente para que no reaparezca en la puerta del
+edificio al cerrar el panel de detalle. Con lo cual, para mandar a alguien que no es el
+fundador hace falta poder señalarlo, y a quien está descansando no se le puede señalar en el
+mapa.
+
+Eso ya no es un defecto: es una decisión de producto —¿se selecciona desde el mapa, y entonces
+hay que dibujar a quien descansa, o se selecciona desde el panel de gente?— y queda para #90
+en vez de resolverse por el camino.
+
+
 ## Varios caminantes: la maquinaria existe, la selección no aguanta
 
 **2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1922 pruebas superadas
