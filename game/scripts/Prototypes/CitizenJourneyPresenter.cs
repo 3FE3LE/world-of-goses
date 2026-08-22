@@ -148,6 +148,13 @@ internal sealed class CitizenJourneyPresenter
             Carrier = carrier;
             Street = street;
             Lateral = lateral;
+            // A walker's depth is their street until something moves them. This was left
+            // at zero, and the projection reads the depth anchor rather than the street —
+            // so a citizen who had not walked anywhere yet was drawn at the very front
+            // band of the map whatever street they were standing on, which put an early
+            // city's neighbours off the bottom edge of the frame. The founder set both
+            // from the start; this is the same rule, in the type both now share.
+            DepthAnchor = street;
         }
     }
 

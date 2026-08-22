@@ -107,6 +107,15 @@ public partial class CityWorldController : Node
     public delegate void ObservedCitizenChangedEventHandler(int citizenId);
 
     /// <summary>
+    /// The picked party changed â somebody joined it or left it. Carries no payload on
+    /// purpose: there is one list and every listener reads it from
+    /// <see cref="SelectedCitizenIds"/>, so two surfaces cannot end up holding two
+    /// different ideas of who was chosen the way the map and the roster panel did.
+    /// </summary>
+    [Signal]
+    public delegate void SelectedCitizensChangedEventHandler();
+
+    /// <summary>
     /// Fired after a successful auto-save. Carries the wall-clock
     /// unix timestamp in milliseconds so the status panel can render
     /// the moment the world was protected.
@@ -158,7 +167,7 @@ public partial class CityWorldController : Node
 
     private double _autoSaveTimer;
     private double _simulationTimer;
-    private CitizenId? _observedCitizenId;
+    private readonly CitizenSelection _selection = new();
     private int _lastObservedFirstNightStage = -1;
 
     public double SimulationTickIntervalSeconds { get; set; } = 1.0;
@@ -198,16 +207,43 @@ public partial class CityWorldController : Node
 
     public SpeedChoice CurrentSpeed => _speed;
 
+    /// <summary>
+    /// The primary pick: the one the camera follows, the one a profile opens on, and the
+    /// one an action only a single person can perform falls to. Falls back to the founder
+    /// when nobody was ever picked or the pick is no longer in the city â a convenience a
+    /// city of one is entitled to, not a privilege (DEC-0037).
+    /// </summary>
     public CitizenId? ObservedCitizenId
     {
         get
         {
-            CitizenId? selected = _observedCitizenId;
+            CitizenId? selected = _selection.Primary;
             if (selected.HasValue && _session.TryGetCitizenDisplayName(selected.Value, out _))
             {
                 return selected;
             }
             return _session.HeroId;
+        }
+    }
+
+    /// <summary>
+    /// Everybody the player has picked, in pick order, filtered to whoever the city still
+    /// has. An order fans out over this list; with nobody picked it is the founder alone,
+    /// which is what <see cref="ObservedCitizenId"/> already answered.
+    /// </summary>
+    public IReadOnlyList<CitizenId> SelectedCitizenIds
+    {
+        get
+        {
+            var present = new List<CitizenId>(_selection.Count);
+            foreach (CitizenId id in _selection.Members)
+            {
+                if (_session.TryGetCitizenDisplayName(id, out _)) present.Add(id);
+            }
+            if (present.Count > 0) return present;
+            return ObservedCitizenId is CitizenId fallback
+                ? new List<CitizenId> { fallback }
+                : present;
         }
     }
 
@@ -787,11 +823,37 @@ public partial class CityWorldController : Node
     public bool SelectCitizenForObservation(CitizenId citizenId)
     {
         if (!_session.TryGetCitizenDisplayName(citizenId, out _)) return false;
-        if (_observedCitizenId == citizenId) return true;
-        _observedCitizenId = citizenId;
+        if (!_selection.SelectOnly(citizenId)) return true;
         EmitSignal(SignalName.ObservedCitizenChanged, citizenId.Value);
+        EmitSignal(SignalName.SelectedCitizensChanged);
         return true;
     }
+
+    /// <summary>
+    /// Adds a citizen to the picked party, or takes them out of it. The additive gesture
+    /// behind "pick these three, then tell them what to do" â the pattern the four
+    /// vanguard slots already had inside the expedition panel and the city did not.
+    /// </summary>
+    /// <remarks>
+    /// Toggling off the last pick is refused by <see cref="CitizenSelection"/>: an empty
+    /// selection means "nobody was ever picked", which sends the founder, and a player
+    /// clearing their last pick did not ask for that.
+    /// </remarks>
+    public bool ToggleCitizenSelection(CitizenId citizenId)
+    {
+        if (!_session.TryGetCitizenDisplayName(citizenId, out _)) return false;
+        CitizenId? primaryBefore = _selection.Primary;
+        if (!_selection.Toggle(citizenId)) return true;
+        if (_selection.Primary is CitizenId primary && primary != primaryBefore)
+        {
+            EmitSignal(SignalName.ObservedCitizenChanged, primary.Value);
+        }
+        EmitSignal(SignalName.SelectedCitizensChanged);
+        return true;
+    }
+
+    /// <summary>Whether the citizen is one of the picked party.</summary>
+    public bool IsCitizenSelected(CitizenId citizenId) => _selection.Contains(citizenId);
 
     public bool NeedsOnboarding() =>
         _session.NeedsOnboarding || _onboardingCompletionPending;

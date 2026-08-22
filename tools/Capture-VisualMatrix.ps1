@@ -87,6 +87,13 @@ public static class VisualMatrixWindowCapture
     public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")]
     public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+    // Shift-modified clicks. The game reads the modifier off the mouse event itself
+    // (InputEventMouseButton.ShiftPressed), which Windows fills in from the real keyboard
+    // state — so the only way to synthesise "shift+click" is to actually hold the key down
+    // across the press. A fixture that set no modifier could never exercise the additive
+    // gesture at all, and that gesture is exactly the half a code review cannot check.
+    [DllImport("user32.dll")]
+    public static extern void keybd_event(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
     // Used to prove, rather than assume, that a synthesised click will reach
     // the game: WindowFromPoint resolves whatever window actually owns the
     // pixel under the cursor, and GetAncestor(..., GA_ROOT) lifts a child
@@ -152,6 +159,8 @@ public static class VisualMatrixWindowCapture
     public const uint LeftUp = 0x0004;
     public const uint RightDown = 0x0008;
     public const uint RightUp = 0x0010;
+    public const byte VirtualKeyShift = 0x10;
+    public const uint KeyUp = 0x0002;
 }
 "@
 
@@ -298,10 +307,18 @@ foreach ($resolution in $resolutions) {
 
         foreach ($click in $NormalizedClicks) {
             # Optional "R:" prefix simulates a right click (e.g. "R:0.5,0.6");
-            # no prefix (or "L:") is a left click — the default.
+            # no prefix (or "L:") is a left click — the default. Either may be
+            # prefixed with "S" to hold Shift across the press ("SL:0.5,0.6",
+            # "S:0.5,0.6", "SR:0.5,0.6"), which is the additive selection gesture.
             $isRightClick = $false
+            $withShift = $false
             $coords = $click
-            if ($click -match '^[Rr]:(.+)$') {
+            if ($click -match '^[Ss]([LlRr]?):(.+)$') {
+                $withShift = $true
+                $isRightClick = $Matches[1] -match '^[Rr]$'
+                $coords = $Matches[2]
+            }
+            elseif ($click -match '^[Rr]:(.+)$') {
                 $isRightClick = $true
                 $coords = $Matches[1]
             }
@@ -309,7 +326,7 @@ foreach ($resolution in $resolutions) {
                 $coords = $Matches[1]
             }
             $parts = $coords.Split(',')
-            if ($parts.Count -ne 2) { throw "Invalid normalized click '$click'. Use [L:|R:]X,Y." }
+            if ($parts.Count -ne 2) { throw "Invalid normalized click '$click'. Use [S][L:|R:]X,Y." }
             $normalX = [double]::Parse($parts[0], [Globalization.CultureInfo]::InvariantCulture)
             $normalY = [double]::Parse($parts[1], [Globalization.CultureInfo]::InvariantCulture)
             if ($normalX -lt 0 -or $normalX -gt 1 -or $normalY -lt 0 -or $normalY -gt 1) {
@@ -346,8 +363,24 @@ foreach ($resolution in $resolutions) {
 
             $downFlag = if ($isRightClick) { [VisualMatrixWindowCapture]::RightDown } else { [VisualMatrixWindowCapture]::LeftDown }
             $upFlag = if ($isRightClick) { [VisualMatrixWindowCapture]::RightUp } else { [VisualMatrixWindowCapture]::LeftUp }
+            if ($withShift) {
+                [VisualMatrixWindowCapture]::keybd_event(
+                    [VisualMatrixWindowCapture]::VirtualKeyShift, 0, 0, [UIntPtr]::Zero)
+                # The key has to be down *before* the press and released only after it:
+                # the modifier the game sees is the one Windows stamps onto the mouse
+                # event, not one it looks up afterwards.
+                Start-Sleep -Milliseconds 60
+            }
             [VisualMatrixWindowCapture]::mouse_event($downFlag, 0, 0, 0, [UIntPtr]::Zero)
             [VisualMatrixWindowCapture]::mouse_event($upFlag, 0, 0, 0, [UIntPtr]::Zero)
+            if ($withShift) {
+                Start-Sleep -Milliseconds 60
+                [VisualMatrixWindowCapture]::keybd_event(
+                    [VisualMatrixWindowCapture]::VirtualKeyShift,
+                    0,
+                    [VisualMatrixWindowCapture]::KeyUp,
+                    [UIntPtr]::Zero)
+            }
             Start-Sleep -Milliseconds 350
         }
 

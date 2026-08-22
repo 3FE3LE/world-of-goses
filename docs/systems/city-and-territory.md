@@ -33,6 +33,11 @@ la cámara por sí solo. La **cámara libre** (pan/zoom) sigue disponible en tod
 momento, haya o no un ciudadano seleccionado — en la ciudad macro, ese paneo
 libre es él mismo cuantizado/escalonado por calle, no un arrastre continuo.
 
+Se puede elegir a más de una persona a la vez, y la orden sale una vez por
+elegida. El sistema —las dos superficies desde las que se elige, el gesto
+aditivo y por qué la elección sobrevive a un clic en el suelo— está en
+[`citizens.md`](citizens.md) → «Elegir quién, y después qué».
+
 **Cámara-sigue** es un modo aparte que el jugador activa explícitamente (un
 toggle) sobre el ciudadano ya seleccionado. Es una función de observación, no
 de control: el ciudadano sigue moviéndose por su propia agenda/asignación

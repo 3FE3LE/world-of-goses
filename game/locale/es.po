@@ -3389,6 +3389,12 @@ msgstr "Dejarle seguir camino"
 msgid "ui.citizens.let_them_move_on_tooltip"
 msgstr "Decir no. Sigue su camino y el campamento queda libre para encontrar a otra persona."
 
+msgid "ui.citizens.pick_hint"
+msgstr "Clic para elegir. Shift+clic para añadir a la elección."
+
+msgid "ui.selection.party_count"
+msgstr "{0} personas elegidas"
+
 msgid "ui.citizens.prospect_waiting"
 msgstr "{0} espera una respuesta."
 

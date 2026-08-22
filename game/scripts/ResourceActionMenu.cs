@@ -68,6 +68,25 @@ public partial class ResourceActionMenu : IconButton
             Mathf.Clamp(wanted.X, 8, Mathf.Max(8, parent.Size.X - Size.X - 8)),
             Mathf.Clamp(wanted.Y, 8, Mathf.Max(8, parent.Size.Y - Size.Y - 8)));
         if (canGather) GrabFocus();
+        LogClickTargetForVisualRegression();
+    }
+
+    /// <summary>
+    /// Where this button can be pressed, in normalized window coordinates. A12:
+    /// harness-gated. The button places itself relative to whatever it was opened over and
+    /// then clamps to the viewport, so its position is not something a capture author can
+    /// work out from the source — and a synthesised press that misses it silently captures
+    /// a city where nothing was ordered.
+    /// </summary>
+    private void LogClickTargetForVisualRegression()
+    {
+        if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        if (viewport.X <= 0 || viewport.Y <= 0) return;
+        Vector2 centre = GetGlobalRect().GetCenter();
+        GD.Print(
+            $"[ClickTargets] gather button normalized="
+            + $"{centre.X / viewport.X:F3},{centre.Y / viewport.Y:F3} disabled={Disabled}");
     }
 
     private void OnGatherPressed()

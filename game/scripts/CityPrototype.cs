@@ -484,6 +484,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "gather-by-chosen-citizen":
                 ShowGatherByChosenCitizenForVisualRegression();
                 break;
+            case "party-gather":
+                ShowPartyGatherForVisualRegression();
+                break;
             case "expedition-active":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Active);
                 break;
@@ -2239,6 +2242,58 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 "would fall back to the founder and the capture would prove nothing.");
         }
     }
+
+    /// <summary>
+    /// A city of three where the capture, not the fixture, decides who works: nobody is
+    /// pre-selected. The clicks pick one citizen, shift-click a second onto the same pick,
+    /// and then order a gather from one tree — so the frame answers whether "choose the
+    /// people, then choose the action" reaches two people at once.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately picks nothing through the controller seam. The sibling fixture
+    /// <c>gather-by-chosen-citizen</c> covers the roster panel's choice and says in its own
+    /// remark that it does not exercise the pointer; this one exists for exactly the half
+    /// that one skipped, and a fixture that pre-selected anybody would skip it again.
+    /// The click targets are logged on the way in — the party's positions are the fixture's
+    /// only output that a capture author needs to aim at.
+    /// </remarks>
+    private void ShowPartyGatherForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        if (fixture.Hero is not Citizen founder)
+        {
+            GD.PushError("Party-gather fixture needs a founder to contrast against.");
+            return;
+        }
+
+        int nextId = fixture.Citizens.Keys.Max(id => id.Value) + 1;
+        foreach (string name in PartyFixtureNeighbourNames)
+        {
+            var neighbour = new Citizen(
+                new CitizenId(nextId),
+                name,
+                appearanceSeed: nextId * 13,
+                profile: founder.Profile);
+            fixture.RegisterCitizen(neighbour);
+            nextId++;
+        }
+        // Daytime, because at night everybody is asleep at home and a citizen at home is
+        // not drawn — so the map would have nobody to point at but the founder, and the
+        // gesture under test is pointing at two different people.
+        while (!GameClock.IsDaytime(fixture.CurrentTick)) fixture.AdvanceWorldTick();
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        GetNode<MacroStreetLiveView>(CityNodePaths.MacroLiveView)
+            .LogCitizenClickTargetsForVisualRegression();
+    }
+
+    /// <summary>
+    /// Two neighbours, because one is enough to prove somebody other than the founder can
+    /// work and only two can prove a party is not a single actor with extra steps.
+    /// </summary>
+    private static readonly string[] PartyFixtureNeighbourNames = { "Vecina", "Rovan" };
 
     /// <summary>
     /// Opens the planning panel on a hermetic city with untouched opportunities, so the

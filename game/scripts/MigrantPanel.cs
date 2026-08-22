@@ -40,7 +40,6 @@ public partial class MigrantPanel : Control
     private Label _statusLabel = null!;
     private VBoxContainer _citizenList = null!;
     private Label _detailLabel = null!;
-    private CitizenId? _selectedCitizenId;
     private readonly Dictionary<CitizenId, Button> _citizenButtons = new();
 
     public override void _Ready()
@@ -63,6 +62,7 @@ public partial class MigrantPanel : Control
         _controller.BuildingStateChanged += OnWorldStateChanged;
         _controller.ProjectStateChanged += OnWorldStateChanged;
         _controller.ExpeditionStateChanged += OnWorldStateChanged;
+        _controller.SelectedCitizensChanged += OnSelectedCitizensChanged;
         GetViewport().SizeChanged += ApplyResponsiveBounds;
 
         Hide();
@@ -77,6 +77,7 @@ public partial class MigrantPanel : Control
             _controller.BuildingStateChanged -= OnWorldStateChanged;
             _controller.ProjectStateChanged -= OnWorldStateChanged;
             _controller.ExpeditionStateChanged -= OnWorldStateChanged;
+            _controller.SelectedCitizensChanged -= OnSelectedCitizensChanged;
         }
         GetViewport().SizeChanged -= ApplyResponsiveBounds;
     }
@@ -200,6 +201,15 @@ public partial class MigrantPanel : Control
 
     private void OnCitizensChanged() => Refresh();
 
+    /// <summary>
+    /// Somebody was picked or unpicked somewhere else — on the map, most likely. The panel
+    /// holds no copy of that choice, so it only has to redraw the rows it highlights.
+    /// </summary>
+    private void OnSelectedCitizensChanged()
+    {
+        if (Visible) Refresh();
+    }
+
     private void OnWorldStateChanged(int _) => Refresh();
 
     private void Refresh()
@@ -215,12 +225,6 @@ public partial class MigrantPanel : Control
         var entriesById = new Dictionary<CitizenId, RosterSnapshot.RosterEntry>();
         foreach (var entry in roster.Entries) entriesById[entry.Id] = entry;
 
-        if (!_selectedCitizenId.HasValue
-            || !entriesById.ContainsKey(_selectedCitizenId.Value))
-        {
-            _selectedCitizenId = roster.HeroId;
-        }
-
         int migrantCount = 0;
         foreach (RosterSnapshot.RosterEntry entry in roster.Entries)
         {
@@ -230,9 +234,13 @@ public partial class MigrantPanel : Control
                 Text = DescribeRosterRow(entry),
                 Alignment = HorizontalAlignment.Left,
                 CustomMinimumSize = new Vector2(0, 44),
-                ThemeTypeVariation = _selectedCitizenId == entry.Id
+                // The panel holds no idea of its own about who is chosen. It renders the
+                // one selection the map also renders and the orders also read, which is
+                // why picking somebody here and pointing at a tree out there works at all.
+                ThemeTypeVariation = _controller.IsCitizenSelected(entry.Id)
                     ? "HudButtonSelected"
                     : "HudButton",
+                TooltipText = UiText.Get("ui.citizens.pick_hint"),
             };
             CitizenId id = entry.Id;
             button.Pressed += () => SelectCitizen(id);
@@ -261,8 +269,9 @@ public partial class MigrantPanel : Control
         _statusLabel.Text = waiting is null
             ? counts
             : $"{UiText.Format("ui.citizens.prospect_waiting", waiting)}\n{counts}";
-        RosterSnapshot.RosterEntry? selected = _selectedCitizenId.HasValue
-            && entriesById.TryGetValue(_selectedCitizenId.Value, out var found)
+        CitizenId? primary = _controller.ObservedCitizenId;
+        RosterSnapshot.RosterEntry? selected = primary.HasValue
+            && entriesById.TryGetValue(primary.Value, out var found)
             ? found
             : null;
         _detailLabel.Text = selected is null
@@ -270,18 +279,29 @@ public partial class MigrantPanel : Control
             : DescribeCitizen(selected);
     }
 
+    /// <summary>
+    /// A row press picks that person, and a shifted press adds them to the pick instead of
+    /// replacing it — the same gesture the map uses, because a party assembled here and a
+    /// party assembled out there are one party.
+    /// </summary>
+    /// <remarks>
+    /// The modifier is read from <see cref="Input"/> rather than from the event, because a
+    /// <see cref="Button"/> reports that it was pressed and not what was held down while it
+    /// happened. Keyboard and gamepad activation therefore always mean "pick only this
+    /// one", which is the safe reading of an unmodified press.
+    /// </remarks>
     private void SelectCitizen(CitizenId id)
     {
-        _selectedCitizenId = id;
-        _controller.SelectCitizenForObservation(id);
+        if (Input.IsKeyPressed(Key.Shift)) _controller.ToggleCitizenSelection(id);
+        else _controller.SelectCitizenForObservation(id);
         Refresh();
         CallDeferred(MethodName.FocusSelectedCitizen);
     }
 
     private void FocusSelectedCitizen()
     {
-        if (_selectedCitizenId.HasValue
-            && _citizenButtons.TryGetValue(_selectedCitizenId.Value, out Button? button))
+        if (_controller.ObservedCitizenId is CitizenId primary
+            && _citizenButtons.TryGetValue(primary, out Button? button))
         {
             button.GrabFocus();
         }

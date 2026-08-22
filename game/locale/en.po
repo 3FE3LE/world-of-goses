@@ -3236,6 +3236,12 @@ msgstr "Let them move on"
 msgid "ui.citizens.let_them_move_on_tooltip"
 msgstr "Say no. They walk on, and the camp is free to meet someone else."
 
+msgid "ui.citizens.pick_hint"
+msgstr "Click to choose. Shift+click to add to the choice."
+
+msgid "ui.selection.party_count"
+msgstr "{0} people chosen"
+
 msgid "ui.citizens.prospect_waiting"
 msgstr "{0} is waiting for an answer."
 

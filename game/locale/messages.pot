@@ -772,10 +772,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
 msgid "Forest"
@@ -1930,6 +1930,9 @@ msgstr ""
 msgid "ui.citizens.nobody_waiting"
 msgstr ""
 
+msgid "ui.citizens.pick_hint"
+msgstr ""
+
 msgid "ui.citizens.prospect_waiting"
 msgstr ""
 
@@ -2983,6 +2986,9 @@ msgstr ""
 msgid "ui.selection.building_workers"
 msgstr ""
 
+msgid "ui.selection.party_count"
+msgstr ""
+
 msgid "ui.selection.tree_title"
 msgstr ""
 
@@ -3295,10 +3301,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

@@ -259,6 +259,54 @@ presentación —, así que esto mide distancia cardinal de rejilla. El rodeo
 alrededor de un obstáculo lo absorbe la presentación dentro de la ventana que
 recibe. Ver [#58](https://github.com/3FE3LE/world-of-goses/issues/58).
 
+## Elegir quién, y después qué
+
+Una acción de ciudad se da en dos tiempos: **primero las personas, después la
+acción**. El patrón ya existía dentro del panel de expedición —los cuatro huecos
+de vanguardia— y no existía en la ciudad; ahora es el mismo en los dos sitios.
+
+**Hay una sola idea de «quién está elegido»**, y vive en el controlador, no en el
+panel ni en el mapa. Antes había dos y discrepaban: el panel escribía una y la
+orden leía la otra, así que elegir a alguien en la lista y señalar un árbol no
+hacía lo que parecía. La elección es una lista ordenada; el **primero** es la
+persona a la que sigue la cámara, la que abre su perfil y la que ejecuta una
+acción que solo puede hacer una persona (sembrar, cosechar).
+
+Se elige desde dos superficies, y cada una cubre el punto ciego de la otra:
+
+| Superficie | A quién alcanza |
+| --- | --- |
+| El mapa | A quien esté dibujado: quien camina, quien trabaja, quien ronda |
+| El panel de gente | A cualquiera, incluida la que está dentro de un edificio |
+
+Las dos hacen falta porque **una persona en casa no se dibuja**: dejarla en el
+ancla de la entrada la hacía reaparecer en la puerta en cuanto se cerraba el
+detalle del edificio, mientras el propio detalle seguía mostrándola dentro. Esa
+regla se queda, y por eso el panel es la superficie completa. El fundador ya no
+es la excepción: caminaba desde el campamento porque solo él resolvía dónde
+empieza una ciudad sin edificios, y ese origen ahora lo comparten todos.
+
+**Clic elige a una persona; clic con Shift añade o quita.** Quitar la última se
+rechaza a propósito: la elección vacía significa «nadie fue elegido», y eso manda
+al fundador —la conveniencia a la que una ciudad de una persona tiene derecho
+(`DEC-0037`), nunca un privilegio—, que no es lo que pide quien deselecciona.
+Un clic en el suelo vacío deshace la selección visual, no la elección: la
+persistencia es lo que permite elegir en el panel y señalar después en el mapa.
+
+**Quién puede ejecutar la acción no lo decide la elección, lo decide cada
+persona.** La orden sale una vez por elegido y cada respuesta es suya: una
+camina, otra se niega porque le falta un hacha, otra porque ya está comprometida.
+No existe la estamina del grupo ni la herramienta del grupo. Con una sola persona
+elegida el rechazo es el motivo a secas; con varias, cada rechazo lleva su
+nombre, porque «necesita un hacha» no dice nada cuando se mandó a tres y a una
+sola le falta.
+
+Quien **se va de la ciudad** sigue elegido —volver no exige volver a elegirla—,
+pero una orden que la alcance mientras está fuera se rechaza en su nombre, con el
+motivo que da el dominio. Lo que dejó a medias no lo recoge nadie todavía, y una
+recolección en curso ni siquiera se detiene: es
+[#92](https://github.com/3FE3LE/world-of-goses/issues/92).
+
 ## Cámara-sigue
 
 En el mundo macro y en las escenas detalladas caminables, seleccionar un

@@ -16,11 +16,54 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Elegir a varias personas y después decirles qué hacer
+
+**2026-08-22** · ciudadanos, ciudad, presentación · esquema 44 (sin cambios) · 1944 pruebas superadas
+
+Cierra #90. Lo que faltaba del desacoplamiento no era el dominio —ya sabía quién
+recolecta— sino el gesto: solo se podía elegir a una persona, así que «primero quién,
+después qué» era una frase y no una mecánica. Ahora la elección es una lista: **clic elige,
+Shift+clic añade o quita**, y la orden sale una vez por elegida, con la respuesta de cada
+una. Una camina, otra se niega porque le falta un hacha, y con más de una elegida cada
+rechazo lleva su nombre — «necesita un hacha» no dice nada cuando se mandó a tres y a una
+sola le falta.
+
+Hay **una sola idea de quién está elegido**, en el controlador. El panel de gente y el mapa
+la escriben y la leen; el panel ya no guarda copia. Las dos superficies siguen existiendo
+porque cubren puntos ciegos distintos: el mapa alcanza a quien está dibujado, el panel a
+cualquiera, incluida la persona que está dentro de un edificio y a la que por regla
+deliberada no se dibuja. Esa era la decisión que la issue dejó abierta, y se resuelve así
+—el panel es la superficie completa— en vez de reabrir la regla de ocultar a quien
+descansa, que existe porque arreglaba un salto a la puerta del edificio.
+
+Verificado con clics reales, y cuatro cosas las encontró la captura y no la revisión.
+**El arnés no podía sostener un modificador**, así que el gesto aditivo era inverificable:
+ahora acepta el prefijo `S` y mantiene la tecla pulsada durante el clic, y el juego lo lee
+como `ShiftPressed`. **Solo llegaba el primer clic de cada tirada** —parecía que el mundo
+dejaba de escuchar y era la invocación: `pwsh script.ps1 -NormalizedClicks @(...)` parte el
+array en argumentos posicionales, y el tercer clic acabó en `-ScenePath`. **Cada tick de
+mundo colapsaba la elección a una persona**, porque el refresco del panel llamaba al camino
+de elegir, que elige *solo* a esa; ahora el refresco pinta y no escribe. Y **a los vecinos
+no se les podía señalar**: sin casa construida su viaje no tenía parcela de origen, así que
+estaban en la calle 0, los dos en el mismo píxel y fuera del borde inferior. Las dos causas
+eran del mismo tipo —algo que solo el fundador resolvía—: el origen del campamento ahora lo
+comparten todos, y un viaje nuevo ancla su profundidad a su propia calle en vez de a cero.
+
+En la captura final se ve lo que la issue pedía: dos personas elegidas caminan hacia el
+mismo arbusto de ramas, cada una con su marca en el suelo, y el fundador —a quien nadie
+eligió— no se mueve de donde estaba. Que el fundador no se mueva es la mitad de la prueba.
+
+Medido: build 0/0 con `-warnaserror`, 1944/1944, catálogo de localización válido, contexto
+de agentes 486/486, captura real a 1280×720 y 1920×1080.
+
+
 ## El fundador deja de ser un segundo sistema de caminantes
 
 **2026-08-21** · presentación · esquema 44 (sin cambios) · 1932 pruebas superadas
 
-Cierra #90. Había dos implementaciones del mismo estado de movimiento: `JourneyState` lo
+Séptimo incremento de #90 — esta entrada decía «cierra» y no cerraba: quedaba el criterio de
+elegir a más de una persona a la vez, que es lo que cierra la entrada de arriba. Había dos
+implementaciones del mismo estado de movimiento: `JourneyState` lo
 guardaba entero para cualquier ciudadano, y el presentador guardaba una **copia aplanada de
 los mismos quince valores** para el fundador — calle, lateral, ancla y objetivo de
 profundidad, el acumulador de transición, ruta, índice de ruta, walking, ambient, la
