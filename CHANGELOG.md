@@ -16,6 +16,32 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El globo de la noche fundacional ya no se traga la noche
+
+**2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+Ahora se puede **leer** la primera línea de la noche fundacional, y ver el mundo donde
+ocurre. Antes, lo primero que veía una partida nueva era un rectángulo negro de
+**380 × ~900 px** clavado debajo de la barra de estado, con la primera línea del texto
+cortada por ella y el resto de la escena —los árboles, el terreno, el propio fundador—
+debajo del globo.
+
+Una sola causa explicaba los cuatro síntomas. `_body` es un `Label` con
+`AutowrapMode.WordSmart` y ningún ancho propio, y `FollowSpeaker` dimensiona el globo con
+`GetCombinedMinimumSize()`: un Label envolvente sin ancho informa del alto que necesitaría
+envolviendo a **cero**, una línea por carácter. Con ese alto, el clamp de colocación
+—`viewport.Y - size.Y - 8`, negativo— fijaba el globo en `y = 8`, justo donde la barra
+superior lo recorta. Y envolver 87 caracteres de esa manera costaba un pico de
+**627 ms** de frame; ahora 63 ms, el mismo arranque en frío que tienen los demás fixtures.
+El ancho de envoltura vive en el Label, que es el único que sabe envolver.
+
+Verificado con clics reales sobre el propio globo —que es su afordance de avance— en los
+tres modos que tiene: narración centrada sin cola, narración con el espíritu ya presente,
+y el directivo de construcción con la cola apuntando a la llama. Y quedó a la vista que el
+único fixture de la noche compone sólo el primer compás: la cola, el directivo y la única
+frase que el espíritu dice en voz alta en toda la apertura nunca habían pasado por el
+matrix visual.
+
 ## Nadie concede el derecho a caminar
 
 **2026-08-22** · citizens, expediciones, presentación, persistencia · esquema 44 (sin cambios) · 1969 pruebas superadas

@@ -81,6 +81,15 @@ public partial class FirstNightSpeechBubble : Control
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             HorizontalAlignment = HorizontalAlignment.Left,
             MouseFilter = MouseFilterEnum.Ignore,
+            // The wrap width has to live on the Label, not on an ancestor.
+            // FollowSpeaker sizes the balloon from GetCombinedMinimumSize, and
+            // an autowrapped Label with no width of its own reports the height
+            // it would need if it wrapped at zero — one line per character.
+            // Measured at 1280x720: the balloon came out 380x~900, the
+            // placement clamp then pinned it to y=8 where the status bar cuts
+            // its first line off, and wrapping 87 characters that way cost a
+            // 627 ms frame spike. One opening line, three symptoms, one cause.
+            CustomMinimumSize = new Vector2(BubbleWidth, 0),
         };
         column.AddChild(_body);
 
