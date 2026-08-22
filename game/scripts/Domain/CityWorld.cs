@@ -2446,6 +2446,26 @@ public sealed class CityWorld
         return gathered;
     }
 
+
+    /// <summary>
+    /// Who is doing this piece of work. A named citizen wins; with nobody named the
+    /// founder answers.
+    /// </summary>
+    /// <remarks>
+    /// The fallback is a convenience a city of one is entitled to — when there is only
+    /// one pair of hands, asking which pair is noise — and it is deliberately not a
+    /// privilege: DEC-0037 settles that the founder is authorial, not special. Once the
+    /// city holds more than one person, selection is meant to come before the action
+    /// rather than the founder being assumed (issue #90), and this parameter is what
+    /// lets the caller say so. A citizen who is not in this city resolves to nothing
+    /// rather than silently falling back to the founder: acting as somebody else
+    /// because the person asked for was unknown is worse than refusing.
+    /// </remarks>
+    private Citizen? ResolveGatherer(CitizenId? gatherer) =>
+        gatherer is CitizenId requested
+            ? (_citizens.TryGetValue(requested, out Citizen? named) ? named : null)
+            : Hero;
+
     /// <summary>
     /// EG-1 generalised gather. Drains up to <paramref name="amount"/>
     /// units from the named <see cref="NaturalResourcePatch"/> and
@@ -2461,9 +2481,10 @@ public sealed class CityWorld
     /// </summary>
     public NaturalResourceGatherResult NaturalResourceGatherAvailability(
         int patchId,
-        int? unitId)
+        int? unitId,
+        CitizenId? gatherer = null)
     {
-        Citizen? hero = Hero;
+        Citizen? hero = ResolveGatherer(gatherer);
         if (hero is null || !hero.IsAvailable)
         {
             return new NaturalResourceGatherResult(
@@ -2533,13 +2554,17 @@ public sealed class CityWorld
     /// they work. That case is reported when it happens, and the work is not silently
     /// discarded: the unit keeps what was never taken.
     /// </remarks>
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null)
     {
         if (amount <= 0 || amount > GatheringRules.MaximumAmountPerOrder)
         {
             return new GatheringStartResult(GatheringStartOutcome.AmountRefused);
         }
-        if (Hero is not Citizen hero || !_citizens.ContainsKey(hero.Id))
+        if (ResolveGatherer(gatherer) is not Citizen hero)
         {
             return new GatheringStartResult(GatheringStartOutcome.CitizenUnavailable);
         }
@@ -2548,7 +2573,7 @@ public sealed class CityWorld
             return new GatheringStartResult(GatheringStartOutcome.CitizenCommitted);
         }
         NaturalResourceGatherResult availability =
-            NaturalResourceGatherAvailability(patchId, unitId);
+            NaturalResourceGatherAvailability(patchId, unitId, gatherer);
         if (!availability.CanGather)
         {
             // The refusal keeps its reason. Collapsing every one of them into "that node
@@ -2642,7 +2667,8 @@ public sealed class CityWorld
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int? unitId,
-        int amount)
+        int amount,
+        CitizenId? gatherer = null)
     {
         if (amount <= 0)
         {
@@ -2650,10 +2676,10 @@ public sealed class CityWorld
                 NaturalResourceGatherOutcome.NodeUnavailable);
         }
         NaturalResourceGatherResult availability =
-            NaturalResourceGatherAvailability(patchId, unitId);
+            NaturalResourceGatherAvailability(patchId, unitId, gatherer);
         if (!availability.CanGather) return availability;
         NaturalResourcePatch patch = _naturalResourcePatches[patchId];
-        Citizen hero = Hero!;
+        Citizen hero = ResolveGatherer(gatherer)!;
 
         int requested = amount;
         if (IsCarriedGroundResource(patch.ResourceType))

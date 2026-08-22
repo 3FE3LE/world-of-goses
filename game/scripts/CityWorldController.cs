@@ -987,17 +987,23 @@ public partial class CityWorldController : Node
 
     public NaturalResourceGatherResult GetNaturalResourceGatherAvailability(
         int patchId,
-        int unitId) =>
-        _session.GetNaturalResourceGatherAvailability(patchId, unitId);
+        int unitId,
+        CitizenId? gatherer = null) =>
+        _session.GetNaturalResourceGatherAvailability(patchId, unitId, gatherer);
 
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int unitId,
-        int amount) =>
-        _session.TryGatherFromPatch(patchId, unitId, amount);
+        int amount,
+        CitizenId? gatherer = null) =>
+        _session.TryGatherFromPatch(patchId, unitId, amount, gatherer);
 
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount) =>
-        _session.TryStartGathering(patchId, unitId, amount);
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null) =>
+        _session.TryStartGathering(patchId, unitId, amount, gatherer);
 
     public GatheringTask? GatheringTaskFor(CitizenId citizenId) =>
         _session.GatheringTaskFor(citizenId);

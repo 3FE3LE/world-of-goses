@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La recogida ya puede preguntar quién
+
+**2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1912 pruebas superadas
+
+Segundo incremento de #90, y una corrección de algo que dije mal ayer: el acoplamiento al
+fundador **no estaba sólo en la presentación**. `GatheringTask` llevaba un `CitizenId` desde
+siempre, sí, pero quien lo creaba nunca preguntaba: `CityWorld.TryStartGathering` resolvía el
+trabajador como `Hero`, y `NaturalResourceGatherAvailability` respondía por el fundador
+aunque se preguntara por otro. Una ciudad de tres mandaba al fundador a cada árbol porque no
+existía forma de decir otra cosa.
+
+Ahora existe. Recoger acepta un actor opcional en las tres capas —dominio, aplicación,
+controlador— y **el fundador responde cuando no se nombra a nadie**: una ciudad de una sola
+persona no tiene que nominar sus únicas manos. Eso es una conveniencia, no un privilegio. Y un
+nombre que la ciudad no conoce es un **rechazo**, nunca una sustitución silenciosa: actuar
+como alguien que el jugador no eligió es peor que negarse.
+
+Medido: dos ciudadanos trabajan dos unidades a la vez, la consulta de disponibilidad responde
+sobre la persona por la que se pregunta y no sobre el fundador, y sin nombrar a nadie va el
+fundador como siempre.
+
+**Lo que todavía no hace, y por qué paré aquí.** La vista sigue pidiendo la recogida como el
+fundador. La llegada al árbol es enteramente `_journeys.HeroCarrier`: el sprite que camina y
+el que da el hachazo son los suyos, y `PendingGather` es **una sola ranura**, así que la vista
+no puede ni representar dos recolecciones a la vez aunque el dominio sí. Pasar el actor en la
+vista sin arreglar eso asignaría la tarea a otro mientras en pantalla se mueve el fundador —
+una mentira visible, y peor que no haberlo tocado. Generalizar el caminante es el incremento
+siguiente, y es el grande: 257 referencias a `_journeys.*` en un fichero de 4619 líneas, de
+las cuales sólo 18 pasan por el diccionario general. El fundador no es un caso especial del
+sistema de viajes; es una segunda implementación aplanada del mismo `JourneyState`.
+
+
 ## Caminar deja de ser un privilegio
 
 **2026-08-21** · ciudadanos, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas

@@ -514,26 +514,35 @@ public sealed class CityGameSession
 
     public NaturalResourceGatherResult GetNaturalResourceGatherAvailability(
         int patchId,
-        int unitId) =>
-        _world.NaturalResourceGatherAvailability(patchId, unitId);
+        int unitId,
+        CitizenId? gatherer = null) =>
+        _world.NaturalResourceGatherAvailability(patchId, unitId, gatherer);
 
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int unitId,
-        int amount)
+        int amount,
+        CitizenId? gatherer = null)
     {
-        NaturalResourceGatherResult result = _world.TryGatherFromPatch(patchId, unitId, amount);
+        NaturalResourceGatherResult result =
+            _world.TryGatherFromPatch(patchId, unitId, amount, gatherer);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
 
     /// <summary>
-    /// Orders the hero to work a resource unit. The gather itself happens when the work
-    /// is done, on the world's clock — this only starts it.
+    /// Orders a citizen to work a resource unit — the founder when nobody is named,
+    /// which is what a city of one wants and not a privilege (DEC-0037). The gather
+    /// itself happens when the work is done, on the world's clock; this only starts it.
     /// </summary>
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null)
     {
-        GatheringStartResult result = _world.TryStartGathering(patchId, unitId, amount);
+        GatheringStartResult result =
+            _world.TryStartGathering(patchId, unitId, amount, gatherer);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
