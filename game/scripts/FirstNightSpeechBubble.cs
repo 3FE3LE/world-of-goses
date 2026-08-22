@@ -8,14 +8,13 @@ namespace WorldofGoses;
 /// The fire spirit's voice, spoken from where the spirit is standing.
 ///
 /// <para>
-/// Replaces the bottom band (<c>FirstNightDialogueStrip</c>, removed) as the
-/// night's surface. The band was decided in <c>DEC-0014</c> §3 and
-/// superseded by <c>DEC-0016</c>: it was never seen running until the
-/// NodePath that fed the whole sequence was fixed, and once visible it read
-/// as a detached caption bar — the words had no speaker, and the player's
-/// only verb was "Continuar" at the far edge of the screen. A balloon over
-/// the spirit puts the voice on the character and keeps the player's eyes in
-/// the world they are being taught about.
+/// The night's current surface, and a temporary one: <c>DEC-0039</c> moves
+/// dialogue to a framed box that shows who is talking, because a balloon
+/// competes with the persistent HUD for the space it needs. What this class
+/// must not lose on the way out is the lesson it was built on — the bottom
+/// band it replaced (<c>FirstNightDialogueStrip</c>, removed, decided in
+/// <c>DEC-0014</c> §3) failed because the words had no visible speaker, not
+/// because of where it sat.
 /// </para>
 ///
 /// <para>

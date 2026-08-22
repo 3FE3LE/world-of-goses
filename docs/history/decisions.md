@@ -116,27 +116,6 @@ surface and is deliberately **not** an entry in the per-lineage dictionary — i
 is not a lineage, and the available-lineages list must keep returning exactly
 eight.
 
-## DEC-0016 — The fire spirit speaks from a balloon in the world
-
-**Accepted** 2026-08-06 · presentation, narrative
-
-The first night's dialogue is a speech balloon anchored over the spirit, not a
-band at the bottom of the screen. The whole balloon is the confirm affordance.
-It renders on the diegetic world-dialogue layer: above the ambient tint, below
-the persistent HUD and below modals, and clicks outside it still reach the
-world.
-
-*Why the earlier design did not survive contact:* the bottom strip was
-specified before anything rendered it — the whole sequence was inert behind a
-mis-resolved `NodePath`, so it was never observed running. When it finally
-rendered it inherited the yellow panel fallback, sat on the viewport's bottom
-edge, and gave the words no visible speaker: the player read a caption bar
-while the character teaching them stood elsewhere on screen.
-
-Consequence: the balloon follows the spirit every frame, and the anchor is
-re-derived per frame because the macro view projects its streets by hand rather
-than through a camera transform. Re-parenting would not help.
-
 ## DEC-0017 — The biome is where the founder fell, not what the lineage is
 
 **Accepted** 2026-08-06 · presentation
@@ -903,3 +882,40 @@ support, the condition factor, the per-face calculations and any applied cap.
 place in this design to accidentally put a bonus; a hero flag is the most natural place to
 accidentally put a class. The thresholds themselves are deliberately not decided here — a
 floor is balance, and balance is measured, not asserted.
+
+## DEC-0039 — A conversation is a framed box that shows who is talking
+
+**Accepted** 2026-08-22 · presentation, narrative
+
+> **Dialogue is presented in a framed box with the speaker's identity beside the text — a
+> portrait frame and a name — and the camera, not the surface, is what puts the words on
+> the character.**
+
+This retires the world balloon anchored over the speaker (the rule this entry replaces,
+`DEC-0016`, kept in `git log`). The balloon obstructs, and inside a persistent HUD it is
+expensive to place: it is a `Control` the night repositions by hand every time the
+projection moves, clamped between the city panel and the expedition rail, dodging the
+status bar above and the action dock below. Proximity to the speaker was bought by making
+the surface compete with the HUD for space, and the hand-measurement that placement
+requires is what let a sizing defect hide the entire opening scene behind a 380×900 black
+column.
+
+**What must not come back.** The balloon replaced a bottom band, and the band's failure was
+not its position: it *gave the words no visible speaker*, so the player read a caption bar
+while the character teaching them stood elsewhere on screen. A box that ships without a
+visible speaker is that band under a new name. Identity is the box's first element, not a
+later improvement — and the camera closes the rest of the distance by stepping toward
+whoever is talking, in the discrete steps the project already uses to enter a building,
+never a continuous glide.
+
+**Art is not the gate.** Fonts are the only assets this design treats as settled. The
+portrait frame renders a deliberate empty state until per-speaker art exists; the lineage
+splashes that exist today are usable but not final — they carry backgrounds, and the
+intent is character-only. A missing portrait must read as a frame waiting, never as a
+surface that failed to load.
+
+**Who is speaking is data.** The speaker and whether a line is speech or narration are
+fields of the node, resolved by whoever renders it. They are not a hand-maintained set of
+ids: that is what the first night does today, with one id in the set and a second render
+path that draws a speech tail without consulting it — which presents narration *about* the
+spirit as the spirit narrating itself.
