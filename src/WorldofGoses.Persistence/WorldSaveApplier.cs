@@ -715,6 +715,23 @@ internal static class WorldSaveApplier
         // can be re-taken on the same person, and a task whose citizen or patch no
         // longer exists is dropped rather than throwing: a lost gather is not worth
         // costing the player their city.
+        // Decisions come back as they were written, in order. Nothing re-derives
+        // them from a citizen's profile on load: a decision the story took is
+        // world state, and re-deriving would silently disagree with the ledger
+        // the moment a decision comes from anywhere but onboarding.
+        foreach (DecisionRecordSave decision in save.Decisions)
+        {
+            if (decision is null) continue;
+            if (string.IsNullOrWhiteSpace(decision.ConversationId)) continue;
+            if (string.IsNullOrWhiteSpace(decision.DecisionId)) continue;
+            if (string.IsNullOrWhiteSpace(decision.AnswerId)) continue;
+            world.Decisions.TryRecord(new DecisionRecord(
+                decision.ConversationId,
+                decision.DecisionId,
+                decision.AnswerId,
+                Math.Max(0, decision.Tick)));
+        }
+
         foreach (GatheringTaskSave gathering in save.GatheringTasks)
         {
             if (gathering is null) continue;

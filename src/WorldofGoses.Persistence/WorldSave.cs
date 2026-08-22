@@ -69,6 +69,7 @@ public sealed class WorldSave
     ///   <item><description>v42 — food stops being charged per member-tick and is eaten by the jornada (DEC-0034). An expedition persists the meals it has taken (<c>RationsEaten</c>) because consumption is now an event at the city's own daybreak rather than a fraction derived from <c>MemberTicksAway</c>, and <c>SupplyResource</c>/<c>SupplyAmount</c> are repurposed: they used to name the material a route <em>required</em> to be dispatched at all — a unit of Branches for a food forage, which the consumption code then ate as a ration — and now name the food the party set out carrying. <c>MigrateV41ToV42</c> hands an in-flight party's hold back to the store and clears its reservation: there is no honest way to turn a unit of Branches into provisions, so the party keeps walking on the jornada it already ate at home and turns for the gate at the next daybreak, which is what a party with empty packs does under the new rule.</description></item>
     ///   <item><description>v43 — a source has a place (<c>ResourceOpportunitySave.DistancePx</c>) and a gathering objective demands it (<c>ObjectiveFoundBeyondPx</c>), so the road closer in than the source holds nothing for that errand (#81). The measurement gains the sources a full list had to refuse (<c>OpportunitiesMissedForRoom</c>). <c>MigrateV42ToV43</c> writes zero into both distances, and that is the truth rather than a compromise: the two sources a city starts with are the ground by the gate, and a discovered one had no place to record because nothing recorded one. Back-filling a plausible depth would move sources the player has already been shown.</description></item>
     ///   <item><description>v44 — the city remembers whether it has already met its first neighbour (<c>FirstCitizenMetAtTick</c>, <c>DEC-0036</c>). A milestone rather than a derived fact: the directed meeting happens once, at the far end of an ordinary errand and with no Town Hall involved, so a save that forgot it would hand out a free neighbour again on every reload. <c>MigrateV43ToV44</c> stamps a city that already holds more than one citizen as met at the tick the save was written — it is plainly past the milestone, and back-dating it to a journey nobody recorded would invent history — and leaves a city still alone at null, which is the truth about it.</description></item>
+    ///   <item><description>v45 — the story's decisions become city state (<c>Decisions</c>): what conversation asked, what was answered, and when, as ids and never as a conclusion about what the answer means. A boolean like <c>SpiritTrusted</c> in a save freezes one reading of a choice into every existing file, so a second consequence would need a migration and a changed mind a rewrite; ids let a consequence added years later read the same recorded answer. The founder's onboarding answers already existed — scored, persisted and carried all the way into <c>HeroProfileSnapshot</c> inside <c>CitizenProfileSave.NarrativeMemory</c>, where nothing rendered them — so <c>MigrateV44ToV45</c> inherits them into the ledger rather than starting empty: the data was there, and moving where it lives is exactly what a migration is for. A city that answered nothing migrates to an empty ledger, which is a valid city and not a lossy one.</description></item>
     /// </list>
     /// <para>
     /// The v30 note above described the combat expression as derived from the
@@ -78,7 +79,7 @@ public sealed class WorldSave
     /// date loads with a different expression than it used to.
     /// </para>
     /// </summary>
-    public const int CurrentVersion = 44;
+    public const int CurrentVersion = 45;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -121,6 +122,12 @@ public sealed class WorldSave
 
     /// <summary>Gathers in progress. Empty on a pre-v40 save, which had none to lose.</summary>
     public List<GatheringTaskSave> GatheringTasks { get; set; } = new();
+
+    /// <summary>
+    /// Decisions the story has taken, oldest first. Empty in a save written
+    /// before v45; a city with no decisions is a valid city.
+    /// </summary>
+    public List<DecisionRecordSave> Decisions { get; set; } = new();
     public List<ResourceOpportunitySave> ResourceOpportunities { get; set; } = new();
     public int? PendingProspectSeed { get; set; }
     public string? PendingProspectName { get; set; }

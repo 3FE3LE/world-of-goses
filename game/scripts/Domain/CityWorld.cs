@@ -140,6 +140,13 @@ public sealed class CityWorld
     /// hold the calendar or keep the spirit present reads this one predicate.
     /// </summary>
     public bool IsFirstNightActive => _firstNight?.IsActive == true;
+
+    /// <summary>
+    /// Every decision this city's story has taken. City-level on purpose: an
+    /// answer that shapes what the settlement becomes is not the property of
+    /// whoever happened to be asked (#97).
+    /// </summary>
+    public DecisionLedger Decisions { get; } = new();
     // Territory expansion is intentionally suspended while the finite visual
     // boundary is redesigned. Persisted frontier parcels remain valid save
     // data, but no expedition may target or expose them in this increment.
@@ -1151,6 +1158,43 @@ public sealed class CityWorld
     /// separately so test fixtures can opt out of the empty-field
     /// gathering target.
     /// </summary>
+
+    /// <summary>
+    /// Records what the player answered, once. Returns false when that decision
+    /// was already answered — the first answer stands.
+    /// </summary>
+    /// <remarks>
+    /// Refusing the overwrite is a domain rule rather than a courtesy the UI does
+    /// for us: a surface that forgets to hide a resolved branch must not be able
+    /// to rewrite the story behind it.
+    /// </remarks>
+    public bool RecordDecision(string conversationId, string decisionId, string answerId) =>
+        Decisions.TryRecord(new DecisionRecord(conversationId, decisionId, answerId, _tick));
+
+    /// <summary>
+    /// Seeds the ledger with the answers a founder already gave during
+    /// onboarding, which the game has been collecting and persisting — inside the
+    /// citizen's profile — with nothing able to read them.
+    /// </summary>
+    /// <remarks>
+    /// The stored form is <c>"question:choice"</c>
+    /// (<see cref="FounderNarrativeScorer"/>), so both halves survive and become
+    /// a decision id and an answer id. A malformed entry is skipped rather than
+    /// throwing: a hand-edited or truncated save must not stop a city from
+    /// loading over a diary entry.
+    /// </remarks>
+    private void SeedFounderDecisions(FounderNarrativeMemory memory)
+    {
+        foreach (string entry in memory.AnswerIds)
+        {
+            int separator = entry.IndexOf(':');
+            if (separator <= 0 || separator == entry.Length - 1) continue;
+            RecordDecision(
+                FounderNarrativeCatalog.ConversationId,
+                entry.Substring(0, separator),
+                entry.Substring(separator + 1));
+        }
+    }
     public HeroCreationResult TryCreateHero(HeroCreationRequest request)
     {
         if (Hero is not null)
@@ -1198,6 +1242,10 @@ public sealed class CityWorld
         // The authored first night begins where the manifestation ends, with no
         // extra scene and no clock change: a fresh world is already at Day 1
         // 00:00, which is night.
+        if (founderProfile.FounderOnboardingResult is { } answered)
+        {
+            SeedFounderDecisions(answered.NarrativeMemory);
+        }
         _firstNight = new FirstNightState(startedAtTick: _tick);
         return HeroCreationResult.Success(hero.Id, founderProfile.FounderOnboardingResult);
     }

@@ -21,6 +21,13 @@ namespace WorldofGoses.Domain;
 /// </summary>
 public static class FounderNarrativeCatalog
 {
+    /// <summary>
+    /// The id this questionnaire's decisions are recorded under in
+    /// <see cref="DecisionLedger"/>. Stable: it names the conversation, not the
+    /// screen it happened on.
+    /// </summary>
+    public const string ConversationId = "founder.onboarding";
+
     public static IReadOnlyList<FounderNarrativeQuestion> Questions { get; } =
         Array.AsReadOnly(new[]
         {

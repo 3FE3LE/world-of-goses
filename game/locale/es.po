@@ -1540,6 +1540,12 @@ msgstr "Perfil del héroe"
 msgid "ui.hero_profile.no_hero"
 msgstr "Aún no se ha creado ningún héroe."
 
+msgid "ui.hero_profile.decisions"
+msgstr "Lo que respondiste"
+
+msgid "ui.hero_profile.decision_line"
+msgstr "{0} — {1}"
+
 msgid "ui.hero_profile.role"
 msgstr "Rol: Héroe"
 

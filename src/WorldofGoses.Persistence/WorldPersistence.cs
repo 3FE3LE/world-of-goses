@@ -367,6 +367,17 @@ public static class WorldPersistence
             });
         }
 
+        foreach (DecisionRecord decision in world.Decisions.Records)
+        {
+            save.Decisions.Add(new DecisionRecordSave
+            {
+                ConversationId = decision.ConversationId,
+                DecisionId = decision.DecisionId,
+                AnswerId = decision.AnswerId,
+                Tick = decision.Tick,
+            });
+        }
+
         foreach (GatheringTask gathering in world.GatheringTasks)
         {
             save.GatheringTasks.Add(new GatheringTaskSave
@@ -2274,6 +2285,7 @@ public static class WorldPersistence
                 41 => MigrateV41ToV42(save),
                 42 => MigrateV42ToV43(save),
                 43 => MigrateV43ToV44(save),
+                44 => MigrateV44ToV45(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3435,6 +3447,52 @@ public static class WorldPersistence
     /// for everyone would have handed an established city a free neighbour on its next
     /// sortie.
     /// </remarks>
+    /// <summary>
+    /// v45 — decisions become city state. The founder's onboarding answers were
+    /// already being collected and persisted inside
+    /// <c>CitizenProfileSave.NarrativeMemory</c>, where nothing could read them,
+    /// so the step inherits them instead of starting empty: the data exists, and
+    /// a migration moving where it lives is exactly the right place to say so.
+    /// A city that never answered anything migrates to an empty ledger, which is
+    /// a valid city and not a lossy one.
+    /// </summary>
+    public static WorldSave MigrateV44ToV45(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 44)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV44ToV45 expects version 44 but found {save.Version}.");
+        }
+        save.Decisions ??= new List<DecisionRecordSave>();
+        if (save.Decisions.Count == 0)
+        {
+            foreach (CitizenSave citizen in save.Citizens)
+            {
+                List<string>? answers = citizen?.Profile?.NarrativeMemory?.AnswerIds;
+                if (answers is null) continue;
+                foreach (string entry in answers)
+                {
+                    if (string.IsNullOrWhiteSpace(entry)) continue;
+                    int separator = entry.IndexOf(':');
+                    if (separator <= 0 || separator == entry.Length - 1) continue;
+                    save.Decisions.Add(new DecisionRecordSave
+                    {
+                        ConversationId = "founder.onboarding",
+                        DecisionId = entry.Substring(0, separator),
+                        AnswerId = entry.Substring(separator + 1),
+                        // The answers were given before the city had a clock the
+                        // player could see, so tick 0 is the honest stamp rather
+                        // than the moment the save happened to be migrated.
+                        Tick = 0,
+                    });
+                }
+            }
+        }
+        save.Version = 45;
+        return save;
+    }
+
     public static WorldSave MigrateV43ToV44(WorldSave save)
     {
         ArgumentNullException.ThrowIfNull(save);

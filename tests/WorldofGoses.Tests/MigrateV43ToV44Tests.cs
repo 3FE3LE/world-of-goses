@@ -29,7 +29,9 @@ public sealed class MigrateV43ToV44Tests
 
         Assert.Equal(44, migrated.Version);
         Assert.Equal(migrated.CurrentTick, migrated.FirstCitizenMetAtTick);
-        Assert.Equal(WorldSave.CurrentVersion, migrated.Version);
+        // The step under test lands on 44; the rest of the way to today is the
+        // chain's job, so this test survives the next schema bump.
+        WorldPersistence.MigrateToCurrent(migrated);
         WorldPersistence.Validate(migrated);
         Assert.Equal(
             migrated.FirstCitizenMetAtTick,
@@ -49,7 +51,7 @@ public sealed class MigrateV43ToV44Tests
         WorldSave migrated = WorldPersistence.MigrateV43ToV44(v43);
 
         Assert.Null(migrated.FirstCitizenMetAtTick);
-        Assert.Null(WorldPersistence.FromSave(migrated).FirstCitizenMetAtTick);
+        Assert.Null(WorldPersistence.FromSave(WorldPersistence.MigrateToCurrent(migrated)).FirstCitizenMetAtTick);
     }
 
     [Fact]

@@ -16,6 +16,42 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Lo que respondiste, por fin leído
+
+**2026-08-22** · narrativa, persistencia, presentación · esquema **44 → 45** · 1975 pruebas superadas
+
+El perfil del héroe muestra ahora **lo que el jugador respondió** al fundar la ciudad. No es
+contenido nuevo: esas once respuestas se puntuaban, se guardaban y viajaban hasta
+`HeroProfileSnapshot` —hasta la capa de presentación— y ahí se caían sin que nada las
+pintara. El juego llevaba desde el principio escribiendo un diario que nadie leía.
+
+**Las decisiones pasan a ser estado de la ciudad.** `DecisionLedger` guarda qué conversación
+preguntó, qué se respondió y cuándo, **como ids y nunca como conclusión**. Un booleano tipo
+`SpiritTrusted` en el guardado congelaría una lectura de una respuesta en todos los archivos
+existentes: añadir una segunda consecuencia pediría migración y cambiar de opinión pediría
+reescritura. Con ids, una consecuencia inventada dentro de un año lee la misma respuesta ya
+grabada sin que la forma del save se mueva. Hay una prueba que lo vigila por reflexión: si
+alguien mete un `bool` o un `enum` en el registro guardado, falla.
+
+**Y son de la ciudad, no de una persona.** Vivían dentro de `CitizenProfile`, que es donde
+dejaban de ser alcanzables por cualquier cosa que no estuviera mirando a ese ciudadano. Una
+respuesta que decide en qué se convierte el asentamiento no es propiedad de quien estaba
+delante cuando se la preguntaron.
+
+**Reabrir no reescribe.** El registro es de escritura única por (conversación, decisión): la
+primera respuesta se queda y la segunda se rechaza. Es regla del dominio y no cortesía de la
+interfaz — una superficie que se olvide de ocultar una rama ya resuelta no puede corromper la
+historia por detrás.
+
+**La migración hereda en vez de vaciar.** `MigrateV44ToV45` recoge las respuestas que el
+propio save ya cargaba en el perfil del fundador y las pasa al registro. El dato existía;
+mover dónde vive es exactamente para lo que sirve una migración. Una ciudad que nunca
+respondió nada migra a un registro vacío, y eso es una ciudad válida, no una perdida.
+
+Verificado en una partida real de día 119: el save de v44 se migró y el perfil sacó a la luz
+cinco respuestas que llevaban meses en el archivo — «La palabra que no termina — «Regresa.»»
+entre ellas.
+
 ## La conversación se lee en una caja que dice quién habla
 
 **2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas

@@ -2737,6 +2737,12 @@ msgstr ""
 msgid "ui.hero_profile.condition_heading"
 msgstr ""
 
+msgid "ui.hero_profile.decision_line"
+msgstr ""
+
+msgid "ui.hero_profile.decisions"
+msgstr ""
+
 msgid "ui.hero_profile.elemental_affinity"
 msgstr ""
 
