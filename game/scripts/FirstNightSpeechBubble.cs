@@ -1,5 +1,6 @@
 #nullable enable
 using Godot;
+using WorldofGoses.Domain;
 using WorldofGoses.Ui;
 
 namespace WorldofGoses;
@@ -124,26 +125,33 @@ public partial class FirstNightSpeechBubble : Control
     /// quiet affordance label ("Continue", "Give in to sleep") that tells the
     /// player the balloon itself is clickable.
     /// </summary>
-    public void Speak(string body, string confirmHint, bool hasSpeaker = true)
+    public void Speak(
+        string body,
+        string confirmHint,
+        DialogueVoice voice,
+        bool speakerOnScreen)
     {
         _body.Text = body;
         _hint.Text = confirmHint;
-        // No tail when nobody is speaking. The night opens on narration —
-        // the founder's landing mark, the spirit noticing it — at a stage
-        // where FirstNightRules.SpiritIsPresent is still false, so a tail
-        // would point at empty ground.
-        _hasSpeaker = hasSpeaker;
-        _tail.Visible = hasSpeaker;
 
-        // Narration is the world's voice, so it is centred and quieter;
-        // speech is someone talking to you, so it is ranged left and carries
-        // the dialogue tier. Without the distinction a tail-less balloon still
-        // read as a character speaking, just one whose tail had gone missing.
-        _body.ThemeTypeVariation = hasSpeaker ? "DialogText" : "BodyText";
-        _body.HorizontalAlignment = hasSpeaker
+        // The rule lives here, so no caller can get it wrong: a tail is drawn
+        // when somebody is actually speaking AND they are on screen to point at.
+        // Voice comes from the node; presence is a fact about the scene. The
+        // night opens on narration at a stage where SpiritIsPresent is still
+        // false, and a tail there would point at empty ground.
+        bool spoken = voice == DialogueVoice.Speech;
+        _hasSpeaker = spoken && speakerOnScreen;
+        _tail.Visible = _hasSpeaker;
+
+        // Narration is the world's voice, so it is centred and quieter; speech
+        // is someone talking to you, so it is ranged left and carries the
+        // dialogue tier. Without the distinction a tail-less balloon still read
+        // as a character speaking, just one whose tail had gone missing.
+        _body.ThemeTypeVariation = spoken ? "DialogText" : "BodyText";
+        _body.HorizontalAlignment = spoken
             ? HorizontalAlignment.Left
             : HorizontalAlignment.Center;
-        _body.Modulate = hasSpeaker ? Colors.White : NarrationTint;
+        _body.Modulate = spoken ? Colors.White : NarrationTint;
 
         Visible = true;
         UiMotion.FadeIn(this);

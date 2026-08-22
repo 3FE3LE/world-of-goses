@@ -78,37 +78,88 @@ public sealed class FirstNightDialogueCatalogTests
                 // about it. A node is now attributed to whoever actually says
                 // it, so the UI can present narration as narration.
                 Assert.Equal(
-                    FireSpiritDialogueCatalog.SpeakerFor(node!.Id),
-                    node.SpeakerId);
-                Assert.Contains(
-                    node.SpeakerId,
-                    new[]
-                    {
-                        FireSpiritDialogueCatalog.FireSpiritSpeakerId,
-                        FireSpiritDialogueCatalog.NarratorSpeakerId,
-                    });
-                Assert.False(string.IsNullOrWhiteSpace(node.BodyKey));
+                    node!.Voice == DialogueVoice.Speech
+                        ? DialogueSpeakerId.FireSpirit
+                        : DialogueSpeakerId.Narrator,
+                    node.Speaker);
+                DialogueText.Sentence body = Assert.IsType<DialogueText.Sentence>(node.Body);
+                Assert.StartsWith("firstnight.", body.Key);
+                Assert.Empty(body.Values);
             }
         }
     }
 
     /// <summary>
-    /// Guards the split itself. If every node drifted back to one speaker the
+    /// Guards the split itself. If every beat drifted back to one voice the
     /// assertions above would still pass while the night lost the distinction
     /// between the world describing a scene and the spirit talking to you.
     /// </summary>
     [Fact]
-    public void NightCarriesBothNarrationAndSpokenNodes()
+    public void NightCarriesBothNarrationAndSpokenBeats()
     {
-        var speakers = new HashSet<string>(StringComparer.Ordinal);
+        var voices = new HashSet<DialogueVoice>();
         foreach (FirstNightStage stage in DialogueStages())
         {
             DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
-            if (node is not null) speakers.Add(node.SpeakerId);
+            if (node is not null) voices.Add(node.Voice);
         }
 
-        Assert.Contains(FireSpiritDialogueCatalog.NarratorSpeakerId, speakers);
-        Assert.Contains(FireSpiritDialogueCatalog.FireSpiritSpeakerId, speakers);
+        Assert.Contains(DialogueVoice.Narration, voices);
+        Assert.Contains(DialogueVoice.Speech, voices);
+    }
+
+    /// <summary>
+    /// The build stages are beats too, and they are narration: the copy speaks
+    /// about the spirit in the third person. They used to reach the balloon
+    /// through a call that passed no attribution at all and therefore always
+    /// drew a speech tail.
+    /// </summary>
+    [Theory]
+    [InlineData(FirstNightStage.ColdExplained)]
+    [InlineData(FirstNightStage.ShelterExplained)]
+    public void DirectiveNodeIsNarrationAndCarriesRecipeQuantities(FirstNightStage stage)
+    {
+        DialogueNode? node = FireSpiritDialogueCatalog.DirectiveNodeFor(stage);
+
+        Assert.NotNull(node);
+        Assert.Equal(DialogueVoice.Narration, node!.Voice);
+        Assert.Equal(DialogueSpeakerId.Narrator, node.Speaker);
+        // Every number the player reads is a model value, never copy: the leaf
+        // that carries it is a Quantity, and the resource is named by the
+        // renderer rather than spelled out in a translated string.
+        var quantities = new List<int>();
+        var materials = new List<ResourceType>();
+        Collect(node.Body, quantities, materials);
+        IReadOnlyList<RecipeInput> inputs =
+            FoundingSiteRules.InputsFor(FirstNightRules.ModuleFor(stage));
+        Assert.Equal(inputs.Select(input => input.Amount).OrderBy(amount => amount), quantities.OrderBy(amount => amount));
+        Assert.Equal(inputs.Select(input => input.Resource).OrderBy(resource => resource), materials.OrderBy(resource => resource));
+    }
+
+    [Fact]
+    public void DirectiveNodeIsNullWhereNoModuleIsPending()
+    {
+        Assert.Null(FireSpiritDialogueCatalog.DirectiveNodeFor(FirstNightStage.Manifested));
+        Assert.Null(FireSpiritDialogueCatalog.DirectiveNodeFor(FirstNightStage.Concluded));
+    }
+
+    private static void Collect(
+        DialogueText text,
+        List<int> quantities,
+        List<ResourceType> materials)
+    {
+        switch (text)
+        {
+            case DialogueText.Sentence sentence:
+                foreach (DialogueText value in sentence.Values) Collect(value, quantities, materials);
+                break;
+            case DialogueText.Quantity quantity:
+                quantities.Add(quantity.Value);
+                break;
+            case DialogueText.Material material:
+                materials.Add(material.Resource);
+                break;
+        }
     }
 
     [Theory]

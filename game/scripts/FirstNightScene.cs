@@ -162,40 +162,6 @@ public partial class FirstNightScene : Node
     /// Where the spirit currently belongs: beside the founder until the
     /// campfire exists, over the flame afterwards.
     /// </summary>
-    /// <summary>
-    /// What the spirit is asking for at a build stage, with the quantities
-    /// read from <see cref="FoundingSiteRules.InputsFor"/> at display time so
-    /// a recipe change can never leave the tutorial lying to the player.
-    /// </summary>
-    private static string DescribeModuleDirective(FirstNightStage stage)
-    {
-        FoundingSiteModule module = FirstNightRules.ModuleFor(stage);
-        var parts = new System.Collections.Generic.List<string>();
-        foreach (RecipeInput input in FoundingSiteRules.InputsFor(module))
-        {
-            parts.Add(UiText.Format(
-                "firstnight.directive.amount",
-                input.Amount,
-                ResourceTypeLocalizer.Label(input.Resource)));
-        }
-
-        string needed = parts.Count switch
-        {
-            0 => string.Empty,
-            1 => parts[0],
-            _ => UiText.Format(
-                "firstnight.directive.join",
-                string.Join(", ", parts.GetRange(0, parts.Count - 1)),
-                parts[^1]),
-        };
-
-        return UiText.Format(
-            module == FoundingSiteModule.Campfire
-                ? "firstnight.directive.campfire"
-                : "firstnight.directive.bedroll",
-            needed);
-    }
-
     private Vector2 SpiritAnchor()
     {
         FirstNightStage? stage = _controller?.GetFirstNightStage();
@@ -348,42 +314,35 @@ public partial class FirstNightScene : Node
         // flame instead.
         _embers.Vanish();
 
-        // Resolve the body text from the catalogue; the catalogue
-        // returns null for stages that wait on a module, which is
-        // exactly when the balloon should hide — the player is being
-        // asked to build something, not to read.
+        // One beat, one path. The catalogue answers for every stage: the authored
+        // line where there is one, and the build directive where the player is
+        // being asked to make something instead of to read. The directive used to
+        // be composed here and handed over through a second call that passed no
+        // attribution, so it always drew a speech tail — narration presented as
+        // the spirit narrating itself.
         LineageId lineage = _controller.GetHeroLineageId() ?? LineageId.Ardhen;
         FirstNightStage activeStage = stage.Value;
-        DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage);
-        if (node is null && FirstNightRules.WaitsForModule(activeStage))
-        {
-            // The two build stages have no authored line on purpose: they wait
-            // for the player to make something. Left at that, the spirit fell
-            // silent after two sentences and the "organic tutorial" never
-            // taught anything. The balloon now carries a directive instead —
-            // derived from the real recipe, never a hand-written quantity,
-            // per DEC-0014 §4.
-            _bubble.Speak(DescribeModuleDirective(activeStage), string.Empty);
-            _bubble.FollowSpeaker(SpiritAnchor());
-        }
-        else if (node is null)
+        DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage)
+            ?? FireSpiritDialogueCatalog.DirectiveNodeFor(activeStage);
+        if (node is null)
         {
             _bubble.Vanish();
         }
         else
         {
+            // No confirm affordance while a module is pending: the way forward is
+            // building the thing, not clicking the balloon.
+            bool waiting = FirstNightRules.WaitsForModule(activeStage);
             bool isSleeping = activeStage == FirstNightStage.Sleeping;
             _bubble.Speak(
-                UiText.Get(node.BodyKey),
-                UiText.Get(isSleeping
-                    ? WorldofGoses.Domain.Tr.FirstNight.SleepButton
-                    : WorldofGoses.Domain.Tr.FirstNight.FollowButton),
-                // Attribution comes from the node, not from whether the spirit
-                // happens to be on screen: five of the six authored bodies are
-                // narration about the spirit, and a balloon with a tail
-                // presented them as the spirit narrating itself.
-                hasSpeaker: node.SpeakerId == FireSpiritDialogueCatalog.FireSpiritSpeakerId
-                    && FirstNightRules.SpiritIsPresent(activeStage));
+                DialogueTextResolver.Resolve(node.Body),
+                waiting
+                    ? string.Empty
+                    : UiText.Get(isSleeping
+                        ? WorldofGoses.Domain.Tr.FirstNight.SleepButton
+                        : WorldofGoses.Domain.Tr.FirstNight.FollowButton),
+                node.Voice,
+                speakerOnScreen: FirstNightRules.SpiritIsPresent(activeStage));
             _bubble.FollowSpeaker(SpiritAnchor());
         }
 

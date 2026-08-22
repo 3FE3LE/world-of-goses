@@ -87,7 +87,7 @@ touched — regardless of which domain owns the feature.
 - **Conditional skills:** `city-simulation` (Founding Site modules and recipes), `lineages-and-cultures` (per-lineage reactions), `technical-foundation` (persistence seam, schema version)
 - **Canonical docs:** `docs/systems/first-night.md`, `docs/history/decisions.md` → DEC-0014, `docs/ai/CROSS_DOMAIN_INVARIANTS.md` → First night
 - **Code:** `game/scripts/Domain/FirstNightState.cs`, `FirstNightStage.cs`, `FirstNightRules.cs`, `FoundingSiteRules.cs`, `FireSpiritDialogueCatalog.cs`, `game/scripts/FirstNightSpeechBubble.cs`, `FirstNightScene.cs`, `FireSpiritVisual.cs`, `FirstNightEmbers.cs`, `FirstNightContextCommentary.cs`, `CityWorldController.cs` (`FirstNightStageChanged` signal), `ExpeditionPanel.cs` (`RefreshObjectives`, the authored-objective branch), `ExpeditionPlanningSnapshot.cs` (`SpiritTrailUnlocked`), `game/locale/en.po` + `es.po` (`firstnight.*` keys)
-- **Hard rule:** the route is strictly linear; variations per `LineageId` are textual reactions only, never route branches. `DialogueRunner.RunAsync` is **not** used here — `FirstNightState.CurrentDialogueNodeId` is the persistence seam. Quantities come from `FoundingSiteRules.InputsFor`, never from a hardcoded msgid. The night advances on a closed dialogue node or a completed module, never on the clock.
+- **Hard rule:** the route is strictly linear; variations per `LineageId` are textual reactions only, never route branches. `FirstNightState.CurrentDialogueNodeId` is the persistence seam; the async runner that could never honour it was removed (#94). Quantities come from `FoundingSiteRules.InputsFor`, never from a hardcoded msgid. The night advances on a closed dialogue node or a completed module, never on the clock.
 - **Consult `city-simulation` when:** the campfire, bedroll, cache, or canopy recipes change — the night's quantities must follow.
 - **Consult `lineages-and-cultures` when:** the per-lineage reaction copy changes or a new lineage is added.
 - **Consult `technical-foundation` when:** the schema bump question returns, or the `SpiritDeparted` event needs to persist a new field.
@@ -285,7 +285,7 @@ touched — regardless of which domain owns the feature.
 - **Required skills:** `narrative-lore`, `core-game-vision`
 - **Conditional skills:** `lineages-and-cultures`, `citizens-rpg`, `presentation-experience`
 - **Canonical docs:** `docs/world/vision-and-pillars.md`, `06_LINEAGES.md`, `07_ONBOARDING_AND_FOUNDER.md`, `13_KOVARI_CUBE.md`, `14-21_LINEAGES_*.md`
-- **Code:** `game/scripts/Domain/Dialogue.cs`, `DialogueRunner.cs`, `FounderNarrativeCatalog.cs`, `game/scripts/Ui/WorldEventTextFormatter.cs`
+- **Code:** `game/scripts/Domain/DialogueNode.cs`, `DialogueVoice.cs`, `DialogueText.cs`, `DialogueSpeakerId.cs`, `FireSpiritDialogueCatalog.cs`, `FounderNarrativeCatalog.cs`, `game/scripts/Ui/DialogueTextResolver.cs`, `WorldEventTextFormatter.cs`
 - **Hard rule:** `narrative-lore` may not invent mechanics or bonuses. It proposes; the mechanical domain decides.
 
 ### Chronicle

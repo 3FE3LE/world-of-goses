@@ -16,6 +16,42 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Quién habla es un dato, y el texto ya no es una cadena
+
+**2026-08-22** · narrativa, presentación · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+El jugador ve una cosa cambiar, y es una que estaba mal: el compás en el que la noche pide
+construir —«El espíritu señala el suelo. Necesitas 3 ramas y 2 piedras pequeñas…»— **dejó de
+presentarse como si el espíritu lo dijera**. Es narración en tercera persona sobre él, así
+que ahora se lee como narración: centrada, sin cola apuntando a la llama. El texto es
+idéntico, con los números saliendo de la receta real como antes.
+
+**Lo que lo causaba.** La atribución era un `HashSet` de un solo id con el criterio escrito
+en un comentario, y había **dos** rutas de render: la de los compases autorales, que
+consultaba la atribución, y la del directivo, que se componía en la escena y llamaba al globo
+sin pasarla — así que dibujaba cola siempre. Ahora el compás es un `DialogueNode` con
+`Speaker` y `Voice` como campos, el directivo se compone en el dominio como cualquier otro
+compás, y el globo aplica la regla él mismo: cola sólo si la voz es habla **y** el hablante
+está en pantalla. Ningún llamante puede equivocarse porque ya no hay booleano que pasar.
+
+**El texto pasa a ser un árbol semántico** — `Sentence`, `Quantity`, `Material` — en vez de
+una cadena. No hay enum de énfasis: el caso *es* el rol, así que #99 podrá colorear cantidad
+y material sin que ninguna superficie parsee marcado, y sin meter `[color=…]` en un `msgstr`.
+Y no se parten frases en trozos coloreados: una frase sigue siendo una clave con
+placeholders, porque partirla se rompe en cuanto cambia el orden de las palabras. El árbol no
+inventa estructura: **tipa la que ya existía** en tres `UiText.Format` anidados dentro de la
+presentación.
+
+**Una cobertura que este cambio se llevaba por delante, y quedó cubierta.** El validador de
+localización encuentra claves escaneando literales en las llamadas a `UiText`; al mover la
+composición al dominio, las cuatro claves del directivo llegan como variables y el escaneo ya
+no las ve. Hay una prueba nueva que las valida por reflexión sobre `Tr.FirstNight` contra los
+dos catálogos, y de paso descubrió que una de esas 59 constantes no es de la primera noche
+(`SpiritTrailLockedTooltip` es `ui.expedition.*`).
+
+Sigue sin haber elecciones, a propósito: un nodo crece una lista de opciones cuando una
+conversación ramifique de verdad (#44), no antes.
+
 ## Un solo sistema de diálogo, y es el que se usa
 
 **2026-08-22** · narrativa, técnico · esquema 44 (sin cambios) · 1963 pruebas superadas

@@ -86,8 +86,67 @@ public static class FireSpiritDialogueCatalog
     {
         string? id = IdForStage(stage);
         if (id is null) return null;
-        return new DialogueNode(id, SpeakerFor(id), BodyKeyFor(id, lineage));
+        DialogueVoice voice = VoiceFor(id);
+        return new DialogueNode(
+            id,
+            voice == DialogueVoice.Speech ? DialogueSpeakerId.FireSpirit : DialogueSpeakerId.Narrator,
+            voice,
+            new DialogueText.Sentence(BodyKeyFor(id, lineage)));
     }
+
+    /// <summary>
+    /// The beat the player is asked to build something at, as a node like any
+    /// other. This used to be composed in the scene and handed to the balloon
+    /// through a second call that never passed attribution, so it always drew a
+    /// speech tail — narration presented as the spirit narrating itself. The
+    /// numbers come from the real recipe, never from the copy (DEC-0014 §4).
+    /// </summary>
+    /// <remarks>
+    /// The inputs fold right with <c>firstnight.directive.join</c>. Every recipe
+    /// the founding site has takes two, which reads exactly as before; a future
+    /// three-input recipe would read "a y b y c" until the copy grows a list
+    /// key, and that is a copy decision, not a silent one.
+    /// </remarks>
+    public static DialogueNode? DirectiveNodeFor(FirstNightStage stage)
+    {
+        if (!FirstNightRules.WaitsForModule(stage)) return null;
+        FoundingSiteModule module = FirstNightRules.ModuleFor(stage);
+        IReadOnlyList<RecipeInput> inputs = FoundingSiteRules.InputsFor(module);
+        if (inputs.Count == 0) return null;
+
+        DialogueText needed = AmountOf(inputs[inputs.Count - 1]);
+        for (int index = inputs.Count - 2; index >= 0; index--)
+        {
+            needed = new DialogueText.Sentence(
+                Tr.FirstNight.DirectiveJoin,
+                new[] { AmountOf(inputs[index]), needed });
+        }
+
+        return new DialogueNode(
+            DirectiveIdFor(module),
+            DialogueSpeakerId.Narrator,
+            DialogueVoice.Narration,
+            new DialogueText.Sentence(
+                module == FoundingSiteModule.Campfire
+                    ? Tr.FirstNight.DirectiveCampfire
+                    : Tr.FirstNight.DirectiveBedroll,
+                new[] { needed }));
+    }
+
+    /// <summary>Stable id of a directive beat, so a save can name where the night stands.</summary>
+    public static string DirectiveIdFor(FoundingSiteModule module) =>
+        module == FoundingSiteModule.Campfire
+            ? "firstnight.directive.campfire"
+            : "firstnight.directive.bedroll";
+
+    private static DialogueText AmountOf(RecipeInput input) =>
+        new DialogueText.Sentence(
+            Tr.FirstNight.DirectiveAmount,
+            new DialogueText[]
+            {
+                new DialogueText.Quantity(input.Amount),
+                new DialogueText.Material(input.Resource),
+            });
 
     /// <summary>
     /// The translation key for the body of <paramref name="nodeId"/>
@@ -211,35 +270,30 @@ public static class FireSpiritDialogueCatalog
             },
         };
 
-    /// <summary>Speaker id of the fire spirit. Resolved by the UI to a sprite and a name.</summary>
-    public const string FireSpiritSpeakerId = "fire_spirit";
-
     /// <summary>
-    /// The night's narrating voice — the world, not a character. Nodes carrying
-    /// this speaker describe what happens; nobody in the scene utters them.
+    /// Whether each authored beat is spoken or narrated, declared per beat.
     /// </summary>
-    public const string NarratorSpeakerId = "narrator";
+    /// <remarks>
+    /// This was a <c>HashSet</c> of ids with one member in it and the criterion
+    /// in a comment. Same fact, now stated where the beat is defined: five of the
+    /// six bodies are narration written in the third person <em>about</em> the
+    /// spirit — "el espíritu se detiene, sorprendido" — and one is the spirit
+    /// talking. Which beats should be rewritten <em>as</em> speech is a narrative
+    /// call over 48 keys, not this table's job; the table only stops the game
+    /// from misattributing what is already written.
+    /// </remarks>
+    private static readonly IReadOnlyDictionary<string, DialogueVoice> Voices =
+        new Dictionary<string, DialogueVoice>(StringComparer.Ordinal)
+        {
+            [ManifestedGreetingId] = DialogueVoice.Narration,
+            [SpiritArrivedId] = DialogueVoice.Narration,
+            [CampfireBuiltId] = DialogueVoice.Narration,
+            [ShelterBuiltId] = DialogueVoice.Speech,
+            [OtherLightToldId] = DialogueVoice.Narration,
+            [SleepingId] = DialogueVoice.Narration,
+        };
 
-    /// <summary>
-    /// The nodes the fire spirit actually says out loud. Everything else in the
-    /// authored night is narration written in the third person <em>about</em>
-    /// the spirit — "El espíritu se detiene, sorprendido", "El espíritu se
-    /// desliza entre las piedras" — and every node used to claim the spirit as
-    /// its speaker regardless. Presented in a speech balloon that made the
-    /// spirit narrate itself.
-    ///
-    /// <para>
-    /// The criterion is mechanical and checkable against the copy: a body that
-    /// refers to <em>el espíritu</em> in the third person is narration. Which
-    /// beats should be rewritten <em>as</em> speech is a separate narrative
-    /// call over 48 keys; this only stops the game from misattributing what is
-    /// already written.
-    /// </para>
-    /// </summary>
-    private static readonly System.Collections.Generic.HashSet<string> SpokenAloudIds =
-        new(StringComparer.Ordinal) { ShelterBuiltId };
-
-    /// <summary>Speaker for <paramref name="nodeId"/>: the spirit, or the narrator.</summary>
-    public static string SpeakerFor(string nodeId) =>
-        SpokenAloudIds.Contains(nodeId) ? FireSpiritSpeakerId : NarratorSpeakerId;
+    /// <summary>The voice of <paramref name="nodeId"/>; narration when unknown.</summary>
+    public static DialogueVoice VoiceFor(string nodeId) =>
+        Voices.TryGetValue(nodeId, out DialogueVoice voice) ? voice : DialogueVoice.Narration;
 }
