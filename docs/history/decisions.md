@@ -851,3 +851,55 @@ same way. Heroism already lives as an accumulated role on `Citizen` and not as a
 person type (DEC-0002's shape), and expedition membership requiring that role is a
 privilege by another name; unwinding it is its own work, tracked as an issue, and must land
 before more gameplay is built on the assumption.
+
+## DEC-0038 — Being fit for the road is computed, never granted
+
+**Accepted** 2026-08-22 · citizens, expeditions, presentation
+
+> **"Hero" is not a profession, a class, or an intrinsic property of a Citizen. Fitness
+> for an expedition is a condition derived from capabilities, statistics, equipment and
+> current state. The player defines how demanding the criterion is, and the system
+> determines which Citizens meet it.**
+
+**Two questions, not one, and they must not merge.** *Structural aptitude* asks whether
+this person is built to be exposed to the outside at all. *Current availability* asks
+whether they can leave now. A capable citizen who is wounded, exhausted or already
+committed is temporarily out; an unfit citizen is not a candidate at any hour of any day.
+Collapsing them is how a flag gets reinvented: one boolean that means both "able" and
+"free" has to be set by hand, because nothing can compute it.
+
+The second half already exists and is already separate: `Citizen.CanJoinExpedition` and
+`Citizen.AvailabilityReason` answer "now", and `CityWorld` consults them at dispatch. What
+is missing is the first half.
+
+**The founder is not the yardstick.** Every arrival already gets a cube of their own —
+`MigrantGenerator.Profile` builds it through `CubeScoring.GenerateOrdinaryProfile`, seeded
+by the city, the arrival tick and the citizen id, so two migrants are two different people
+with different capabilities. Aptitude therefore needs no second person type and no
+"explorer" category: it reads what the Cube already wrote. The Cube says who someone is;
+the expedition system interprets those capabilities and decides how prepared they are to
+face the world.
+
+**The flag stops being the authority.** `Citizen.IsHero` is `RoleId.Hero`, granted by hand
+through `CityWorld.TryIncorporateHero`. Dispatch already stopped consulting it — membership
+is availability, not identity (DEC-0037) — but the expedition panel did not, so the panel
+still offers "incorporate as hero" instead of a row, and still tells the player to pick
+"incorporated heroes". At most the role survives as derived or compatibility data. It may
+never again decide who is allowed to leave.
+
+**How demanding to be is the player's decision.** The criterion is configurable — from
+"anyone who clears a floor" to "only the best available" — which turns squad selection into
+a wager instead of a lookup: how much risk am I willing to take, and what quality of
+squadron do I want out there. The consequence is that the number of expeditions a city can
+run at once follows from how many citizens meet the standard the player set, not from how
+many people someone remembered to flag.
+
+**A refusal owes a reason.** "Not fit" is useless; "Body below the floor", "maximum stamina
+too low", "currently wounded" is a decision the player can act on. The machinery for that
+predates the verdict: `StatisticsBreakdown` already carries the base cube value, gear
+support, the condition factor, the per-face calculations and any applied cap.
+
+*Why it is restated here:* this is DEC-0002 in another costume. Lineage is the most natural
+place in this design to accidentally put a bonus; a hero flag is the most natural place to
+accidentally put a class. The thresholds themselves are deliberately not decided here — a
+floor is balance, and balance is measured, not asserted.

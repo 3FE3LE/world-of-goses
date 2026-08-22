@@ -2139,7 +2139,6 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             appearanceSeed: nextId * 11,
             profile: founder.Profile);
         controller.RegisterFixtureCitizen(patient);
-        controller.TryIncorporateHero(patient.Id);
         WorldEvent woundEvent = controller.RecordFixtureLogEvent(
             controller.CurrentTick,
             WorldEventKind.WoundSustained,
@@ -2164,7 +2163,6 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             appearanceSeed: nextId * 11,
             profile: founder.Profile);
         world.RegisterCitizen(patient);
-        world.TryIncorporateHero(patient.Id);
         WorldEvent woundEvent = world.Log.Record(
             world.CurrentTick,
             WorldEventKind.WoundSustained,
@@ -2370,7 +2368,7 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// The configurable objective, which no fixture could reach before: while the trail
     /// is still there it owns the next journey, so every planning capture showed the
     /// authored surface and the one the player writes had none. Here the founder is
-    /// already walking the trail and a second incorporated citizen is home, so the panel
+    /// already walking the trail and a second, ordinary citizen is home, so the panel
     /// shows what it shows for the rest of the game.
     /// </summary>
     private void ShowErrandPlanningForVisualRegression()
@@ -2386,11 +2384,6 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             appearanceSeed: 4343,
             NewFounderProfile(LineageId.Eirune));
         fixture.RegisterCitizen(companion);
-        if (!fixture.TryIncorporateHero(companion.Id).IsSuccess)
-        {
-            GD.PushError("Errand fixture could not incorporate a second citizen.");
-            return;
-        }
 
         ResourceOpportunity? trail = fixture.ResourceOpportunities.Values.FirstOrDefault(
             candidate => candidate.Kind == ResourceOpportunityKind.SpiritTrailSearch
@@ -2433,18 +2426,14 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             fixture.Resources.Total(ResourceType.Food));
         fixture.Resources.DepositToCityInventory(ResourceType.Food, 2);
 
-        // A second person who can be sent. The founder alone could never have shown this.
+        // A second person who can be sent — no role granted, none needed (DEC-0038).
+        // The founder alone could never have shown this.
         Citizen companion = new(
             new CitizenId(42),
             "Vela",
             appearanceSeed: 4242,
             NewFounderProfile(LineageId.Eirune));
         fixture.RegisterCitizen(companion);
-        if (!fixture.TryIncorporateHero(companion.Id).IsSuccess)
-        {
-            GD.PushError("Two-party fixture could not incorporate a second hero.");
-            return;
-        }
         foreach (ResourceOpportunityKind kind in new[]
         {
             ResourceOpportunityKind.NearbyFoodForage,

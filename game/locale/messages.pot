@@ -772,10 +772,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
 msgid "Forest"
@@ -1639,10 +1639,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"
@@ -2528,15 +2528,6 @@ msgid "ui.expedition.dispatch_no_member_hint"
 msgstr ""
 
 msgid "ui.expedition.explore"
-msgstr ""
-
-msgid "ui.expedition.incorporate_hero_action"
-msgstr ""
-
-msgid "ui.expedition.incorporate_hero_hint"
-msgstr ""
-
-msgid "ui.expedition.incorporation_failed"
 msgstr ""
 
 msgid "ui.expedition.no_known_source"

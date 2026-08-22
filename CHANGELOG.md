@@ -16,6 +16,51 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Nadie concede el derecho a caminar
+
+**2026-08-22** · citizens, expediciones, presentación, persistencia · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+Ahora el jugador puede enviar de expedición **a cualquier habitante disponible** desde el
+panel, sin concederle antes nada. Antes, a quien no llevara `RoleId.Hero` el panel no le
+daba una fila: le daba un botón, «Incorporar a X como héroe», y había que pulsarlo primero.
+
+`DEC-0038` cierra el concepto: **«héroe» no es una profesión ni una propiedad del
+Citizen**. La aptitud para salir es una condición *derivada* de capacidades,
+estadísticas, equipamiento y estado actual, y el nivel de exigencia lo fija el jugador.
+Lo que no decide el DEC son los umbrales: un suelo es balance, y el balance se mide.
+Mientras la evaluación no exista, aquí rige el criterio más bajo — quien está disponible
+es candidato — y esa es la única razón por la que este paso no necesita ninguna cifra
+nueva.
+
+**Dos mitades del diseño ya estaban construidas, y medirlas fue lo que abarató el paso.**
+Cada llegada tiene cubo propio desde `MigrantGenerator.Profile` vía
+`CubeScoring.GenerateOrdinaryProfile`, sembrado por ciudad, tick e id: las capacidades
+distintas ya existen y no hacía falta un segundo tipo de persona. Y
+`Citizen.CanJoinExpedition` con `AvailabilityReason` ya eran exactamente «¿puede salir
+ahora?», ya separados de la identidad. Faltaba leer lo primero; no faltaba escribirlo.
+
+**El vestigio que no era cosmético.** El despacho del dominio había dejado de pedir el rol
+(`DEC-0037`, #90), pero `WorldPersistence.Validate` seguía exigiéndoselo a **cada miembro
+de expedición**. Es decir: en cuanto el panel dejara salir a un no-héroe, la primera
+partida así habría escrito un guardado que **se niega a cargar**. No lo encontró una
+lectura del código: lo levantó un fixture al que se le quitó su propia incorporación
+inútil, con `Expedition 2 member citizen 42 is not an incorporated hero` desde
+`SeedFixtureWorld`. La validación se fue; lo que un guardado debe es que la persona
+exista, no que alguien la hubiera nombrado. Ninguna partida que antes cargaba deja de
+cargar — sólo cargan las que antes se rechazaban sin motivo.
+
+**Los fixtures dejaron de conceder roles que no necesitan** (`expedition-idle-errand`,
+`expedition-two-parties` y los dos de recuperación), así que las capturas ahora prueban el
+panel y no el andamiaje: Vela, sin rol ninguno, aparece como fila, entra al hueco 1 con un
+clic real del ratón y habilita «Explorar».
+
+La copy dejó de mentir en los dos idiomas, y las tres claves del botón que ya no existe
+salieron del catálogo: 1116 ids de plantilla, 346 claves en uso.
+
+El rol `RoleId.Hero` sobrevive donde sirve para otra cosa —resolver al fundador— y ya no
+decide quién sale. Retirarlo del todo, los umbrales, los niveles de exigencia y la razón
+mostrada al jugador son la issue de aptitud, no este paso.
+
 ## Una sola salida, y el objetivo se escribe
 
 **2026-08-22** · expediciones, presentación, técnico · esquema 44 (sin cambios) · 1969 pruebas superadas

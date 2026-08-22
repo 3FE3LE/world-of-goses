@@ -2083,11 +2083,12 @@ public static class WorldPersistence
                     throw new InvalidOperationException(
                         $"Expedition {expedition.Id} references unknown member citizen {memberId}.");
                 }
-                if (!member.Roles.Any(role => role.Id == RoleId.Hero.Value))
-                {
-                    throw new InvalidOperationException(
-                        $"Expedition {expedition.Id} member citizen {memberId} is not an incorporated hero.");
-                }
+                // No role check. Until DEC-0038 this demanded RoleId.Hero of every
+                // member, which is the same privilege the domain had already dropped at
+                // dispatch — and it sat in the one layer where a leftover is not
+                // cosmetic: the first legitimately dispatched non-hero would have
+                // written a save that refuses to load. What the save owes is that the
+                // person exists; whether they were fit to go was decided when they went.
             }
         }
     }

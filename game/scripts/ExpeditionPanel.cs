@@ -861,6 +861,21 @@ public partial class ExpeditionPanel : Control
     /// <summary>How many slots the vanguard surface shows. The canon's ceiling, not today's.</summary>
     private const int VanguardSlots = 4;
 
+    /// <summary>
+    /// One row per citizen the city could send. Nobody is filtered out for who they are:
+    /// DEC-0038 settles that fitness for the road is derived from capabilities, statistics,
+    /// equipment and current condition, and never granted by hand.
+    /// </summary>
+    /// <remarks>
+    /// This loop used to open with <c>if (!member.IsHero)</c> and hand a non-hero an
+    /// "incorporate as hero" button instead of a row. <c>CityWorld</c> had already stopped
+    /// asking for the role at dispatch — membership is availability, not identity — so the
+    /// privilege survived in the one surface where the player actually dispatches, and this
+    /// panel's own hint still told them to pick "incorporated heroes". Until the aptitude
+    /// evaluation exists, the standard applied here is the lowest one: whoever is available
+    /// is a candidate, and why someone is not is said by
+    /// <see cref="DescribeExpeditionEligibility"/>.
+    /// </remarks>
     private void PopulateTeamList(ExpeditionPanelState panelState)
     {
         foreach (Node child in _teamList.GetChildren())
@@ -873,19 +888,6 @@ public partial class ExpeditionPanel : Control
         foreach (ExpeditionPanelState.ExpeditionMemberItem member in panelState.Members)
         {
             if (_showRecoveryFixture && !member.IsWounded) continue;
-
-            if (!member.IsHero)
-            {
-                Button incorporateButton = StandardButtons.TextAction(
-                    UiText.Format("ui.expedition.incorporate_hero_action", member.Name),
-                    UiText.Get("ui.expedition.incorporate_hero_hint"));
-                incorporateButton.Alignment = HorizontalAlignment.Left;
-                incorporateButton.CustomMinimumSize = new Vector2(0, 40);
-                CitizenId citizenId = member.Id;
-                incorporateButton.Pressed += () => OnIncorporateHeroPressed(citizenId);
-                _teamList.AddChild(incorporateButton);
-                continue;
-            }
 
             if (member.IsWounded && member.WoundSeverity is { } severity)
             {
@@ -947,17 +949,6 @@ public partial class ExpeditionPanel : Control
             };
             _teamList.AddChild(none);
         }
-    }
-
-    private void OnIncorporateHeroPressed(CitizenId citizenId)
-    {
-        HeroIncorporationResult result = _controller.TryIncorporateHero(citizenId);
-        if (!result.IsSuccess)
-        {
-            Notifier.ShowError(
-                UiText.Format("ui.expedition.incorporation_failed", result.Outcome));
-        }
-        Refresh();
     }
 
     private void OnBeginTreatmentPressed(CitizenId citizenId)

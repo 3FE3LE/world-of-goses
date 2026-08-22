@@ -742,22 +742,13 @@ msgid "ui.expedition.schedule_with_team"
 msgstr "{0} ({1}) partió el {2}. Regreso estimado el {3}."
 
 msgid "ui.expedition.team_hint"
-msgstr "Elige de 1 a 2 héroes incorporados para el equipo y luego envía la expedición."
+msgstr "Elige de 1 a 2 habitantes disponibles para el equipo y luego envía la expedición."
 
 msgid "ui.expedition.team_member_hint"
 msgstr "Añadir al equipo de la expedición."
 
 msgid "ui.expedition.team_member_interrupts_work"
 msgstr "Añadir al equipo. Su orden de trabajo actual quedará suspendida hasta que regrese."
-
-msgid "ui.expedition.incorporate_hero_action"
-msgstr "Incorporar a {0} como héroe"
-
-msgid "ui.expedition.incorporate_hero_hint"
-msgstr "Reconoce a este ciudadano como héroe activo para que pueda participar en expediciones."
-
-msgid "ui.expedition.incorporation_failed"
-msgstr "No se pudo incorporar al héroe: {0}"
 
 msgid "ui.expedition.phase.outbound"
 msgstr "De camino"
@@ -793,7 +784,7 @@ msgid "ui.expedition.posture_hint"
 msgstr "Elige la orden permanente que seguirá el equipo si el encuentro sale mal."
 
 msgid "ui.expedition.roster_empty"
-msgstr "Todos los incorporados ya van en el escuadrón."
+msgstr "Todos los disponibles ya van en el escuadrón."
 
 msgid "ui.expedition.team_label"
 msgstr "Equipo"

@@ -743,22 +743,13 @@ msgid "ui.expedition.schedule_with_team"
 msgstr "{0} ({1}) departed {2}. Estimated return {3}."
 
 msgid "ui.expedition.team_hint"
-msgstr "Pick 1-2 incorporated heroes for the team, then dispatch."
+msgstr "Pick 1-2 available citizens for the team, then dispatch."
 
 msgid "ui.expedition.team_member_hint"
 msgstr "Add to the expedition team."
 
 msgid "ui.expedition.team_member_interrupts_work"
 msgstr "Add to the expedition team. Their current work order will be suspended until they return."
-
-msgid "ui.expedition.incorporate_hero_action"
-msgstr "Incorporate {0} as a hero"
-
-msgid "ui.expedition.incorporate_hero_hint"
-msgstr "Recognise this citizen as an active hero so they can join expeditions."
-
-msgid "ui.expedition.incorporation_failed"
-msgstr "Could not incorporate hero: {0}"
 
 msgid "ui.expedition.phase.outbound"
 msgstr "Outbound"
@@ -794,7 +785,7 @@ msgid "ui.expedition.posture_hint"
 msgstr "Choose the standing order the team follows if the encounter goes badly."
 
 msgid "ui.expedition.roster_empty"
-msgstr "Everyone incorporated is already in the squad."
+msgstr "Everyone available is already in the squad."
 
 msgid "ui.expedition.team_label"
 msgstr "Team"
