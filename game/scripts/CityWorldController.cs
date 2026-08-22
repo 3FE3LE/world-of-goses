@@ -1296,6 +1296,21 @@ public partial class CityWorldController : Node
         return result;
     }
 
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture)
+    {
+        ExpeditionStartResult result = _session.StartExploration(
+            memberIds,
+            resource,
+            amount,
+            retreatPosture);
+        if (result.IsSuccess) SaveNow();
+        return result;
+    }
+
     public ExpeditionStartResult StartResourceExpedition(
         ResourceOpportunityId opportunityId,
         IReadOnlyList<CitizenId> memberIds,

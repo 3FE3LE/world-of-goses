@@ -358,8 +358,30 @@ El jugador configura miembros, formación, posiciones, roles, habilidades
 automáticas, prioridades, equipo, suministros, retirada, protección de heridos
 y objetivo.
 
-- Sólo participan ciudadanos **incorporados explícitamente como héroes**. No
-  existe un segundo tipo de trabajador expedicionario anónimo.
+**Hay una sola acción de salida, y se lee en el orden en que se trabaja:**
+equipo → objetivo → políticas → `Explorar`. No existe un menú de destinos, y
+tampoco una ruta ni un botón aparte para lo que conceptualmente es la misma
+caminata: cuando la historia es la dueña del próximo viaje, el objetivo se
+**lee** en el mismo sitio donde se escribe el resto de la partida. El primer
+viaje de una ciudad es el rastro del espíritu; superado, la exploración es
+ordinaria.
+
+- El objetivo configurable dice **qué** y **cuánta**. El resumen se recalcula
+  con la cantidad, y la cantidad está acotada por lo que la fuente tiene y por
+  el hueco de la bodega (#85 es dueño de esa segunda cota).
+- Una salida material que la ciudad no puede andar **sigue en la lista**, con su
+  motivo: «lo que conocíamos está tomado o agotado» es una frase distinta de «eso
+  no existe aquí», y la primera es la lección — andar más lejos es lo que
+  encuentra más (`DEC-0029`).
+- La superficie de **políticas** es el bloque donde vive la postura de retirada,
+  y dice cuántas raciones cargará la partida. Elegir las raciones todavía no es
+  del jugador: `ExpeditionSupplyRules.RationsToCarry` las deriva del tamaño del
+  grupo, y la pregunta de si esa palanca se abre vive en #68 y #72.
+
+- Quien puede salir es una cuestión de **disponibilidad, no de identidad**: una
+  herida, un compromiso ya debido o sus constantes (`DEC-0037`). Exigir el rol de
+  héroe para andar era el privilegio que #90 eliminó. No existe un segundo tipo de
+  trabajador expedicionario anónimo.
 - La superficie de preparación **muestra los cuatro slots**, y los muestra donde el jugador
   decide: en el menú de despacho, no sólo en la vista de la expedición ya en marcha. Un
   slot ocupado se vacía pulsándolo; el roster de abajo es de donde se elige a quién poner y

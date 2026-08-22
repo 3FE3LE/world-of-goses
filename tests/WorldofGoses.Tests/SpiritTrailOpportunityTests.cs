@@ -103,6 +103,51 @@ public sealed class SpiritTrailOpportunityTests
             o => o.Kind == ResourceOpportunityKind.SpiritTrailSearch);
     }
 
+    [Fact]
+    public void Snapshot_MakesTheTrailTheObjective_WhileThereIsTrailToWalk()
+    {
+        CityWorld world = NightConcludedWorld();
+
+        ExpeditionPlanningSnapshot snapshot = ExpeditionPlanningSnapshot.From(world);
+
+        // One expedition system, one dispatch. The first journey of a game is authored,
+        // so the panel reads its objective instead of offering a stepper -- and it does
+        // not get a route or a button of its own for being authored.
+        Assert.True(snapshot.HasStoryObjective);
+        Assert.Equal(
+            ResourceOpportunityKind.SpiritTrailSearch,
+            snapshot.Story!.Kind);
+        Assert.True(snapshot.Story.FounderOnly);
+    }
+
+    [Fact]
+    public void Snapshot_StopsOwningTheObjective_OnceTheTrailIsBeingWalked()
+    {
+        CityWorld world = NightConcludedWorld();
+        ResourceOpportunity trail = world.ResourceOpportunities.Values.Single(
+            item => item.Kind == ResourceOpportunityKind.SpiritTrailSearch);
+
+        ExpeditionStartResult started = world.StartResourceExpedition(
+            trail.Id,
+            new[] { world.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+
+        Assert.True(started.IsSuccess, started.Outcome.ToString());
+        // From here exploration is ordinary: the story has had its sortie, and what the
+        // player writes is the objective.
+        Assert.False(ExpeditionPlanningSnapshot.From(world).HasStoryObjective);
+    }
+
+    private static CityWorld NightConcludedWorld()
+    {
+        CityWorld world = TestHelpers.NewHeroWorld();
+        world.SeedStartingForests();
+        world.SeedStartingOpportunities();
+        DriveNightToSleep(world);
+        Assert.True(world.TryCloseFirstNightDialogue());
+        return world;
+    }
+
     private static void DriveNightToSleep(CityWorld world)
     {
         FirstNightState night = world.FirstNight!;

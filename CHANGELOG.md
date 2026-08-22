@@ -18,7 +18,7 @@ baseline — not a list of touched files, `git log` already owns.
 
 ## Una sola salida, y el objetivo se escribe
 
-**2026-08-22** · expediciones, técnico · esquema 44 (sin cambios) · 1963 pruebas superadas
+**2026-08-22** · expediciones, presentación, técnico · esquema 44 (sin cambios) · 1969 pruebas superadas
 
 El panel ofrecía tres botones —forraje de comida, búsqueda de madera, rastro del
 espíritu— y elegir uno era la decisión entera. Medido en el propio código: la ruta de
@@ -48,8 +48,37 @@ El rastro del espíritu sigue donde estaba: su recompensa es `Discovery`, así q
 encargo material lo alcanza — la conversión `1 Food → Wood` que `DEC-0022` rechazó no
 puede volver por esta puerta.
 
-Todavía no hay nada nuevo que pulsar: el panel llega en el siguiente paso de este mismo
-incremento.
+**Y ahora se pulsa.** El panel se lee en el orden en que se trabaja: **equipo →
+objetivo → políticas → Explorar**. Los tres botones de destino ya no existen. En su
+sitio hay una fila por cosa que la ciudad sabe dónde encontrar, un contador de cuánta,
+y un resumen que se recalcula al moverlo. Las políticas son su propio bloque, con la
+postura de retirada y la línea que dice cuántas raciones cargará la partida — elegirlas
+todavía no es del jugador, y decirlo es más honesto que fingir una palanca (#68, #72).
+
+**El rastro del espíritu ya no tiene botón propio, y sigue siendo lo primero que se
+anda.** Mientras queda rastro, la historia es la dueña del objetivo: el panel lo *lee*
+—sin contador que mover— en el mismo sitio donde el resto de la partida lo escribe.
+Superado, la exploración es ordinaria. Un botón aparte habría hecho dos sistemas de una
+misma caminata, y ese era el punto.
+
+**Dos defectos que encontró la captura y no la revisión.** El panel se salía por abajo
+de un viewport de 720p en cuanto se le añadieron la fila del objetivo y la del
+suministro — exactamente el fallo contra el que advierte el comentario del propio
+archivo: un modal que se sale esconde el botón de despacho para el que existe. Y al
+juntar el contador con la fila del objetivo para recuperar esos píxeles, el roster se
+desplomó a su mínimo de 64 px, una fila y media, porque las filas nuevas se habían
+comido la holgura que el `ScrollContainer` expandía.
+
+**Verificado con cinco clics reales**, no leyendo código: Vela en el roster, `madera`,
+`+` dos veces, `Explorar`. La partida salió, la crónica lo anotó, y el panel puso
+`madera` en gris y pasó solo a `comida` — porque la única madera que la ciudad conoce
+quedaba reservada. El fixture `expedition-idle-errand` existe para eso: mientras el
+rastro estaba disponible era dueño del objetivo, así que la mitad configurable del panel
+no tenía captura posible.
+
+De paso, dos sitios más donde el privilegio que #90 eliminó seguía escrito como canon:
+la invariante cruzada y §Preparación.
+
 
 ---
 

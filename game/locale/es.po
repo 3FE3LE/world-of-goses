@@ -828,6 +828,24 @@ msgstr "Va a por {0} de {1}, y puede traer {2} de vuelta."
 msgid "ui.expedition.objective_summary_distant"
 msgstr "Va a por {0} de {1}, y puede traer {2} de vuelta. La fuente está a {3} m: más cerca no hay."
 
+msgid "ui.expedition.policies_label"
+msgstr "Políticas"
+
+msgid "ui.expedition.explore"
+msgstr "Explorar"
+
+msgid "ui.expedition.objective_story"
+msgstr "El rastro"
+
+msgid "ui.expedition.supply_shouldered"
+msgstr "Cargan hasta {0} raciones de lo que la despensa pueda ceder."
+
+msgid "ui.expedition.amount_at_ceiling"
+msgstr "Todo lo que un viaje puede traer. Más pide más hueco en la bodega."
+
+msgid "ui.expedition.no_known_source"
+msgstr "La ciudad no conoce ningún sitio que tenga esto. Andar más lejos es como encuentra uno."
+
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No requiere provisiones. Sigue el rastro del espíritu hasta su objetivo."
 

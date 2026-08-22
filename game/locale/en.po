@@ -829,6 +829,24 @@ msgstr "Sent for {0} {1}, and can carry {2} home."
 msgid "ui.expedition.objective_summary_distant"
 msgstr "Sent for {0} {1}, and can carry {2} home. The source is {3} m out: nothing closer in holds it."
 
+msgid "ui.expedition.policies_label"
+msgstr "Policies"
+
+msgid "ui.expedition.explore"
+msgstr "Explore"
+
+msgid "ui.expedition.objective_story"
+msgstr "The trail"
+
+msgid "ui.expedition.supply_shouldered"
+msgstr "They shoulder up to {0} rations of what the store can spare."
+
+msgid "ui.expedition.amount_at_ceiling"
+msgstr "As much as one journey can bring home. More needs more room in the store."
+
+msgid "ui.expedition.no_known_source"
+msgstr "The city knows nowhere that holds this. Walking further is how it finds one."
+
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No provisions needed. Follows the spirit trail to its objective."
 

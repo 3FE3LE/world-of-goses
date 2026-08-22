@@ -772,10 +772,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
 msgid "Forest"
@@ -2497,6 +2497,9 @@ msgstr ""
 msgid "ui.expedition.also_out"
 msgstr ""
 
+msgid "ui.expedition.amount_at_ceiling"
+msgstr ""
+
 msgid "ui.expedition.begin_treatment"
 msgstr ""
 
@@ -2524,6 +2527,9 @@ msgstr ""
 msgid "ui.expedition.dispatch_no_member_hint"
 msgstr ""
 
+msgid "ui.expedition.explore"
+msgstr ""
+
 msgid "ui.expedition.incorporate_hero_action"
 msgstr ""
 
@@ -2533,7 +2539,13 @@ msgstr ""
 msgid "ui.expedition.incorporation_failed"
 msgstr ""
 
+msgid "ui.expedition.no_known_source"
+msgstr ""
+
 msgid "ui.expedition.objective_label"
+msgstr ""
+
+msgid "ui.expedition.objective_story"
 msgstr ""
 
 msgid "ui.expedition.objective_summary"
@@ -2578,6 +2590,9 @@ msgstr ""
 msgid "ui.expedition.phase.returning"
 msgstr ""
 
+msgid "ui.expedition.policies_label"
+msgstr ""
+
 msgid "ui.expedition.posture_hint"
 msgstr ""
 
@@ -2615,6 +2630,9 @@ msgid "ui.expedition.spirit_trail_locked"
 msgstr ""
 
 msgid "ui.expedition.spirit_trail_summary"
+msgstr ""
+
+msgid "ui.expedition.supply_shouldered"
 msgstr ""
 
 msgid "ui.expedition.team_hint"

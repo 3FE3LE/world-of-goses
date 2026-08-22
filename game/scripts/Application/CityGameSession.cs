@@ -562,6 +562,18 @@ public sealed class CityGameSession
         return result;
     }
 
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture)
+    {
+        ExpeditionStartResult result =
+            _world.StartExploration(memberIds, resource, amount, retreatPosture);
+        if (result.IsSuccess) _isDirty = true;
+        return result;
+    }
+
     public ExpeditionStartResult StartResourceExpedition(
         ResourceOpportunityId opportunityId,
         IReadOnlyList<CitizenId> memberIds,

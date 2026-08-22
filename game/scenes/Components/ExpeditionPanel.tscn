@@ -40,7 +40,7 @@ theme_override_constants/margin_bottom = 12
 [node name="Layout" type="VBoxContainer" parent="Surface/Margin"]
 layout_mode = 2
 custom_minimum_size = Vector2(576, 0)
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="Surface/Margin/Layout"]
 layout_mode = 2
@@ -83,47 +83,6 @@ layout_mode = 2
 theme_type_variation = "HudCaption"
 autowrap_mode = 3
 
-[node name="ObjectiveHeader" type="Label" parent="Surface/Margin/Layout"]
-layout_mode = 2
-theme_type_variation = "HudLabel"
-text = "Objective"
-
-[node name="ObjectiveButtons" type="HBoxContainer" parent="Surface/Margin/Layout"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="FoodButton" type="Button" parent="Surface/Margin/Layout/ObjectiveButtons"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = "HudButtonSelected"
-toggle_mode = true
-text = "[X] Food"
-
-[node name="WoodButton" type="Button" parent="Surface/Margin/Layout/ObjectiveButtons"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = "HudButton"
-toggle_mode = true
-text = "[ ] Wood"
-
-[node name="SpiritButton" type="Button" parent="Surface/Margin/Layout/ObjectiveButtons"]
-custom_minimum_size = Vector2(0, 36)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = "HudButton"
-toggle_mode = true
-text = "[ ] Spirit Trail"
-visible = false
-
-[node name="ObjectiveSummary" type="Label" parent="Surface/Margin/Layout"]
-layout_mode = 2
-theme_type_variation = "HudCaption"
-text = "Duration, supply, return and capacity"
-autowrap_mode = 3
-
 [node name="TeamHeader" type="Label" parent="Surface/Margin/Layout"]
 layout_mode = 2
 theme_type_variation = "HudLabel"
@@ -133,7 +92,7 @@ text = "Team"
 layout_mode = 2
 
 [node name="TeamScroll" type="ScrollContainer" parent="Surface/Margin/Layout"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -143,10 +102,55 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
+[node name="ObjectiveHeader" type="Label" parent="Surface/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = "HudLabel"
+text = "Objective"
+
+[node name="ObjectiveRow" type="HBoxContainer" parent="Surface/Margin/Layout"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ObjectiveButtons" type="HBoxContainer" parent="Surface/Margin/Layout/ObjectiveRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="AmountRow" type="HBoxContainer" parent="Surface/Margin/Layout/ObjectiveRow"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MinusButton" type="Button" parent="Surface/Margin/Layout/ObjectiveRow/AmountRow"]
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = "HudButton"
+text = "-"
+
+[node name="AmountValue" type="Label" parent="Surface/Margin/Layout/ObjectiveRow/AmountRow"]
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = "HudBody"
+text = "1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlusButton" type="Button" parent="Surface/Margin/Layout/ObjectiveRow/AmountRow"]
+custom_minimum_size = Vector2(40, 36)
+layout_mode = 2
+theme_type_variation = "HudButton"
+text = "+"
+
+[node name="ObjectiveSummary" type="Label" parent="Surface/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = "HudCaption"
+text = "Duration, supply, return and capacity"
+autowrap_mode = 3
+
 [node name="RetreatHeader" type="Label" parent="Surface/Margin/Layout"]
 layout_mode = 2
 theme_type_variation = "HudLabel"
-text = "Retreat posture"
+text = "Policies"
 
 [node name="RetreatPosture" type="HBoxContainer" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 36)
@@ -169,11 +173,16 @@ theme_type_variation = "HudButtonSelected"
 toggle_mode = true
 text = "[X] Retreat"
 
+[node name="SupplyLine" type="Label" parent="Surface/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = "HudCaption"
+autowrap_mode = 3
+
 [node name="DispatchButton" type="Button" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 theme_type_variation = "HudButtonSelected"
-text = "Dispatch"
+text = "Explore"
 
 [node name="ProspectButton" type="Button" parent="Surface/Margin/Layout"]
 custom_minimum_size = Vector2(0, 38)

@@ -462,6 +462,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 // only state in which the material objective summary renders at all.
                 ShowFreshExpeditionPlanningForVisualRegression(finishTheCache: true);
                 break;
+            case "expedition-idle-errand":
+                ShowErrandPlanningForVisualRegression();
+                break;
             case "expedition-idle-fresh":
                 // The live slot has spent every source it started with, so the panel there
                 // can only ever show "this finite opportunity is used up" — which meant the
@@ -2358,6 +2361,58 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         {
             return;
         }
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// The configurable objective, which no fixture could reach before: while the trail
+    /// is still there it owns the next journey, so every planning capture showed the
+    /// authored surface and the one the player writes had none. Here the founder is
+    /// already walking the trail and a second incorporated citizen is home, so the panel
+    /// shows what it shows for the rest of the game.
+    /// </summary>
+    private void ShowErrandPlanningForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 4);
+
+        Citizen companion = new(
+            new CitizenId(43),
+            "Vela",
+            appearanceSeed: 4343,
+            NewFounderProfile(LineageId.Eirune));
+        fixture.RegisterCitizen(companion);
+        if (!fixture.TryIncorporateHero(companion.Id).IsSuccess)
+        {
+            GD.PushError("Errand fixture could not incorporate a second citizen.");
+            return;
+        }
+
+        ResourceOpportunity? trail = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.Kind == ResourceOpportunityKind.SpiritTrailSearch
+                && candidate.State == ResourceOpportunityState.Available);
+        if (trail is null)
+        {
+            GD.PushError("Errand fixture found no trail for the founder to be walking.");
+            return;
+        }
+        // Founder-only by contract, and sending them is what hands the objective back to
+        // the player: the story has had its sortie.
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            trail.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Errand fixture could not walk the trail: {started.Outcome}.");
+            return;
+        }
+        for (int spent = 0; spent < 40; spent++) fixture.AdvanceWorldTick();
+
         controller.SeedFixtureWorld(fixture);
         OpenAndValidateExpeditionPanel(
             GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
