@@ -2303,8 +2303,8 @@ msgstr "Gather {0}"
 msgid "ui.gather.gathered_resource"
 msgstr "Gathered {0} {1}."
 
-msgid "ui.gather.founder_unavailable"
-msgstr "The founder is not available to gather."
+msgid "ui.gather.worker_unavailable"
+msgstr "Whoever you picked is not available to gather."
 
 msgid "ui.gather.storage_full"
 msgstr "Carried cargo or Shelter storage is full. Make room before gathering."
@@ -2417,8 +2417,8 @@ msgstr "The first plot was sown. Harvest in three days."
 msgid "ui.cultivation.harvest_notice"
 msgstr "Harvest collected: +{0} Food."
 
-msgid "ui.cultivation.founder_unavailable"
-msgstr "The founder must be available to tend this plot."
+msgid "ui.cultivation.worker_unavailable"
+msgstr "Whoever you picked is not available to tend this plot."
 
 msgid "ui.cultivation.action_unavailable"
 msgstr "This crop action is not available."

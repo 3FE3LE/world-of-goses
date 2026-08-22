@@ -480,16 +480,16 @@ public sealed class CityGameSession
     // Cultivation
     // ------------------------------------------------------------------------
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId)
+    public CultivationActionResult TrySowCultivationSite(BuildingId siteId, CitizenId? worker = null)
     {
-        CultivationActionResult result = _world.TrySowCultivationSite(siteId);
+        CultivationActionResult result = _world.TrySowCultivationSite(siteId, worker);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId)
+    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId, CitizenId? worker = null)
     {
-        CultivationActionResult result = _world.TryHarvestCultivationSite(siteId);
+        CultivationActionResult result = _world.TryHarvestCultivationSite(siteId, worker);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }

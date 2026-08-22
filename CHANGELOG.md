@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Sembrar y cosechar también preguntan quién
+
+**2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1932 pruebas superadas
+
+Sexto incremento de #90, y cierra el barrido de acciones de ciudad. Medido primero, porque el
+acoplamiento era más pequeño de lo que la issue suponía: de todas las operaciones del dominio
+que resolvían al fundador por su cuenta, la mayoría lo hacen **con razón** —onboarding, crear
+al fundador, su arma, incorporar a alguien— o son guardas de «la ciudad existe», como
+`TryAuthorizeConstruction`. Y **construir ya estaba desacoplado del todo**: el panel emite
+`AssignToProjectRequested(projectId, citizenId)` por ciudadano y el dominio no consulta
+`IsHero` en ninguna regla. El ejemplo de tu §6 —el fundador se va y otro construye— ya
+funcionaba.
+
+Quedaban dos: **sembrar y cosechar**. Las dos resolvían al fundador sin forma de decir otra
+cosa, y el fallo que devolvían se llamaba `FounderUnavailable`: el acoplamiento había llegado
+al vocabulario. Ahora aceptan un actor, el fundador responde sólo si no se nombra a nadie, y un
+nombre que la ciudad no conoce es un rechazo y no una sustitución — la misma regla que
+recolectar, por el mismo motivo.
+
+Y se arreglaron dos mensajes que **mentían al jugador**. `ui.gather.founder_unavailable` decía
+«El fundador no está disponible para recolectar» y `ui.cultivation.founder_unavailable` decía
+«La persona fundadora debe estar disponible para atender esta parcela» — pero desde ayer quien
+recolecta puede ser cualquiera, así que la frase nombraba a la persona equivocada. Ahora dicen
+«Quien has elegido no está disponible», y las claves y el enum se llaman por lo que son:
+`worker_unavailable`, `WorkerUnavailable`.
+
+
 ## Alguien que no es el fundador se va a trabajar
 
 **2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1928 pruebas superadas

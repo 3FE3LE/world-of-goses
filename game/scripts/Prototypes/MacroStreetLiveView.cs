@@ -2118,7 +2118,7 @@ public partial class MacroStreetLiveView : Node2D
         bool canAct = founderAvailable
             && state is (CultivationPlotState.Prepared or CultivationPlotState.Ready);
         string tooltip = !founderAvailable
-            ? UiText.Get("ui.cultivation.founder_unavailable")
+            ? UiText.Get("ui.cultivation.worker_unavailable")
             : state switch
         {
             CultivationPlotState.Prepared => _controller.GetFoodStock()
@@ -2151,8 +2151,8 @@ public partial class MacroStreetLiveView : Node2D
         CultivationSiteSnapshot? site = _controller.GetCultivationSiteSnapshot(new BuildingId(siteId));
         if (site is null) return;
         CultivationActionResult result = site.State == CultivationPlotState.Prepared
-            ? _controller.TrySowCultivationSite(site.Id)
-            : _controller.TryHarvestCultivationSite(site.Id);
+            ? _controller.TrySowCultivationSite(site.Id, _controller.ObservedCitizenId)
+            : _controller.TryHarvestCultivationSite(site.Id, _controller.ObservedCitizenId);
         if (result.IsSuccess)
         {
             Notifier.Show(result.FoodDelta < 0
@@ -2164,8 +2164,8 @@ public partial class MacroStreetLiveView : Node2D
         {
             string key = result.Outcome switch
             {
-                CultivationActionOutcome.FounderUnavailable =>
-                    "ui.cultivation.founder_unavailable",
+                CultivationActionOutcome.WorkerUnavailable =>
+                    "ui.cultivation.worker_unavailable",
                 CultivationActionOutcome.MissingFood =>
                     "ui.cultivation.missing_seed_food",
                 _ => "ui.cultivation.action_unavailable",
@@ -2832,7 +2832,7 @@ public partial class MacroStreetLiveView : Node2D
             GatheringStartOutcome.StorageFull => "ui.gather.storage_full",
             GatheringStartOutcome.MissingTool => "ui.gather.axe_required",
             GatheringStartOutcome.CitizenCommitted or GatheringStartOutcome.CitizenUnavailable =>
-                "ui.gather.founder_unavailable",
+                "ui.gather.worker_unavailable",
             _ => "ui.gather.action_unavailable",
         });
 
@@ -2905,8 +2905,8 @@ public partial class MacroStreetLiveView : Node2D
     private static string DescribeGatherBlocker(NaturalResourceGatherOutcome outcome) =>
         UiText.Get(outcome switch
         {
-            NaturalResourceGatherOutcome.HeroUnavailable =>
-                "ui.gather.founder_unavailable",
+            NaturalResourceGatherOutcome.WorkerUnavailable =>
+                "ui.gather.worker_unavailable",
             NaturalResourceGatherOutcome.StorageFull =>
                 "ui.gather.storage_full",
             NaturalResourceGatherOutcome.MissingRequiredTool =>

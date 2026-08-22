@@ -114,7 +114,7 @@ public sealed class OpeningProgressLivenessTests
     /// The specific dead end #13 reported, asserted as the named outcomes
     /// rather than as "something works": before the fix these three were
     /// <see cref="WoundRecoveryOutcome.ShelterUnavailable"/>,
-    /// <see cref="NaturalResourceGatherOutcome.HeroUnavailable"/> and
+    /// <see cref="NaturalResourceGatherOutcome.WorkerUnavailable"/> and
     /// <see cref="ExpeditionStartOutcome.MemberUnavailable"/> simultaneously.
     /// </summary>
     [Fact]

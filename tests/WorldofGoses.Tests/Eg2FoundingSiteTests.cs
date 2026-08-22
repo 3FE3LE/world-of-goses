@@ -255,7 +255,7 @@ public sealed class Eg2FoundingSiteTests
     /// A finished intermediate module must hand the founder back. Only the
     /// Canopy used to release contributors, so completing the Campfire left
     /// the lone founder committed to a worksite with no active work: available
-    /// became false and the gather action answered HeroUnavailable, with the
+    /// became false and the gather action answered WorkerUnavailable, with the
     /// next module's materials still on the ground and no obvious way to reach
     /// them.
     /// </summary>

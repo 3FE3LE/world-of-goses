@@ -1014,11 +1014,11 @@ public partial class CityWorldController : Node
 
     public ToolCraftResult TryCraftTool(ToolKind tool) => _session.TryCraftTool(tool);
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId) =>
-        _session.TrySowCultivationSite(siteId);
+    public CultivationActionResult TrySowCultivationSite(BuildingId siteId, CitizenId? worker = null) =>
+        _session.TrySowCultivationSite(siteId, worker);
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId) =>
-        _session.TryHarvestCultivationSite(siteId);
+    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId, CitizenId? worker = null) =>
+        _session.TryHarvestCultivationSite(siteId, worker);
 
     public AssignmentResult TryAssignCitizen(BuildingId buildingId, CitizenId citizenId) =>
         _session.TryAssignCitizen(buildingId, citizenId);

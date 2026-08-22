@@ -2448,7 +2448,8 @@ public sealed class CityWorld
 
 
     /// <summary>
-    /// Who is doing this piece of work. A named citizen wins; with nobody named the
+    /// Who is doing this piece of work — gathering it, sowing it, harvesting it. A named
+    /// citizen wins; with nobody named the
     /// founder answers.
     /// </summary>
     /// <remarks>
@@ -2461,8 +2462,8 @@ public sealed class CityWorld
     /// rather than silently falling back to the founder: acting as somebody else
     /// because the person asked for was unknown is worse than refusing.
     /// </remarks>
-    private Citizen? ResolveGatherer(CitizenId? gatherer) =>
-        gatherer is CitizenId requested
+    private Citizen? ResolveWorker(CitizenId? worker) =>
+        worker is CitizenId requested
             ? (_citizens.TryGetValue(requested, out Citizen? named) ? named : null)
             : Hero;
 
@@ -2484,11 +2485,11 @@ public sealed class CityWorld
         int? unitId,
         CitizenId? gatherer = null)
     {
-        Citizen? hero = ResolveGatherer(gatherer);
+        Citizen? hero = ResolveWorker(gatherer);
         if (hero is null || !hero.IsAvailable)
         {
             return new NaturalResourceGatherResult(
-                NaturalResourceGatherOutcome.HeroUnavailable);
+                NaturalResourceGatherOutcome.WorkerUnavailable);
         }
         if (!_naturalResourcePatches.TryGetValue(patchId, out NaturalResourcePatch? patch))
         {
@@ -2564,7 +2565,7 @@ public sealed class CityWorld
         {
             return new GatheringStartResult(GatheringStartOutcome.AmountRefused);
         }
-        if (ResolveGatherer(gatherer) is not Citizen hero)
+        if (ResolveWorker(gatherer) is not Citizen hero)
         {
             return new GatheringStartResult(GatheringStartOutcome.CitizenUnavailable);
         }
@@ -2586,7 +2587,7 @@ public sealed class CityWorld
                         GatheringStartOutcome.StorageFull,
                     NaturalResourceGatherOutcome.MissingRequiredTool =>
                         GatheringStartOutcome.MissingTool,
-                    NaturalResourceGatherOutcome.HeroUnavailable =>
+                    NaturalResourceGatherOutcome.WorkerUnavailable =>
                         GatheringStartOutcome.CitizenUnavailable,
                     _ => GatheringStartOutcome.NodeUnavailable,
                 },
@@ -2679,7 +2680,7 @@ public sealed class CityWorld
             NaturalResourceGatherAvailability(patchId, unitId, gatherer);
         if (!availability.CanGather) return availability;
         NaturalResourcePatch patch = _naturalResourcePatches[patchId];
-        Citizen hero = ResolveGatherer(gatherer)!;
+        Citizen hero = ResolveWorker(gatherer)!;
 
         int requested = amount;
         if (IsCarriedGroundResource(patch.ResourceType))
@@ -4358,7 +4359,7 @@ public sealed class CityWorld
     /// and Cache left every contributor committed to a worksite that had no
     /// active work, which made <see cref="Citizen.IsAvailable"/> false and
     /// therefore made <see cref="NaturalResourceGatherAvailability"/> answer
-    /// <see cref="NaturalResourceGatherOutcome.HeroUnavailable"/>. A lone
+    /// <see cref="NaturalResourceGatherOutcome.WorkerUnavailable"/>. A lone
     /// founder could finish the Campfire and then find the gather action
     /// disabled with no way to reach the next module's materials short of
     /// unassigning themselves through the construction panel.
@@ -4420,15 +4421,17 @@ public sealed class CityWorld
         RaiseCultivationSiteChanged(projectId);
     }
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId)
+    public CultivationActionResult TrySowCultivationSite(
+        BuildingId siteId,
+        CitizenId? worker = null)
     {
         if (!_cultivationSites.TryGetValue(siteId, out CultivationSite? site))
         {
             return CultivationActionResult.Fail(CultivationActionOutcome.SiteNotFound);
         }
-        if (Hero is not Citizen hero || !hero.IsAvailable)
+        if (ResolveWorker(worker) is not Citizen hand || !hand.IsAvailable)
         {
-            return CultivationActionResult.Fail(CultivationActionOutcome.FounderUnavailable);
+            return CultivationActionResult.Fail(CultivationActionOutcome.WorkerUnavailable);
         }
         if (site.State != CultivationPlotState.Prepared)
         {
@@ -4446,15 +4449,17 @@ public sealed class CityWorld
         return CultivationActionResult.Success(-CultivationRules.SeedFoodCost);
     }
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId)
+    public CultivationActionResult TryHarvestCultivationSite(
+        BuildingId siteId,
+        CitizenId? worker = null)
     {
         if (!_cultivationSites.TryGetValue(siteId, out CultivationSite? site))
         {
             return CultivationActionResult.Fail(CultivationActionOutcome.SiteNotFound);
         }
-        if (Hero is not Citizen hero || !hero.IsAvailable)
+        if (ResolveWorker(worker) is not Citizen hand || !hand.IsAvailable)
         {
-            return CultivationActionResult.Fail(CultivationActionOutcome.FounderUnavailable);
+            return CultivationActionResult.Fail(CultivationActionOutcome.WorkerUnavailable);
         }
         if (!site.TryHarvest())
         {

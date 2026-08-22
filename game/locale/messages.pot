@@ -2146,9 +2146,6 @@ msgstr ""
 msgid "ui.cultivation.action_unavailable"
 msgstr ""
 
-msgid "ui.cultivation.founder_unavailable"
-msgstr ""
-
 msgid "ui.cultivation.growing"
 msgstr ""
 
@@ -2180,6 +2177,9 @@ msgid "ui.cultivation.sown_notice"
 msgstr ""
 
 msgid "ui.cultivation.spent"
+msgstr ""
+
+msgid "ui.cultivation.worker_unavailable"
 msgstr ""
 
 msgid "ui.duration.day.many"
@@ -2680,9 +2680,6 @@ msgstr ""
 msgid "ui.gather.citizen_unavailable"
 msgstr ""
 
-msgid "ui.gather.founder_unavailable"
-msgstr ""
-
 msgid "ui.gather.gathered_resource"
 msgstr ""
 
@@ -2693,6 +2690,9 @@ msgid "ui.gather.resource_action"
 msgstr ""
 
 msgid "ui.gather.storage_full"
+msgstr ""
+
+msgid "ui.gather.worker_unavailable"
 msgstr ""
 
 msgid "ui.hero_profile.affinities_heading"

@@ -2458,8 +2458,8 @@ msgstr "Recoger {0}"
 msgid "ui.gather.gathered_resource"
 msgstr "Se recogieron {0} de {1}."
 
-msgid "ui.gather.founder_unavailable"
-msgstr "El fundador no está disponible para recolectar."
+msgid "ui.gather.worker_unavailable"
+msgstr "Quien has elegido no está disponible para recolectar."
 
 msgid "ui.gather.storage_full"
 msgstr "La carga o el almacén del Refugio están llenos. Libera espacio antes de recolectar."
@@ -2572,8 +2572,8 @@ msgstr "La primera parcela fue sembrada. La cosecha estará lista en tres días.
 msgid "ui.cultivation.harvest_notice"
 msgstr "Cosecha recogida: +{0} de comida."
 
-msgid "ui.cultivation.founder_unavailable"
-msgstr "La persona fundadora debe estar disponible para atender esta parcela."
+msgid "ui.cultivation.worker_unavailable"
+msgstr "Quien has elegido no está disponible para atender esta parcela."
 
 msgid "ui.cultivation.action_unavailable"
 msgstr "Esta acción de cultivo no está disponible."
