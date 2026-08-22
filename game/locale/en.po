@@ -2309,6 +2309,9 @@ msgstr "The founder is not available to gather."
 msgid "ui.gather.storage_full"
 msgstr "Carried cargo or Shelter storage is full. Make room before gathering."
 
+msgid "ui.gather.citizen_unavailable"
+msgstr "That person is not on the map right now, so nobody can be sent."
+
 msgid "ui.gather.axe_required"
 msgstr "A primitive axe stored in the Shelter is required to cut this tree."
 

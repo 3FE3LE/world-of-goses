@@ -88,7 +88,11 @@ public partial class CityWorldController : Node
     /// finished and the ground could not give it up after all.
     /// </summary>
     [Signal]
-    public delegate void GatheringResolvedEventHandler(int patchId, int unitId, int amount);
+    public delegate void GatheringResolvedEventHandler(
+        int citizenId,
+        int patchId,
+        int unitId,
+        int amount);
 
     [Signal]
     public delegate void CultivationSiteStateChangedEventHandler(int siteId);
@@ -1304,8 +1308,11 @@ public partial class CityWorldController : Node
         {
             return;
         }
+        // Whose gather this was. Without it the view had to assume the founder, which
+        // is exactly the assumption that made a second gatherer unrepresentable.
         EmitSignal(
             SignalName.GatheringResolved,
+            e.Task.CitizenId.Value,
             e.Task.PatchId,
             e.Task.UnitId,
             e.Result?.GatheredAmount ?? 0);

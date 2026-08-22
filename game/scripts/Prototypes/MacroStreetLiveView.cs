@@ -2443,14 +2443,43 @@ public partial class MacroStreetLiveView : Node2D
             unavailableReason);
     }
 
+    /// <summary>
+    /// Whether this order travels through the general journey system rather than the
+    /// founder's own machinery: it does when the player has picked somebody who is not
+    /// the founder. With nothing picked the founder goes, which is what a city of one
+    /// wants and is a convenience rather than a privilege (DEC-0037).
+    /// </summary>
+    internal static bool OrderBelongsToAnotherCitizen(
+        CitizenId? selectedCitizenId,
+        CitizenId? founderId) =>
+        selectedCitizenId.HasValue
+        && (!founderId.HasValue || selectedCitizenId.Value != founderId.Value);
+
     private void OnGatherRequested(int forestId, int unitId, Vector2 _)
     {
+        CitizenId? actor = _interaction.SelectedCitizenId;
+        bool throughJourneySystem =
+            OrderBelongsToAnotherCitizen(actor, _controller.GetHeroId());
+        CitizenJourney? journey = throughJourneySystem
+            && _journeys.Journeys.TryGetValue(actor!.Value.Value, out CitizenJourney? found)
+                ? found
+                : null;
+
         // A faulty mouse can emit two presses within the same frame. The first
         // request owns the route; accepting the duplicate would restart that
-        // route and can make the founder appear never to arrive.
-        if (IsDuplicateGatherRequest(_journeys.PendingGather, forestId, unitId)) return;
+        // route and can make the walker appear never to arrive. Each walker has
+        // their own pending order, so the duplicate is checked against theirs.
+        (int ForestId, int UnitId)? pending =
+            throughJourneySystem ? journey?.PendingGather : _journeys.PendingGather;
+        if (IsDuplicateGatherRequest(pending, forestId, unitId)) return;
+
+        // Availability is asked about whoever is going. Asking about the founder while
+        // sending somebody else is how a refusal ends up describing the wrong person.
         NaturalResourceGatherResult availability =
-            _controller.GetNaturalResourceGatherAvailability(forestId, unitId);
+            _controller.GetNaturalResourceGatherAvailability(
+                forestId,
+                unitId,
+                throughJourneySystem ? actor : null);
         if (!availability.CanGather)
         {
             Notifier.ShowError(DescribeGatherBlocker(availability.Outcome));
@@ -2468,6 +2497,19 @@ public partial class MacroStreetLiveView : Node2D
             Notifier.ShowError(UiText.Get("This tree no longer has wood available."));
             return;
         }
+        if (throughJourneySystem)
+        {
+            if (journey is null)
+            {
+                // Nobody to walk. The selected citizen has no journey mounted, which
+                // means the macro is not drawing them at all; ordering work for a
+                // sprite that does not exist would start a task nobody could see.
+                Notifier.ShowError(UiText.Get("ui.gather.citizen_unavailable"));
+                return;
+            }
+            SendCitizenToGather(journey, target.Value, forestId, unitId);
+            return;
+        }
         EnsureHeroCarrierReadyToMove();
         _journeys.PendingReturnHome = false;
         _journeys.PendingAssignment = null;
@@ -2477,6 +2519,39 @@ public partial class MacroStreetLiveView : Node2D
         // Gathering is not a work assignment, so the domain holds no journey to
         // pace this against. Keep the plain cadence gait.
         AnchorHeroRoutePacing(null, null);
+    }
+
+    /// <summary>
+    /// Sends one citizen who is not the founder to work a tree, on their own route and
+    /// with their own sprite. The founder's equivalent is the tail of
+    /// <see cref="OnGatherRequested"/>; that the two read alike is the point, and
+    /// collapsing them into one is what unwinding the second walker system will do.
+    /// </summary>
+    private void SendCitizenToGather(
+        CitizenJourney journey,
+        TreeBox target,
+        int forestId,
+        int unitId)
+    {
+        journey.Carrier.CancelMotion();
+        journey.Destination = null;
+        journey.ReturningHome = false;
+        journey.IsAmbient = false;
+        journey.PendingGather = (forestId, unitId);
+        journey.Route = PlanCitizenRoute(
+            journey.Street,
+            journey.Lateral,
+            target.Street,
+            target.LateralOffset);
+        journey.RouteIndex = 0;
+        journey.Walking = false;
+        // Gathering is not a work assignment, so the domain holds no journey window to
+        // pace against — the same reason the founder's route keeps the plain cadence.
+        journey.PacingStartTick = null;
+        journey.PacingDurationTicks = null;
+        journey.TotalSteps = 0;
+        journey.StepsApplied = 0;
+        ShowJourneyCarrier(journey, Vector2.Up);
     }
 
     internal static bool IsDuplicateGatherRequest(
@@ -2692,12 +2767,28 @@ public partial class MacroStreetLiveView : Node2D
     private const int GatherOrderAmount = 2;
 
     /// <summary>
+    /// The sprite that draws this citizen, wherever their state happens to live: the
+    /// founder's carrier hangs off the presenter and everybody else's off their journey.
+    /// That split is why this two-line lookup was copied inline at each call site that
+    /// needed it, and it is the same second-system duplication issue #90 unwinds.
+    /// </summary>
+    private CitizenSpriteCarrier? CarrierFor(CitizenId citizenId)
+    {
+        if (_journeys.HeroCarrier?.Id == citizenId) return _journeys.HeroCarrier;
+        return _journeys.Journeys.TryGetValue(citizenId.Value, out CitizenJourney? journey)
+            ? journey.Carrier
+            : null;
+    }
+
+    /// <summary>
     /// Shows what the ground gave up, once the work is done. Driven by the world's own
     /// resolution rather than by the tick the sprite arrived on.
     /// </summary>
-    private void OnGatheringResolved(int patchId, int unitId, int amount)
+    private void OnGatheringResolved(int citizenId, int patchId, int unitId, int amount)
     {
-        _journeys.HeroCarrier?.Idle(Vector2.Up);
+        // The carrier that worked, not the founder's. The signal names the citizen now
+        // precisely so a second gatherer stops idling somebody else's sprite.
+        CarrierFor(new CitizenId(citizenId))?.Idle(Vector2.Up);
         if (amount <= 0)
         {
             Notifier.ShowError(UiText.Get("ui.gather.storage_full"));
@@ -3276,6 +3367,23 @@ public partial class MacroStreetLiveView : Node2D
 
     /// <summary>
     /// Mirror of <see cref="ShouldHideHeroInsideShelter"/> for non-founder
+
+    /// <summary>
+    /// Whether a citizen the domain reports as being at home has to be left out on the
+    /// road anyway.
+    /// </summary>
+    /// <remarks>
+    /// Working a tree does not move <see cref="CitizenLocation"/>, so without this the
+    /// reconcile stops the journey it planned one snapshot earlier and the order looks
+    /// like it never happened. The pending order covers the walk out; the domain task
+    /// covers the work itself, which is the stretch where the sprite stands at the tree
+    /// and swings. The founder's own rule has carried the same escape all along, through
+    /// <c>ShouldHideHeroInsideShelter</c>'s gathering flag.
+    /// </remarks>
+    internal static bool ShouldKeepGathererOnTheRoad(
+        bool hasPendingGatherOrder,
+        bool hasActiveGatheringTask) =>
+        hasPendingGatherOrder || hasActiveGatheringTask;
     /// citizens at home. The founder gets the same hiding rule via the
     /// dedicated founder-carrier path; this helper exists so every
     /// regular citizen (Resting / OffDuty / etc.) is hidden from the
@@ -3285,7 +3393,9 @@ public partial class MacroStreetLiveView : Node2D
     /// soon as the player closed the detail view, while the detail
     /// view itself kept showing the same citizens inside.
     /// </summary>
-    internal static bool ShouldHideCitizenAtHome(CitizenLocation location, CitizenRoutineActivity activity) =>
+    internal static bool ShouldHideCitizenAtHome(
+        CitizenLocation location,
+        CitizenRoutineActivity activity) =>
         location == CitizenLocation.AtHome
         && !CanWander(activity)
         && activity != CitizenRoutineActivity.Recovering;
@@ -3389,6 +3499,18 @@ public partial class MacroStreetLiveView : Node2D
 
         if (citizen.Location == CitizenLocation.AtHome)
         {
+            // Working a tree does not move the domain location, so somebody out on the
+            // road reads as "at home" the whole time. Stopping their journey here is
+            // what would make the order look like it never happened: the route gets
+            // planned and the next snapshot throws it away. The founder's own rule has
+            // carried this same escape all along, through ShouldHideHeroInsideShelter.
+            if (ShouldKeepGathererOnTheRoad(
+                journey.PendingGather is not null,
+                _controller.GatheringTaskFor(citizen.Id) is not null))
+            {
+                ShowJourneyCarrier(journey, Vector2.Up);
+                return;
+            }
             if (CanWander(citizen.Activity))
             {
                 if (journey.Route is null
@@ -3792,7 +3914,31 @@ public partial class MacroStreetLiveView : Node2D
     {
         BuildingId? destination = journey.Destination;
         bool returningHome = journey.ReturningHome;
+        (int ForestId, int UnitId)? gather = journey.PendingGather;
+        journey.PendingGather = null;
         StopJourney(journey);
+        if (gather is { } order)
+        {
+            // Arrival hands over to the activity and stops there, the same division the
+            // founder's path keeps: displacement does not know what happens next, the
+            // world does. The order names this citizen, so the task is theirs and not
+            // the founder's however the view got here.
+            GatheringStartResult started = _controller.TryStartGathering(
+                order.ForestId,
+                order.UnitId,
+                GatherOrderAmount,
+                citizenId);
+            if (!started.IsSuccess)
+            {
+                journey.Carrier.Idle(Vector2.Down);
+                Notifier.ShowError(DescribeGatheringBlocker(started.Outcome));
+                return;
+            }
+            // The tree stands behind the road (deeper), so they swing away from the
+            // viewer for as long as the work lasts.
+            journey.Carrier.Slash(Vector2.Up);
+            return;
+        }
         // The domain recorded this arrival on the tick the route was paced to
         // end on. Nothing here can confirm, delay or deny it — only draw it.
         LogCitizenTravel("arrived", citizenId, destination, returningHome);

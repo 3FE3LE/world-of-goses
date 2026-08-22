@@ -16,6 +16,46 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Varios caminantes: la maquinaria existe, la selección no aguanta
+
+**2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1922 pruebas superadas
+
+Tercer incremento de #90. El objetivo era que dos personas pudieran caminar a dos árboles a la
+vez, y la mitad del camino está hecha: **la orden de recoger ya puede ir por el sistema
+general de viajes**, con su ruta propia y su sprite propio, en vez de por la maquinaria
+privada del fundador.
+
+Lo que se movió:
+
+- `JourneyState` tiene su **propia** orden pendiente. El fundador la guardaba en una ranura
+  única del presentador, y una ranura es una orden: por eso dos personas caminando a dos
+  árboles era imposible por bien que lo llevara el dominio.
+- La llegada general (`CompleteCitizenJourney`) consume esa orden y arranca el trabajo
+  **nombrando a ese ciudadano**, así que la tarea es suya y no del fundador.
+- La señal de resolución dice **de quién** era la recogida que termina. Antes no lo decía, y
+  la vista tenía que suponer el fundador — que es justo lo que hacía irrepresentable a un
+  segundo recolector.
+- Y un recolector deja de desaparecer: trabajar un árbol no mueve `CitizenLocation`, así que
+  la reconciliación paraba el viaje que había planificado un snapshot antes. El fundador tenía
+  ese escape desde siempre; ahora lo tiene cualquiera.
+
+**Lo que el click real destapó, y por lo que no se puede afirmar que funcione en pantalla.**
+Disparado de verdad sobre el fixture `citizen-click-summary` —tres clicks: seleccionar árbol,
+actuar sobre él, confirmar—, con traza temporal en el propio juego. La traza dijo
+`selected=1 founder=1 journeySystem=False journeys=2`: en el momento de la orden el
+seleccionado era **el fundador**, aunque el fixture había clicado al segundo ciudadano y aunque
+ése es el único con viaje montado.
+
+La causa no es la orden ni el viaje: es la **selección**. Los dos ciudadanos están sobre el
+mismo ancla de casa, así que un click sobre uno resuelve a quien el hit-test encuentre
+primero, y encuentra al fundador. La sospecha de que «esa selección por defecto prevalecería»
+era correcta, y ahora está medida en vez de sospechada: mientras dos personas compartan
+píxel, escoger a una es imposible y el bucle de AOE no puede ni empezar.
+
+La maquinaria queda montada y probada por reglas; queda inerte hasta que la selección sostenga
+a un actor. Eso es el primer punto de #90 y ahora tiene un defecto concreto que resolver.
+
+
 ## La recogida ya puede preguntar quién
 
 **2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1912 pruebas superadas

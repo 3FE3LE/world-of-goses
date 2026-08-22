@@ -63,6 +63,14 @@ internal sealed class CitizenJourneyPresenter
         public int TotalSteps;
         public int StepsApplied;
 
+        /// <summary>
+        /// The tree this citizen was sent to work, consumed on arrival. The founder
+        /// kept the same thing in a single slot on the presenter, which is why two
+        /// people could not be walking to two trees at once however well the domain
+        /// coped: one slot is one order. Per journey, it is one order each.
+        /// </summary>
+        public (int ForestId, int UnitId)? PendingGather;
+
         public JourneyState(
             CitizenJourneyPresenter presenter,
             CitizenId citizenId,

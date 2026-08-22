@@ -2464,6 +2464,9 @@ msgstr "El fundador no está disponible para recolectar."
 msgid "ui.gather.storage_full"
 msgstr "La carga o el almacén del Refugio están llenos. Libera espacio antes de recolectar."
 
+msgid "ui.gather.citizen_unavailable"
+msgstr "Esa persona no está ahora en el mapa, así que no se puede mandar a nadie."
+
 msgid "ui.gather.axe_required"
 msgstr "Se necesita un hacha primitiva almacenada en el Refugio para cortar este árbol."
 
