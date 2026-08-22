@@ -71,7 +71,7 @@ public sealed class FirstNightDialogueCatalogTests
         {
             foreach (LineageId lineage in FireSpiritDialogueCatalog.Lineages)
             {
-                IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, lineage);
+                DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, lineage);
                 Assert.NotNull(node);
                 // Every node used to claim the fire spirit as its speaker,
                 // including the five bodies written as third-person narration
@@ -103,7 +103,7 @@ public sealed class FirstNightDialogueCatalogTests
         var speakers = new HashSet<string>(StringComparer.Ordinal);
         foreach (FirstNightStage stage in DialogueStages())
         {
-            IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
+            DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
             if (node is not null) speakers.Add(node.SpeakerId);
         }
 
@@ -119,7 +119,7 @@ public sealed class FirstNightDialogueCatalogTests
     {
         // ColdExplained and ShelterExplained wait on a module — no dialogue to render.
         // Concluded is absorbing — the strip is gone.
-        IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
+        DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
         Assert.Null(node);
     }
 
@@ -133,7 +133,7 @@ public sealed class FirstNightDialogueCatalogTests
             string? referenceId = null;
             foreach (LineageId lineage in FireSpiritDialogueCatalog.Lineages)
             {
-                IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, lineage);
+                DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, lineage);
                 Assert.NotNull(node);
                 if (referenceId is null)
                 {
@@ -183,21 +183,6 @@ public sealed class FirstNightDialogueCatalogTests
         Assert.False(FireSpiritDialogueCatalog.IsKnownId(null));
         Assert.False(FireSpiritDialogueCatalog.IsKnownId(""));
         Assert.False(FireSpiritDialogueCatalog.IsKnownId("firstnight.unknown"));
-    }
-
-    [Fact]
-    public void ChoicesAndNextAreAlwaysEmptyOrNull()
-    {
-        // The route is linear. Persisting a choice target or a follow-up node
-        // would break the stage-driven advance from CityWorld.TryAdvance and
-        // contradict doc 19 invariant 11 (no permanent mission list).
-        foreach (FirstNightStage stage in DialogueStages())
-        {
-            IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(stage, LineageId.Ardhen);
-            Assert.NotNull(node);
-            Assert.Empty(node!.Choices);
-            Assert.Null(node.Next);
-        }
     }
 
     public static IEnumerable<object[]> Lineages =>

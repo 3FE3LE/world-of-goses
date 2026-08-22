@@ -354,7 +354,7 @@ public partial class FirstNightScene : Node
         // asked to build something, not to read.
         LineageId lineage = _controller.GetHeroLineageId() ?? LineageId.Ardhen;
         FirstNightStage activeStage = stage.Value;
-        IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage);
+        DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage);
         if (node is null && FirstNightRules.WaitsForModule(activeStage))
         {
             // The two build stages have no authored line on purpose: they wait

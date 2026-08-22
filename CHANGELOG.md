@@ -16,6 +16,33 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Un solo sistema de diálogo, y es el que se usa
+
+**2026-08-22** · narrativa, técnico · esquema 44 (sin cambios) · 1963 pruebas superadas
+
+Nada cambia para el jugador, y por eso importa decir qué se fue. El repositorio tenía **dos**
+sistemas de diálogo: el que mueve la apertura, y uno que *parecía* el sistema —
+`IDialogueRunner`, `DialogueRunner`, `DialogueState`, `DialogueOutcome`, `IDialogueChoice` —
+con cero llamadas de producción y un seam declarado para elegir después entre Dialogic 2 y
+`godot_dialogue_manager`. Sus únicos consumidores eran sus propias pruebas, que probaban
+dobles contra dobles.
+
+No era un pendiente de cablear. El comentario del propio catálogo de la primera noche
+explicaba por qué **no podía** usarse: el runner es `async` y guarda su posición entre
+`await`s, y eso rompe la invariante de que un save interrumpido a media línea reanude en la
+misma línea. Un seam que el único diálogo del juego tuvo que esquivar no es una abstracción,
+es una segunda implementación esperando.
+
+En su lugar queda un `record` de tres campos —`DialogueNode(Id, SpeakerId, BodyKey)`— que es
+exactamente lo que se lee. La interfaz que sustituye declaraba dos miembros más, `Choices` y
+`Next`, muertos por construcción en la única implementación que existió; había incluso una
+prueba dedicada a afirmar que seguían muertos, y ahora lo garantiza el compilador. Las
+elecciones, la distinción voz/narración y los fragmentos tipados llegan con #95: están
+ausentes a propósito en vez de declarados y sin implementar.
+
+La captura de la noche no cambia, y el conteo de pruebas baja de 1969 a 1963: cinco del
+runner retirado y una que afirmaba lo que ahora impide el tipo.
+
 ## El globo de la noche fundacional ya no se traga la noche
 
 **2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas

@@ -7,29 +7,28 @@ namespace WorldofGoses.Domain;
 /// <summary>
 /// Catalog of the authored first night's main dialogue
 /// (<c>docs/systems/first-night.md</c>). The catalog holds
-/// stable <see cref="IDialogueNode.Id"/>s and translation keys only;
+/// stable <see cref="DialogueNode.Id"/>s and translation keys only;
 /// the displayed text lives in the .po files keyed by
-/// <see cref="Tr.FirstNight"/>. The UI resolves <see cref="IDialogueNode.BodyKey"/>
+/// <see cref="Tr.FirstNight"/>. The UI resolves <see cref="DialogueNode.BodyKey"/>
 /// via the active <c>LocaleManager</c>.
 ///
 /// <para>
 /// Every body key is suffixed with the founder's
 /// <see cref="LineageId"/>, so the spirit reacts to each lineage
 /// without branching the route or exposing internal labels (doc 19
-/// §13–14). The route itself is strictly linear — <see cref="IDialogueNode.Choices"/>
-/// is empty and <see cref="IDialogueNode.Next"/> is <c>null</c> — and
-/// the only way to advance is <c>CityWorld.TryCloseFirstNightDialogue</c>,
-/// which the runner guards against closing before its trigger fires.
-///
+/// §13–14). The route is strictly linear, and the only way to advance is
+/// <c>CityWorld.TryCloseFirstNightDialogue</c>, which guards against closing
+/// before the stage's trigger fires.
 /// </para>
+///
 /// <para>
-/// The catalog reuses <see cref="IDialogueNode"/> from <see cref="Dialogue"/>
-/// but does NOT depend on <see cref="DialogueRunner"/>: that runner is
-/// <c>async</c> and stores its position across <c>await</c>s, which
-/// would break invariant 13 of doc 19 (a save interrupted mid-line
-/// must resume on the same line). The runner remains intact for the
-/// first NPC slice (backlog H-31); the first night persists
-/// <see cref="FirstNightState.CurrentDialogueNodeId"/> instead.
+/// Where the position lives is the reason this catalog never had a runner
+/// driving it: an <c>async</c> runner that holds its place across awaits
+/// cannot honour invariant 13 of doc 19 — a save interrupted mid-line must
+/// resume on the same line. The night persists
+/// <see cref="FirstNightState.CurrentDialogueNodeId"/> instead, and the
+/// runner that could not be used has been removed rather than kept waiting
+/// for a consumer (#94).
 /// </para>
 /// </summary>
 public static class FireSpiritDialogueCatalog
@@ -83,11 +82,11 @@ public static class FireSpiritDialogueCatalog
     /// and <see cref="FirstNightStage.ShelterExplained"/>, and the
     /// absorbing <see cref="FirstNightStage.Concluded"/>).
     /// </summary>
-    public static IDialogueNode? NodeFor(FirstNightStage stage, LineageId lineage)
+    public static DialogueNode? NodeFor(FirstNightStage stage, LineageId lineage)
     {
         string? id = IdForStage(stage);
         if (id is null) return null;
-        return new FireSpiritNode(id, BodyKeyFor(id, lineage));
+        return new DialogueNode(id, SpeakerFor(id), BodyKeyFor(id, lineage));
     }
 
     /// <summary>
@@ -211,13 +210,6 @@ public static class FireSpiritDialogueCatalog
                 [LineageId.Theryn.Value] = Tr.FirstNight.SleepingBodyTheryn,
             },
         };
-
-    private sealed record FireSpiritNode(string Id, string BodyKey) : IDialogueNode
-    {
-        public string SpeakerId => SpeakerFor(Id);
-        public IReadOnlyList<IDialogueChoice> Choices => Array.Empty<IDialogueChoice>();
-        public IDialogueNode? Next => null;
-    }
 
     /// <summary>Speaker id of the fire spirit. Resolved by the UI to a sprite and a name.</summary>
     public const string FireSpiritSpeakerId = "fire_spirit";
