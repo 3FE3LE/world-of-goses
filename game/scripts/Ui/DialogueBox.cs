@@ -45,8 +45,22 @@ public partial class DialogueBox : PanelContainer
     private TextureRect _portrait = null!;
     private Label _portraitPending = null!;
     private Label _speakerName = null!;
-    private Label _body = null!;
+    private RichTextLabel _body = null!;
     private Label _hint = null!;
+
+    /// <summary>
+    /// Characters per reveal step. Several rather than one: one character at
+    /// 12 Hz would take seven seconds to say a sentence a player reads in two.
+    /// </summary>
+    private const int RevealCharactersPerStep = 3;
+
+    /// <summary>
+    /// The cadence the presentation already beats at — the fire spirit's flicker.
+    /// Motion runs at 24 Hz; reading is slower than walking.
+    /// </summary>
+    private const float RevealCadenceSeconds = 1f / 12f;
+
+    private readonly DialogueReveal _reveal = new(RevealCharactersPerStep, RevealCadenceSeconds);
 
     public override void _Ready()
     {
@@ -55,7 +69,7 @@ public partial class DialogueBox : PanelContainer
         _portraitPending = GetNode<Label>("Content/Layout/PortraitFrame/Pending");
         _portraitPending.Text = UiText.Get("dialogue.portrait.pending");
         _speakerName = GetNode<Label>("Content/Layout/Text/SpeakerName");
-        _body = GetNode<Label>("Content/Layout/Text/Body");
+        _body = GetNode<RichTextLabel>("Content/Layout/Text/Body");
         _hint = GetNode<Label>("Content/Layout/Text/Hint");
 
         // The whole box is the confirm affordance, so it stops the pointer and
@@ -69,15 +83,24 @@ public partial class DialogueBox : PanelContainer
     }
 
     /// <summary>
-    /// Shows one beat. <paramref name="speakerName"/> is already localised and
-    /// empty for narration, which is the one case with nobody to name: the world
-    /// is talking, so the box drops the portrait frame and the name row and
-    /// centres the body.
+    /// Shows one beat, revealing it a few characters at a time.
+    /// <paramref name="speakerName"/> is already localised and empty for
+    /// narration, which is the one case with nobody to name: the world is
+    /// talking, so the box drops the portrait frame and the name row and centres
+    /// the body.
     /// </summary>
-    public void Speak(string body, string confirmHint, DialogueVoice voice, string speakerName)
+    public void Speak(
+        DialogueText body,
+        string confirmHint,
+        DialogueVoice voice,
+        string speakerName)
     {
         bool spoken = voice == DialogueVoice.Speech;
-        _body.Text = body;
+        // Resolved here rather than by the caller because the colours come from
+        // this control's own theme, and because markup is generated from the
+        // model's values — never read out of a translated string.
+        string markup = DialogueTextResolver.Resolve(body, DialogueTextResolver.Palette.From(this));
+        _body.Text = spoken ? markup : $"[center]{markup}[/center]";
         _hint.Text = confirmHint;
         _hint.Visible = confirmHint.Length > 0;
 
@@ -91,25 +114,42 @@ public partial class DialogueBox : PanelContainer
         _speakerName.Text = speakerName;
 
         // Narration is the world's voice, so it is centred and carries the
-        // quieter tier; speech is someone talking to you, so it is ranged left.
-        // Both colours live in the theme: the balloon modulated a Label by a
-        // Color literal declared in C#, which is the pattern the styling rule
-        // exists to prevent.
-        _body.ThemeTypeVariation = spoken ? "DialogText" : "DialogNarration";
-        _body.HorizontalAlignment = spoken
-            ? HorizontalAlignment.Left
-            : HorizontalAlignment.Center;
+        // quieter tier; speech is someone talking to you, so it is ranged left
+        // beside a face. Alignment and the portrait carry the distinction as
+        // much as the colour does — a reader who cannot separate two warm greys
+        // still sees a name and a frame. Both colours live in the theme: the
+        // balloon modulated a Label by a Color literal declared in C#, which is
+        // the pattern the styling rule exists to prevent.
+        _body.ThemeTypeVariation = spoken ? "DialogBody" : "DialogBodyNarration";
 
+        _reveal.Begin(_body.GetTotalCharacterCount());
+        _body.VisibleCharacters = 0;
         Visible = true;
         UiMotion.FadeIn(this);
     }
 
     public void Vanish() => Visible = false;
 
+    public override void _Process(double delta)
+    {
+        if (!Visible) return;
+        if (!_reveal.TryStep((float)delta)) return;
+        _body.VisibleCharacters = _reveal.Visible;
+    }
+
     public override void _GuiInput(InputEvent @event)
     {
         if (@event is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
         AcceptEvent();
+        // A click mid-reveal finishes the line instead of advancing past it. The
+        // alternative eats text the player never saw, and a reader faster than
+        // the reveal would be punished for it.
+        if (_reveal.IsRevealing)
+        {
+            _reveal.Complete();
+            _body.VisibleCharacters = _reveal.Visible;
+            return;
+        }
         EmitSignal(SignalName.Confirmed);
     }
 }

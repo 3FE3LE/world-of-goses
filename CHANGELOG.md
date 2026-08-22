@@ -16,6 +16,36 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El texto llega escribiéndose, y lo que el modelo dice se distingue
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+El cuerpo de una conversación **entra unos caracteres a la vez**, a los 12 Hz a los que ya
+late la presentación —el parpadeo del espíritu—, y no interpolado: media cadencia no es un
+paso, y hay prueba de eso. Tres caracteres por paso y no uno, porque uno tardaría siete
+segundos en decir una frase que se lee en dos.
+
+**Y se puede saltar sin perder nada.** Un clic a media línea la **completa**; el siguiente
+avanza. La alternativa —avanzar de golpe— se comería el texto que el jugador no llegó a leer,
+y castigaría justo a quien lee más rápido que el revelado.
+
+**Los valores del modelo se distinguen del resto de la frase.** En «Necesitas **3 ramas** y
+**2 piedras pequeñas**», las cantidades salen en ámbar y los materiales en verde, y la frase
+que los rodea no. El color viene del tema (`DialogQuantity`, `DialogMaterial`) y el marcado
+se **genera** desde los fragmentos tipados que #95 dejó — nunca se guarda: meter
+`[color=…]` en un `msgstr` entrega marcado a quien traduce, convierte cada cambio de color
+en un cambio de copy, y un tag mal escrito en una frase con corchetes a la vista. Hay una
+prueba nueva que recorre los dos catálogos y falla si aparece marcado, con su propia prueba
+de que el detector detecta.
+
+**Y la distinción entre voz y narración no depende del color.** Habla: alineada a la
+izquierda, con nombre y marco de retrato al lado. Narración: centrada, sin nombre ni marco.
+Quien no separe dos grises cálidos sigue viendo una cara y un nombre.
+
+Lo que llega de la traducción se escapa antes de que entren nuestras propias etiquetas, así
+que un corchete suelto en una frase es un corchete que el jugador lee y no una instrucción
+que el renderizador obedece.
+
 ## La cámara se inclina hacia el que habla
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1982 pruebas superadas

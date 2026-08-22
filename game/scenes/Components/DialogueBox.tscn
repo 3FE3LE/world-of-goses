@@ -64,12 +64,14 @@ layout_mode = 2
 mouse_filter = 2
 theme_type_variation = &"DialogSpeakerName"
 
-[node name="Body" type="Label" parent="Content/Layout/Text"]
+[node name="Body" type="RichTextLabel" parent="Content/Layout/Text"]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
-theme_type_variation = &"DialogText"
-autowrap_mode = 3
+theme_type_variation = &"DialogBody"
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
 
 [node name="Hint" type="Label" parent="Content/Layout/Text"]
 layout_mode = 2

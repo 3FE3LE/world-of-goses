@@ -358,7 +358,7 @@ public partial class FirstNightScene : Node
             bool waiting = FirstNightRules.WaitsForModule(activeStage);
             bool isSleeping = activeStage == FirstNightStage.Sleeping;
             _box.Speak(
-                DialogueTextResolver.Resolve(node.Body),
+                node.Body,
                 waiting
                     ? string.Empty
                     : UiText.Get(isSleeping
