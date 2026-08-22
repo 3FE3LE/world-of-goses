@@ -16,6 +16,38 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El fundador deja de ser un segundo sistema de caminantes
+
+**2026-08-21** · presentación · esquema 44 (sin cambios) · 1932 pruebas superadas
+
+Cierra #90. Había dos implementaciones del mismo estado de movimiento: `JourneyState` lo
+guardaba entero para cualquier ciudadano, y el presentador guardaba una **copia aplanada de
+los mismos quince valores** para el fundador — calle, lateral, ancla y objetivo de
+profundidad, el acumulador de transición, ruta, índice de ruta, walking, ambient, la
+siguiente decisión ambiental, inicio y ventana de pacing, pasos totales y aplicados, la
+orden pendiente. No un caso especial de un sistema: otro sistema. Cada arreglo había que
+hacerlo dos veces, o se hacía una y en silencio sólo para uno de los dos — que es cómo el
+fundador acabó con escapes que nadie más tenía.
+
+Advertí que esto no era tan mecánico como había dicho, y tenía razón: migrar al fundador
+*dentro* de un `JourneyState` no se puede, porque su `Carrier` es no-anulable a propósito y
+el del fundador se crea después de que ese estado ya se haya escrito. La forma que sí
+funciona es la contraria — **sacar el movimiento**, no meter al fundador. `JourneyMotion`
+tiene los quince valores, los dos lados lo comparten, y las propiedades de siempre pasaron a
+ser vistas que reenvían. El sprite se queda fuera del tipo compartido a propósito: es lo que
+permite que ambos compartan estado sin que ninguno renuncie a su garantía.
+
+Consecuencia práctica: **cero cambios en los 257 sitios de llamada**. Compila con
+`-warnaserror` y cero advertencias, 1932 pruebas verdes, arranque limpio, y la captura del
+recorrido de ayer sale idéntica —vecina en `298,615`, fundador en `640,560`, mismo reloj—
+porque cambió dónde vive el estado y no qué hace.
+
+Lo que queda en el presentador son los siete campos que **sí** son del fundador y de nadie
+más: su carrier, el acumulador de cadencia a 12 Hz, el flag de posición inicializada, la
+asignación y el regreso pendientes, el «está recolectando fuera de casa», y lo último
+conocido de asignación y ubicación.
+
+
 ## Sembrar y cosechar también preguntan quién
 
 **2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1932 pruebas superadas
