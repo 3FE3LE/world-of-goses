@@ -481,6 +481,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "citizen-click-summary":
                 ShowCitizenClickSummaryForVisualRegression();
                 break;
+            case "gather-by-chosen-citizen":
+                ShowGatherByChosenCitizenForVisualRegression();
+                break;
             case "expedition-active":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Active);
                 break;
@@ -2190,6 +2193,51 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         world.RegisterCitizen(inspector);
         MacroStreetLiveView city = GetNode<MacroStreetLiveView>(CityNodePaths.MacroLiveView);
         city.TriggerCitizenClickForVisualRegression(inspector.Id);
+    }
+
+    /// <summary>
+    /// The roster panel's answer to "who acts". A second citizen is chosen through the
+    /// same observation seam <c>MigrantPanel.SelectCitizen</c> writes, and then the map
+    /// is left completely alone: no macro click, no panel on screen. The capture's own
+    /// clicks order a gather from a tree, and whoever walks out to it is the proof.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately does not open the panel. Driving a modal from the input harness is a
+    /// separate fight — the close button did not answer three attempts — and the state
+    /// under test is not "the panel renders" but "an order goes to whoever the panel
+    /// chose". The seam is the controller's observed citizen, which outlives the panel.
+    /// </remarks>
+    private void ShowGatherByChosenCitizenForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        // A hermetic world, not the live save. The first version of this fixture used
+        // GetFixtureWorld() like its neighbours do, and the live save advances between
+        // runs: two captures a few hours apart landed on day 96 at 13:33 and day 97 at
+        // 01:46, and at night nobody is available to be sent anywhere. A fixture whose
+        // answer depends on when it was run cannot prove anything.
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        if (fixture.Hero is not Citizen founder)
+        {
+            GD.PushError("Chosen-citizen fixture needs a founder to contrast against.");
+            return;
+        }
+
+        int nextId = fixture.Citizens.Keys.Max(id => id.Value) + 1;
+        var neighbour = new Citizen(
+            new CitizenId(nextId),
+            "Vecina",
+            appearanceSeed: nextId * 13,
+            profile: founder.Profile);
+        fixture.RegisterCitizen(neighbour);
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        if (!controller.SelectCitizenForObservation(neighbour.Id))
+        {
+            GD.PushError(
+                $"Chosen-citizen fixture could not choose citizen {nextId}; the order " +
+                "would fall back to the founder and the capture would prove nothing.");
+        }
     }
 
     /// <summary>

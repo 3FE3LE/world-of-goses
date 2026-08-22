@@ -16,6 +16,41 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Alguien que no es el fundador se va a trabajar
+
+**2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1928 pruebas superadas
+
+Quinto incremento de #90, y el primero que se puede **ver**: eliges a alguien en el panel de
+gente, señalas un árbol, y va esa persona.
+
+La costura estaba casi entera y nadie la había unido. El panel ya escribía la elección en el
+controlador (`SelectCitizenForObservation`), el controlador ya la guardaba de forma
+persistente y con el fundador como respaldo, y el macro ya escuchaba el cambio. Faltaban dos
+cables: que **un click en el mapa alimente esa misma elección** —antes el mapa y el panel
+tenían dos ideas distintas de «quién está elegido»— y que **la orden lea la persistente** en
+vez de la selección transitoria del macro, que cualquier otro click borra. Con la transitoria,
+la orden sólo podía funcionar en el instante exacto entre señalar a alguien y señalar su
+objetivo.
+
+**Verificado con clicks de verdad**, no leyendo código. Antes de la orden sólo está dibujado el
+fundador; después aparece una segunda persona y camina, y entre dos capturas se mueve del borde
+inferior del mapa a `298,615`, hacia el árbol. El fundador no se mueve de `640,560` en ningún
+momento — y que no se mueva es la mitad de la prueba.
+
+Tres cosas que costó, y las tres las encontró la captura y no la revisión:
+
+- **El fixture corría sobre el save vivo**, como sus vecinos, y el save vivo avanza entre
+  ejecuciones: dos capturas separadas por horas cayeron en día 96 a las 13:33 y día 97 a la
+  01:46 — y de noche no hay nadie disponible a quien mandar. Un fixture cuya respuesta depende
+  de cuándo se ejecutó no prueba nada, así que ahora construye un mundo hermético.
+- **El árbol de madera no puede servir de objetivo**: pide un hacha que la apertura no ha
+  fabricado, así que su botón sale gris. El de ramas no pide herramienta.
+- Y la orden leía la selección equivocada, que es el cable de arriba.
+
+Queda anotado, no arreglado: sin Refugio construido el viaje de la segunda persona no tiene
+parcela de origen, así que empieza en la calle 0 en vez de en una puerta.
+
+
 ## Dos personas en la misma puerta son dos personas
 
 **2026-08-21** · presentación · esquema 44 (sin cambios) · 1928 pruebas superadas

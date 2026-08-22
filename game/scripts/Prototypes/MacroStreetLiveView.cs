@@ -1373,6 +1373,10 @@ public partial class MacroStreetLiveView : Node2D
         _interaction.SelectedCitizenId = citizenId;
         _interaction.SelectedTree = null;
         _interaction.SelectedBuildingId = null;
+        // One idea of "who is chosen", wherever the player chose them. The roster panel
+        // has always written this through SelectCitizenForObservation; a click on the map
+        // did not, so the two disagreed and an order could only ever read one of them.
+        _controller.SelectCitizenForObservation(citizenId);
         Texture2D? icon = ResourceLoader.Load<Texture2D>(IconPaths.User);
         _contextInspector.ShowSelection(icon, citizen.Name, FormatCitizenSelectionDetail(citizen));
     }
@@ -2457,7 +2461,11 @@ public partial class MacroStreetLiveView : Node2D
 
     private void OnGatherRequested(int forestId, int unitId, Vector2 _)
     {
-        CitizenId? actor = _interaction.SelectedCitizenId;
+        // The persistent choice, which survives the roster panel opening and closing and
+        // falls back to the founder when nobody was ever picked. The macro selection is
+        // cleared by clicking anything else, so an order that read it could only work in
+        // the one instant between picking a person and picking their target.
+        CitizenId? actor = _controller.ObservedCitizenId;
         bool throughJourneySystem =
             OrderBelongsToAnotherCitizen(actor, _controller.GetHeroId());
         CitizenJourney? journey = throughJourneySystem
