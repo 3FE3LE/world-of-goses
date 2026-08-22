@@ -373,7 +373,9 @@ signal from the macro view's own state-change sites, so the night
 scene refreshes only when the projection actually moved. The
 `FirstNightScene._Process` method is gone: visual flicker and
 animation stay inside `FireSpiritVisual`'s own `_Process`, layout
-clamping stays inside `FirstNightSpeechBubble.FollowSpeaker`. The new
+clamping is gone with the balloon: `DEC-0039` moved dialogue into an
+anchored `DialogueBox` scene, so the layout places the surface and no
+code measures the HUD to make room for it. The new
 guards are:
 
 - `FirstNightScene_DoesNotUseDynamicDispatch` — `HasMethod` and

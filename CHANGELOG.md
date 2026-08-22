@@ -16,6 +16,45 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La conversación se lee en una caja que dice quién habla
+
+**2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+El globo se fue. La noche fundacional se lee ahora en una **caja con marco**, apoyada sobre
+el dock de acciones, colocada por anclas en su propia escena y no por aritmética en código.
+Cuando el compás es habla, la caja muestra **quién habla**: un marco de retrato de 128×128 y
+el nombre —«Espíritu de fuego»— antes del cuerpo, alineado a la izquierda. Cuando es
+narración no hay nadie a quien nombrar, así que el marco y el nombre desaparecen y el texto
+se centra: es el mundo hablando, y ponerle placa al mundo lo convertiría en un personaje
+llamado «narrador».
+
+**Por qué se fue el globo, y qué no puede volver con él.** El globo ponía la voz sobre el
+personaje, pero lo pagaba peleándose con un HUD permanente por el sitio: era un `Control` que
+la noche recolocaba a mano en cada cambio de proyección, acotado entre el panel de ciudad y
+el riel de expediciones, esquivando la barra superior y el dock. Esa medición a mano es la que
+dejó pasar el defecto que tapó la escena de apertura entera. Pero la banda inferior que el
+globo sustituyó en su día no falló por estar abajo: falló porque **las palabras no tenían
+hablante visible**. Una caja sin eso es esa banda con otro nombre, así que la identidad es su
+primer elemento y no una mejora posterior.
+
+**El marco está vacío a propósito, y lo dice.** No hay arte por hablante: el espíritu es
+geometría dibujada, no un sprite, y los splash de linaje que existen llevan fondo y no son
+definitivos. La primera captura mostró que un marco hueco se lee como una superficie que no
+cargó, así que el marco lleva un rótulo — «sin retrato aún» — y se lee como lo que es: un
+hueco esperando. Las fuentes siguen siendo lo único que este diseño trata como estable.
+
+**Tres compases que nunca habían pasado por el matrix visual, ahora tienen fixture.** Había
+uno solo, el de apertura, así que la cola, el directivo de construcción y la única frase que
+el espíritu dice en voz alta en toda la noche se habían revisado a clics o no se habían
+revisado. `firstnight-directive` y `firstnight-spoken` componen la noche **en un compás**, y
+el segundo es el único sitio donde el marco de retrato aparece.
+
+**Y una capa nueva, porque la captura la pidió.** La caja compartía `ZIndex` con el espíritu,
+y como la noche se monta después del HUD el orden de árbol decidía: la llama se dibujaba
+*encima* de la caja. `OverlayLayers.DialogueSurface` la pone un paso por encima de los actores
+diegéticos y sigue por debajo de todo el HUD. El color de narración, que era un literal
+`Color` en C#, vive ahora en el tema como `DialogNarration`.
+
 ## Quién habla es un dato, y el texto ya no es una cadena
 
 **2026-08-22** · narrativa, presentación · esquema 44 (sin cambios) · 1969 pruebas superadas

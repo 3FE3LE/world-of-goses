@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://scenes/PauseMenu.tscn" id="25_pause_menu"]
 [ext_resource type="PackedScene" path="res://scenes/Components/ExpeditionPanel.tscn" id="27_expedition"]
 [ext_resource type="PackedScene" path="res://scenes/Components/ExpeditionSummaryPanel.tscn" id="41_expedition_summary"]
+[ext_resource type="PackedScene" path="res://scenes/Components/DialogueBox.tscn" id="42_dialoguebox"]
 [ext_resource type="Script" uid="uid://grhfjvibk8re" path="res://scripts/Ui/PrimaryNavDock.cs" id="29_primarynav"]
 [ext_resource type="Script" uid="uid://gx867xv7uegx" path="res://scripts/Prototypes/MacroStreetLiveView.cs" id="30_streetlive"]
 [ext_resource type="PackedScene" path="res://scenes/Components/PoliciesPanel.tscn" id="31_policies"]
@@ -485,6 +486,10 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButtonSelected"
+
+
+[node name="DialogueBox" parent="GameUiShell/ScreenContent" instance=ExtResource("42_dialoguebox")]
+layout_mode = 1
 
 [node name="ActionDock" type="PanelContainer" parent="GameUiShell/ScreenContent" unique_id=407908960]
 visible = false

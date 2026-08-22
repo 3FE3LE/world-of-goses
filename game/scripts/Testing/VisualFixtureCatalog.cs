@@ -84,6 +84,9 @@ public sealed class VisualFixtureCatalog
         // First night.
         Register("first-night-active", VisualFixtureKind.FirstNight);
         Register("first-night-concluded", VisualFixtureKind.FirstNight);
+        Register("firstnight-manifested", VisualFixtureKind.FirstNight);
+        Register("firstnight-directive", VisualFixtureKind.FirstNight);
+        Register("firstnight-spoken", VisualFixtureKind.FirstNight);
 
         // Hero / building / expedition.
         Register("hero-profile", VisualFixtureKind.HeroProfile);

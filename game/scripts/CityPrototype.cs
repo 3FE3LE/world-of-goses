@@ -594,6 +594,12 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "firstnight-manifested":
                 ShowFirstNightForVisualRegression();
                 break;
+            case "firstnight-directive":
+                ShowFirstNightBeatForVisualRegression(FirstNightStage.ColdExplained);
+                break;
+            case "firstnight-spoken":
+                ShowFirstNightBeatForVisualRegression(FirstNightStage.ShelterBuilt);
+                break;
             // The four moments the ambient day/night curve is built
             // around. Reviewing the tint needs a pinned hour: otherwise
             // the captured time is whatever the save happens to hold.
@@ -1291,7 +1297,16 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// this fixture backs asserts that the dialogue strip is actually on
     /// screen, not merely that the domain says the night is active.
     /// </summary>
-    private void ShowFirstNightForVisualRegression()
+    private void ShowFirstNightForVisualRegression() =>
+        ShowFirstNightBeatForVisualRegression(FirstNightStage.Manifested);
+
+    /// <summary>
+    /// The authored night composed at one beat, so each state of the dialogue box
+    /// can be reviewed as a frame: narration with nobody named, the build
+    /// directive, and the one line the spirit says out loud — which is also the
+    /// only beat where the portrait frame appears at all.
+    /// </summary>
+    private void ShowFirstNightBeatForVisualRegression(FirstNightStage target)
     {
         CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
         CitizenProfile nightProfile = NewFounderProfile(LineageId.Ardhen);
@@ -1307,6 +1322,11 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         }
         fixture.SeedStartingForests();
         fixture.SeedStartingOpportunities();
+        if (target != FirstNightStage.Manifested
+            && !DriveFirstNightToStageForVisualFixture(fixture, target))
+        {
+            return;
+        }
         controller.SeedFixtureWorld(fixture);
         GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
     }
@@ -2872,12 +2892,25 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         return true;
     }
 
-    private static bool DriveFirstNightToDawnForVisualFixture(CityWorld world)
+    /// <summary>
+    /// Drives the authored night up to <paramref name="target"/> and stops there,
+    /// building whatever module each waiting stage asks for.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a fixture can compose a *beat* rather than only the whole
+    /// night. The visual matrix had one first-night fixture, the opening one, so
+    /// the tail, the build directive and the single line the spirit says out loud
+    /// had never been captured — they were reached by hand with pointer clicks
+    /// while diagnosing #96, which is not coverage.
+    /// </remarks>
+    private static bool DriveFirstNightToStageForVisualFixture(
+        CityWorld world,
+        FirstNightStage target)
     {
         FirstNightState night = world.FirstNight!;
         ConstructionProject? project = null;
         int safety = 32;
-        while (night.Stage < FirstNightStage.Sleeping && safety-- > 0)
+        while (night.Stage < target && safety-- > 0)
         {
             if (FirstNightRules.WaitsForModule(night.Stage))
             {
@@ -2891,7 +2924,7 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                     : world.TryAuthorizeFoundingSiteModule(project.Id, module);
                 if (!authorization.IsSuccess)
                 {
-                    GD.PushError($"Spirit Trail fixture stalled at {night.Stage}: {authorization.Outcome}.");
+                    GD.PushError($"First-night fixture stalled at {night.Stage}: {authorization.Outcome}.");
                     return false;
                 }
                 project ??= world.Projects.Values.Single();
@@ -2900,12 +2933,16 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             }
             else if (!world.TryCloseFirstNightDialogue())
             {
-                GD.PushError($"Spirit Trail fixture dialogue stalled at {night.Stage}.");
+                GD.PushError($"First-night fixture dialogue stalled at {night.Stage}.");
                 return false;
             }
         }
-        return night.Stage == FirstNightStage.Sleeping && world.TryCloseFirstNightDialogue();
+        return night.Stage == target;
     }
+
+    private static bool DriveFirstNightToDawnForVisualFixture(CityWorld world) =>
+        DriveFirstNightToStageForVisualFixture(world, FirstNightStage.Sleeping)
+        && world.TryCloseFirstNightDialogue();
 
     private static void AdvanceSpiritTrailVisualFixture(
         CityWorld world,

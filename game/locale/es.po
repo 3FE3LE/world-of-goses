@@ -2829,6 +2829,12 @@ msgstr "Látigo"
 # Cada nodo principal del diálogo tiene una variante del cuerpo por
 # linaje; la ruta nunca se bifurca.
 
+msgid "dialogue.portrait.pending"
+msgstr "sin retrato aún"
+
+msgid "dialogue.speaker.fire_spirit"
+msgstr "Espíritu de fuego"
+
 msgid "firstnight.strip.follow"
 msgstr "Continuar"
 

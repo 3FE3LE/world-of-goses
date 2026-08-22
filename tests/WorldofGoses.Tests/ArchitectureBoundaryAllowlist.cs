@@ -262,7 +262,6 @@ public static class ArchitectureBoundaryAllowlist
             // notifier toasts and the founder arrival sequence are
             // transient visuals that compose on demand.
             "game/scripts/FirstNightScene.cs",
-            "game/scripts/FirstNightSpeechBubble.cs",
             "game/scripts/TimeOfDayFilter.cs",
             "game/scripts/Notifier.cs",
             "game/scripts/FounderArrivalSequence.cs",
