@@ -205,6 +205,122 @@ public sealed class Eg4ResourceExpeditionTests
     /// </summary>
     internal static CityWorld NewOpportunityWorldForTests() => NewOpportunityWorld();
 
+
+    // -- One action, and the objective is a field of it --------------------------
+    // The panel used to offer a table row per button, because the dispatch path
+    // validated every field of the request against ResourceExpeditionRules. What the
+    // player writes now is the errand; the world still answers where it is walked.
+
+    [Fact]
+    public void Exploration_CarriesTheAmountThePlayerWrote_NotTheTablesFigure()
+    {
+        CityWorld world = NewOpportunityWorld();
+        world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+
+        ExpeditionStartResult result = world.StartExploration(
+            new[] { world.Hero!.Id },
+            ResourceType.Wood,
+            amount: 3);
+
+        Assert.True(result.IsSuccess, result.Outcome.ToString());
+        Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
+        Assert.Equal(
+            8,
+            ResourceExpeditionRules
+                .Definition(ResourceOpportunityKind.FallenWoodSearch).FullReturn);
+        Assert.Equal(ExpeditionObjectiveKind.Gather, expedition.Objective.Kind);
+        Assert.Equal(ResourceType.Wood, expedition.Objective.Resource);
+        Assert.Equal(3, expedition.Objective.Amount);
+    }
+
+    [Fact]
+    public void Exploration_ReservesTheSourceTheWorldChose()
+    {
+        CityWorld world = NewOpportunityWorld();
+        world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+        ResourceOpportunity wood = Opportunity(world, ResourceOpportunityKind.FallenWoodSearch);
+
+        ExpeditionStartResult result = world.StartExploration(
+            new[] { world.Hero!.Id },
+            ResourceType.Wood,
+            amount: 2);
+
+        Assert.True(result.IsSuccess, result.Outcome.ToString());
+        Assert.Equal(ResourceOpportunityState.Reserved, wood.State);
+        Assert.Equal(result.ExpeditionId, wood.ReservedByExpeditionId);
+    }
+
+    [Fact]
+    public void Exploration_RefusesMoreThanTheSourceHolds()
+    {
+        CityWorld world = NewOpportunityWorld();
+
+        ExpeditionStartResult result = world.StartExploration(
+            new[] { world.Hero!.Id },
+            ResourceType.Wood,
+            amount: 9);
+
+        Assert.Equal(ExpeditionStartOutcome.InvalidRequest, result.Outcome);
+        Assert.Equal(
+            ResourceOpportunityState.Available,
+            Opportunity(world, ResourceOpportunityKind.FallenWoodSearch).State);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Exploration_RefusesAnEmptyErrand(int amount)
+    {
+        CityWorld world = NewOpportunityWorld();
+
+        Assert.Equal(
+            ExpeditionStartOutcome.InvalidRequest,
+            world.StartExploration(new[] { world.Hero!.Id }, ResourceType.Wood, amount).Outcome);
+    }
+
+    [Fact]
+    public void Exploration_SaysSoWhenTheCityKnowsNoSource_InsteadOfSendingAnyone()
+    {
+        CityWorld world = NewOpportunityWorld();
+
+        ExpeditionStartResult result = world.StartExploration(
+            new[] { world.Hero!.Id },
+            ResourceType.Stone,
+            amount: 1);
+
+        Assert.Equal(ExpeditionStartOutcome.NoKnownSource, result.Outcome);
+        Assert.Empty(world.Expeditions);
+        Assert.Equal(CitizenCommitmentKind.None, world.Hero!.Commitment.Kind);
+    }
+
+    [Fact]
+    public void Exploration_DoesNotOfferASourceAlreadyBeingWorked()
+    {
+        CityWorld world = NewOpportunityWorld();
+        world.Resources.DepositToCityInventory(ResourceType.Food, 2);
+        ExpeditionStartResult first = world.StartExploration(
+            new[] { world.Hero!.Id },
+            ResourceType.Wood,
+            amount: 1);
+        Assert.True(first.IsSuccess, first.Outcome.ToString());
+
+        // A different answer from "no": the city knows where wood is, but that wood is
+        // taken. Nothing else has been found yet, and finding more is what walking is for.
+        Assert.Equal(
+            ExpeditionStartOutcome.NoKnownSource,
+            world.StartExploration(new[] { world.Hero!.Id }, ResourceType.Wood, 1).Outcome);
+    }
+
+    [Fact]
+    public void Exploration_StillRequiresCampfireAndCache()
+    {
+        CityWorld world = NewOpportunityWorld(unlockResourceSorties: false);
+
+        Assert.Equal(
+            ExpeditionStartOutcome.ResourceSortiesUnavailable,
+            world.StartExploration(new[] { world.Hero!.Id }, ResourceType.Wood, 1).Outcome);
+    }
+
     private static CityWorld NewOpportunityWorld(bool unlockResourceSorties = true)
     {
         CityWorld world = TestHelpers.NewHeroWorld();

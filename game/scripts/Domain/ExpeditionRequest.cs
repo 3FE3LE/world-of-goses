@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace WorldofGoses.Domain;
@@ -73,20 +74,42 @@ public readonly record struct ExpeditionRequest(
     public static ExpeditionRequest ResourceSortie(
         ResourceOpportunity opportunity,
         IReadOnlyList<CitizenId> memberIds,
+        ExpeditionRetreatPosture retreatPosture = ExpeditionRetreatPosture.ContinueAfterSetback) =>
+        ResourceSortie(opportunity, memberIds, null, retreatPosture);
+
+    /// <summary>
+    /// The same sortie, for an amount the caller names instead of the amount the
+    /// table holds. <paramref name="amount"/> null keeps the table's figure, which
+    /// is what every caller written before the objective became configurable meant.
+    /// </summary>
+    public static ExpeditionRequest ResourceSortie(
+        ResourceOpportunity opportunity,
+        IReadOnlyList<CitizenId> memberIds,
+        int? amount,
         ExpeditionRetreatPosture retreatPosture = ExpeditionRetreatPosture.ContinueAfterSetback)
     {
         ResourceExpeditionDefinition definition =
             ResourceExpeditionRules.Definition(opportunity.Kind);
+        ExpeditionReward reward =
+            amount is int wanted && definition.Reward.Resource is ResourceType resource
+                ? ExpeditionReward.Supplies(resource, wanted)
+                : definition.Reward;
+        // The errand is the ceiling for everything it could come home with. A party
+        // sent for three cannot have a consolation of six, and it does not shoulder a
+        // bag for eight: the tiers are what the table would have returned, clamped to
+        // what was actually asked for.
+        int setback = Math.Min(definition.SetbackReturn, reward.Amount);
+        int partial = Math.Min(definition.PartialReturn, reward.Amount);
         return new ExpeditionRequest(
             memberIds,
             definition.DurationTicks,
-            definition.Reward,
+            reward,
             definition.DisplayName,
             retreatPosture,
             opportunity.Id,
             opportunity.Kind,
-            definition.SetbackReturn,
-            definition.PartialReturn);
+            setback,
+            partial);
     }
 }
 
@@ -104,6 +127,14 @@ public enum ExpeditionStartOutcome
     OpportunityNotFound = 11,
     OpportunityUnavailable = 12,
     InsufficientReturnCapacity = 13,
+
+    /// <summary>
+    /// The city cannot name a place that holds what the party was asked to bring.
+    /// Not a refusal and not a bug: an errand for something nobody has ever found
+    /// has no road to walk, and saying so is more honest than sending people out
+    /// after a resource this world has never shown them.
+    /// </summary>
+    NoKnownSource = 14,
 }
 
 public readonly record struct ExpeditionStartResult(

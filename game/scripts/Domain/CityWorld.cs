@@ -224,6 +224,58 @@ public sealed class CityWorld
             retreatPosture));
     }
 
+    /// <summary>
+    /// Sends a party out with an objective the player wrote: come back with
+    /// <paramref name="amount"/> of <paramref name="resource"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One action, and the objective is a field of it. The player names <em>what</em>
+    /// the party is going for; the world answers <em>where</em> that is. Choosing a
+    /// destination was never the decision it looked like: every field of the request
+    /// but the kind was validated against <see cref="ResourceExpeditionRules"/>, so
+    /// the amount belonged to the table and the depth belonged to the source. The
+    /// amount is the player's sentence now, and finding the road is a consequence
+    /// rather than a choice.
+    /// </para>
+    /// <para>
+    /// Nearest workable first, because a party sent for wood walks to the wood the
+    /// city knows about, and the near country is where the city already stands. The
+    /// source keeps its identity, its distance, its reservation and its exhaustion
+    /// (DEC-0029): what stopped being a list the player reads is the list, not the
+    /// model. Its distance is still what the objective is found beyond, which is the
+    /// one thing that makes depth observable (DEC-0035, #81) -- an errand whose source
+    /// sits at the gate would fill its bag at the gate.
+    /// </para>
+    /// </remarks>
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture = ExpeditionRetreatPosture.ContinueAfterSetback)
+    {
+        if (amount <= 0)
+        {
+            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
+        }
+        ResourceOpportunity? source = NearestWorkableSource(resource);
+        if (source is null)
+        {
+            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.NoKnownSource);
+        }
+        return StartExpedition(
+            ExpeditionRequest.ResourceSortie(source, memberIds, amount, retreatPosture));
+    }
+
+    /// <summary>
+    /// The closest source of <paramref name="resource"/> the city can still work, or
+    /// null when it knows of none. The criterion itself is
+    /// <see cref="ResourceExpeditionRules.NearestWorkable"/> so that it can be proved
+    /// against hand-built sources instead of only against a road that has to be walked.
+    /// </summary>
+    private ResourceOpportunity? NearestWorkableSource(ResourceType resource) =>
+        ResourceExpeditionRules.NearestWorkable(_resourceOpportunities.Values, resource);
+
     public ExpeditionStartResult StartExpedition(ExpeditionRequest request)
     {
         if (Hero is null) return ExpeditionStartResult.Fail(ExpeditionStartOutcome.NoHero);
@@ -298,12 +350,27 @@ public sealed class CityWorld
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
             }
+            // The request no longer echoes the table's amount. Every other field still
+            // has to match the definition -- a caller cannot invent a duration or a
+            // consolation return -- but *how much* the party is going for is the player's
+            // sentence, anywhere from one unit up to what the source holds. It used to be
+            // `RewardAmount != definition.FullReturn`, and that single comparison was the
+            // whole reason the panel had a menu: the only expedition the city could
+            // dispatch was an entire table row, so picking a row was the entire decision.
+            int wanted = request.RewardAmount;
+            bool rewardMatches = request.Reward.Kind == definition.Reward.Kind
+                && request.RewardResource == definition.RewardResource
+                && (definition.Reward.IsMaterial
+                    ? wanted >= 1
+                        && wanted <= definition.FullReturn
+                        && request.SetbackReturn == Math.Min(definition.SetbackReturn, wanted)
+                        && request.PartialReturn == Math.Min(definition.PartialReturn, wanted)
+                    : wanted == definition.Reward.Amount
+                        && request.SetbackReturn == definition.SetbackReturn
+                        && request.PartialReturn == definition.PartialReturn);
             if (request.ResourceOpportunityKind != resourceOpportunity.Kind
                 || request.DurationTicks != definition.DurationTicks
-                || request.Reward != definition.Reward
-                || request.SetbackReturn != definition.SetbackReturn
-                || request.PartialReturn != definition.PartialReturn
-                || request.RewardAmount != definition.FullReturn)
+                || !rewardMatches)
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
             }
@@ -321,8 +388,10 @@ public sealed class CityWorld
                 return ExpeditionStartResult.Fail(
                     ExpeditionStartOutcome.InsufficientReturnCapacity);
             }
+            // The bag is never bigger than the errand. It used to be the table row,
+            // which was the same number back when the row *was* the errand.
             carryCapacity = definition.Reward.IsMaterial
-                ? Math.Min(definition.FullReturn, returnHeadroom)
+                ? Math.Min(wanted, returnHeadroom)
                 : 0;
         }
         else if (request.ResourceOpportunityKind.HasValue

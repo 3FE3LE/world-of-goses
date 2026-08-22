@@ -71,8 +71,10 @@ Source shorthand: a citation like *(systems/citizens)* means `docs/systems/citiz
 
 ## Expeditions
 
-- Real citizens depart. Only citizens incorporated as heroes participate.
-  *(systems/expeditions)*
+- Real citizens depart. Who may leave is availability, not identity: a wound, a
+  commitment already owed, or their vitals. Requiring the hero role to walk was the
+  privilege issue #90 removed.
+  *(systems/expeditions, `DEC-0037`)*
 - The expedition includes the outbound leg **and** the return. It does not end
   on reaching the objective; it must return or trigger emergency return.
   *(systems/expeditions)*

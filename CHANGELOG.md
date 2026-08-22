@@ -16,6 +16,43 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una sola salida, y el objetivo se escribe
+
+**2026-08-22** · expediciones, técnico · esquema 44 (sin cambios) · 1963 pruebas superadas
+
+El panel ofrecía tres botones —forraje de comida, búsqueda de madera, rastro del
+espíritu— y elegir uno era la decisión entera. Medido en el propio código: la ruta de
+despacho validaba **todos** los campos de la petición contra
+`ResourceExpeditionRules`, incluido `RewardAmount != definition.FullReturn`. Así que
+la cantidad nunca fue del jugador; era la fila de la tabla. Y la profundidad tampoco:
+la ponía la fuente reservada en la puerta.
+
+Ahora hay **una sola acción**, y el objetivo es un campo suyo. El jugador nombra
+**qué** trae la partida y **cuánto**; el mundo responde **dónde** está eso — la fuente
+conocida más cercana que aún se pueda trabajar, y los empates se rompen por id para que
+la misma ciudad, con la misma pregunta, no cambie de respuesta al recargar.
+
+**La cantidad es el techo de todo lo demás.** Una partida enviada por tres no puede
+tener un consuelo de seis ni cargar una bolsa para ocho: los peldaños de retorno se
+recortan al encargo. Cuando el encargo es la fila completa, los números son los de
+antes — el paso no mueve nada de lo que ya estaba medido.
+
+**Lo que no cambió, y es lo que impide que esto sea un botón de recursos.** La fuente
+conserva identidad, distancia, reserva y agotamiento (`DEC-0029`), y su distancia sigue
+siendo el `FoundBeyondPx` del objetivo: sin eso, un encargo llenaría la bolsa en la
+puerta y la profundidad dejaría de ser observable (`DEC-0035`, #81). Lo que dejó de ser
+una lista que el jugador lee es la lista, no el modelo. Y un encargo de algo que la
+ciudad nunca ha encontrado responde `NoKnownSource` en vez de mandar a nadie a buscarlo.
+
+El rastro del espíritu sigue donde estaba: su recompensa es `Discovery`, así que ningún
+encargo material lo alcanza — la conversión `1 Food → Wood` que `DEC-0022` rechazó no
+puede volver por esta puerta.
+
+Todavía no hay nada nuevo que pulsar: el panel llega en el siguiente paso de este mismo
+incremento.
+
+---
+
 ## Una pelea es una pelea, la mire alguien o no
 
 **2026-08-22** · expediciones, ciudadanos, técnico · esquema 44 (sin cambios) · 1951 pruebas superadas

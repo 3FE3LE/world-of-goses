@@ -463,6 +463,23 @@ completado las agota. Repetirlas indefinidamente no puede sostener el
 crecimiento: más fuentes exigen reconocimiento, seguridad de ruta o acceso
 territorial.
 
+**La oportunidad no es un menú: es el mapa.** Hay una sola acción de salida, y el
+objetivo es un campo suyo. El jugador nombra *qué* va a buscar la partida y
+*cuánto*; el mundo resuelve *dónde* está — `ResourceExpeditionRules.NearestWorkable`
+devuelve la fuente conocida más cercana que aún se pueda trabajar, y rompe los
+empates por id para que la misma ciudad, con la misma pregunta, no cambie de
+respuesta al recargar. Un encargo de algo que la ciudad nunca ha encontrado
+responde `NoKnownSource` y no manda a nadie. Elegir destino nunca fue la decisión
+que parecía: la ruta de despacho validaba todos los campos de la petición contra
+la tabla, así que la cantidad era la fila y la profundidad era la fuente.
+
+La cantidad que el jugador escribe es el techo de todo lo que la salida puede
+traer: los peldaños de consuelo y la bolsa se recortan al encargo, porque una
+partida enviada por tres no vuelve con seis ni carga sitio para ocho. La distancia
+de la fuente sigue siendo el `FoundBeyondPx` del objetivo — sin eso el encargo se
+completaría en la puerta y la profundidad dejaría de ser observable (`DEC-0035`,
+#81).
+
 Toda oportunidad tiene identidad de ruta o celda, reserva restante, ventana de
 disponibilidad y requisito de acceso, y todo eso se persiste. Un objetivo sin
 esas propiedades es un botón de recursos disfrazado.
