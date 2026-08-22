@@ -383,6 +383,8 @@ public static class WorldPersistence
         foreach (Expedition expedition in world.Expeditions.Values)
         {
             CombatSession? combatSession = world.GetCombatSession(expedition.Id);
+            CombatSession? persistedCombatSession =
+                combatSession is not null && combatSession.IsActive ? combatSession : null;
             save.Expeditions.Add(new ExpeditionSave
             {
                 Id = expedition.Id.Value,
@@ -448,9 +450,17 @@ public static class WorldPersistence
                 CarryCapacity = expedition.CarryCapacity,
                 ObjectiveReachedAtTick = expedition.ObjectiveReachedAtTick,
                 CombatRulesVersion = expedition.CombatRulesVersion,
-                HasCombatSession = combatSession is not null,
-                CombatStepsAdvanced = combatSession?.Step ?? 0,
-                CombatCommands = combatSession?.Commands
+                // Only a fight still going gets written. A resolved one is already fully
+                // described by its outcome and by the ticks it charged the road, and
+                // writing it down was actively harmful once a fight's damage reached the
+                // party the moment it ended: the replay rebuilds its combatants from the
+                // citizens, so a session saved after its own consequences had landed
+                // replayed as a weaker party and ended sooner than the steps recorded
+                // beside it. The in-memory session outlives the fight for the view; the
+                // save does not need it to.
+                HasCombatSession = persistedCombatSession is not null,
+                CombatStepsAdvanced = persistedCombatSession?.Step ?? 0,
+                CombatCommands = persistedCombatSession?.Commands
                     .Select(command => new CombatSessionCommandSave
                     {
                         BeforeStep = command.BeforeStep,
@@ -1338,20 +1348,29 @@ public static class WorldPersistence
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} cannot have an encounter outcome before Encounter.");
             }
-            bool unresolvedObservableEncounter =
+            // Any party standing in an unresolved fight owns a session, whatever route it
+            // walks. These two invariants used to name the founder alone on the Spirit
+            // Trail, which is how the save file came to encode the privilege `DEC-0037`
+            // removed: a gathering party's fight was, by contract, not allowed to exist.
+            // A session that was saved by rules older than this one is exempt from the
+            // first: those saves genuinely had no session to write.
+            bool unresolvedEncounter =
                 status == ExpeditionStatus.Active
                 && phase == ExpeditionPhase.Encounter
-                && encounterOutcome is null
-                && isFounderOnlySpiritTrail;
-            if (unresolvedObservableEncounter && !expedition.HasCombatSession)
+                && encounterOutcome is null;
+            if (unresolvedEncounter
+                && !expedition.HasCombatSession
+                && expedition.CombatRulesVersion
+                    >= ExpeditionCombatSessionFactory.RouteScopedEnemyRulesVersion)
             {
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} is missing its active combat session.");
             }
-            if (expedition.HasCombatSession
-                && (!isFounderOnlySpiritTrail
-                    || status != ExpeditionStatus.Active
-                    || phase is ExpeditionPhase.Outbound or ExpeditionPhase.Resolved))
+            // A written-down session means a fight still going. A resolved fight keeps its
+            // session in memory for the view, and the save carries its outcome instead —
+            // see the capture, which stopped writing resolved sessions because replaying
+            // one after its damage had reached the party ends it early.
+            if (expedition.HasCombatSession && !unresolvedEncounter)
             {
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} has a combat session outside an active encounter lifecycle.");

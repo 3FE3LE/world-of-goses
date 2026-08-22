@@ -256,7 +256,10 @@ public sealed class ExpeditionDepthCalibrationTests
             {
                 case ExpeditionStretchOutcome.Encounter:
                     encounters++;
-                    tick += Tuning.AbstractEncounterTicks;
+                    // What a fight costs the road, measured from the combat model rather
+                    // than read off a constant: #91 removed the flat charge, so the
+                    // calibration follows the engine wherever the balance config moves it.
+                    tick += FightDurationProbe.MedianFightTicks;
                     break;
                 case ExpeditionStretchOutcome.Discovery:
                     discoveries++;

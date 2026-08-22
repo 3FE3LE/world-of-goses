@@ -56,17 +56,42 @@ El cansancio **no se acumula** entre salidas: el ciudadano guarda el factor de c
 resultante y no la fatiga que lo produjo, así que se ve al volver y desaparece la próxima
 vez que algo lo derive. Es el mismo defecto que nombra la issue del factor de condición.
 
-**Un encuentro que nadie mira también cuesta.** Sólo la ruta autoral tiene combate
-observable, así que hasta hace poco cualquier otra salida se encontraba con algo, salía
-peor parada y volvía intacta. Ahora, sin sesión, las consecuencias se derivan del
-**resultado**: peor resultado, más peaje, y ninguno cero. Se expresa como **proporción de
-lo que el grupo tenía**, nunca como un absoluto que este código no puede calcular, y
+**Una pelea es una pelea, la mire alguien o no** (`DEC-0037`). No hay dos clases de
+encuentro: cualquier grupo que se para a pelear abre una sesión de combate con el modelo
+completo, y la ruta autoral conserva su papel narrativo sin conservar el privilegio
+mecánico. Con ello desapareció el cargo plano por encuentro: **lo que la pelea dura es lo
+que el camino cobra**, tick a tick, y la vuelta se desplaza exactamente eso.
+
+Cada encuentro es una pelea **distinta**: las tiradas se siembran con la expedición y con
+el tick en que el grupo se detuvo, así que un camino con tres reuniones no es una reunión
+tres veces. La ruta autoral es la excepción y guarda la semilla con la que fue afinada: es
+la primera pelea de la partida y está calibrada como lección.
+
+Lo que la pelea le hace a la gente se cobra **cuando termina**, no al volver: antes sólo
+sobrevivía la sesión de la última, así que las dos primeras de una salida de tres no le
+costaban nada a nadie. La salud se expresa como **proporción de lo que el grupo tenía**, y
 aplicar un resultado **nunca sube** la salud de nadie — curar es trabajo del refugio y
-tiene su propio camino. Las heridas no se reportan por ahí: un contratiempo ya pasa por
+tiene su propio camino. Que la proporción venga del **resultado** de la pelea y no de la
+salud que la pelea midió es deliberado y provisional: medido sobre 554 peleas, aplicar el
+daño real deja a un fundador en cero en unas seis salidas, y de cero no se vuelve porque
+nada restaura salud todavía. La economía de recuperación es #70 y #72, la muerte #69, y el
+escalado del bestiario #43 — por eso el camino todavía enfrenta al enemigo suave de la
+apertura.
+
+Las heridas no se reportan por ahí: un contratiempo ya pasa por
 `WoundRules.CanCityCarryWound`, que pregunta si la ciudad puede tratar una herida antes
 de registrarla, y una segunda fuente sin ese guardián heriría a un fundador que nadie
 puede cuidar. `ExpeditionRoute` y `ExpeditionRouteProfile` se conservan como
 datos sin llamador: son la semilla del sistema de rutas con bifurcaciones.
+
+**La puesta al día no aproxima la pelea.** El salto por lotes avanza el modelo real, un
+paso por tick, y corta el lote donde la pelea termina — porque cómo acabó decide hacia
+dónde camina el grupo con los ticks que quedan. Medido: tres días de puesta al día con un
+grupo en el camino y dos peleas dentro se resuelven con el 99,9 % de los ticks por lotes.
+Y una pelea guardada a medias se reconstruye replicando el mismo motor sobre los mismos
+pasos, así que una partida rehecha desde el save llega al mismo sitio; una pelea ya
+resuelta no se escribe, porque su resultado ya es el registro y replicarla después de que
+su coste llegara al grupo la acabaría antes.
 
 El panel de depuración **observa**: lee expediciones activas y las últimas
 terminadas, y no despacha ni resuelve nada.

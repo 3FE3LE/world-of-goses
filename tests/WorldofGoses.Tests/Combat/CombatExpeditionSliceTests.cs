@@ -243,7 +243,7 @@ public sealed class CombatExpeditionSliceTests
             SurvivalExperience: 0);
 
     [Fact]
-    public void AFightNobodyWatchedStillCostsThePartySomething()
+    public void AFightOnAnOrdinarySortieIsFoughtAndCostsThePartySomething()
     {
         // Only the authored opening route is watched. Before this, every other sortie cost
         // its party nothing: a group could meet something, come off worse, and walk home at
@@ -290,13 +290,15 @@ public sealed class CombatExpeditionSliceTests
                 item => item.Id == started.ExpeditionId!.Value);
             if (result.EncounterOutcome is null) continue;
 
-            // The encounter resolved abstractly — no session, so no log — and there is a
-            // per-member description anyway.
-            Assert.Empty(result.CombatLog);
+            // The encounter was fought, so it left a log of itself, and it cost the party
+            // something. This used to assert the opposite of the first half — an empty log,
+            // because a sortie nobody watched resolved by a dice roll and there was no
+            // fight to log (#91).
+            Assert.NotEmpty(result.CombatLog);
             Assert.NotEmpty(result.Members);
             Assert.True(
                 world.Hero!.CurrentHealthAndCondition.CurrentHealth < healthBefore,
-                "an unwatched fight has to cost the party something.");
+                "a fight has to cost the party something.");
             return;
         }
         Assert.Fail("No sortie met anything in twelve tries.");

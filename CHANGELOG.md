@@ -16,6 +16,53 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una pelea es una pelea, la mire alguien o no
+
+**2026-08-22** · expediciones, ciudadanos, técnico · esquema 44 (sin cambios) · 1951 pruebas superadas
+
+Avanza #91. Había dos clases de encuentro: la ruta autoral abría el modelo de combate
+completo, y todo lo demás se quedaba veinte ticks parado y se resolvía con una tirada sobre
+la competencia del grupo. Medido antes de tocarlo: 4114 peleas en veinte semillas, ninguna
+alcanzable por el modelo. Ahora hay **una sola**, y `AbstractEncounterTicks` no existe.
+
+**Lo que la pelea dura es lo que el camino cobra.** Medido: entre 6 y 24 ticks, mediana 12,
+frente al cargo plano de 20 — el camino se vuelve *más rápido*, no más lento, que es lo
+contrario de lo que suena. Y cada encuentro es una pelea distinta: la semilla mezcla la
+expedición con el tick en que el grupo se detuvo, porque antes las tres reuniones de una
+salida eran la misma reunión tres veces. La autoral guarda su semilla: es la lección con la
+que se abre la partida y está afinada como tal.
+
+**El lote atraviesa la pelea sin aproximarla.** El batcher se desactivaba mientras hubiera
+un combate vivo; ahora avanza el modelo real, un paso por tick, y **corta el lote donde la
+pelea termina** — que no es un detalle: cómo acabó decide hacia dónde camina el grupo con
+los ticks que quedan, y gastarlos dentro del mismo lote hacía marchar hacia fuera a un
+grupo que se estaba retirando. Medido: tres días de puesta al día con dos peleas dentro se
+resuelven con el 99,9 % de los ticks por lotes.
+
+**Dos cosas las encontró la medición y no la revisión.** La fábrica elegía al enemigo por la
+versión de reglas del save y no por la ruta, así que **toda** expedición moderna se
+enfrentaba al enemigo suave de la apertura; y una pelea ya resuelta se escribía en el save,
+lo que dejó de ser inofensivo en cuanto su coste llegaba al grupo al terminar — replicarla
+después reconstruía un grupo más débil y la acababa antes de los pasos anotados. El enemigo
+se elige por la ruta y una pelea resuelta ya no se escribe.
+
+**Y una decisión que la medición forzó.** El daño real de la pelea no se aplica todavía:
+sobre 554 peleas, un fundador que sí lo recibe llega a cero en unas seis salidas, y de cero
+no se vuelve — nada restaura salud, la curación de heridas no devuelve lo que la herida
+costó y la muerte no existe. Así que el peaje sigue siendo una proporción de lo que el grupo
+tenía, sólo que la lee del **resultado de una pelea real** en vez de de una tirada, y se
+cobra **al terminar cada pelea** en vez de una vez al volver: antes, las dos primeras de una
+salida de tres no le costaban nada a nadie. El camino, por lo mismo, todavía enfrenta al
+enemigo suave. La recuperación es #70 y #72, la muerte #69 y el escalado #43.
+
+Queda de #91: las habilidades activas en tiempo real con su animación, y la regla de
+objetivo como dato configurable.
+
+Medido: build 0/0 con `-warnaserror`, 1951/1951, y las tres pruebas nuevas que fijan los
+criterios — una salida de recolección pelea con el mismo modelo, la duración de una pelea
+explicada paso a paso, y la puesta al día de varios días que sigue batcheando.
+
+
 ## Elegir a varias personas y después decirles qué hacer
 
 **2026-08-22** · ciudadanos, ciudad, presentación · esquema 44 (sin cambios) · 1944 pruebas superadas

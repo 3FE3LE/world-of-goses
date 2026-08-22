@@ -42,23 +42,16 @@ public sealed class RealCombatDurationTests
 
     public RealCombatDurationTests(ITestOutputHelper output) => _output = output;
 
-    private sealed record Fight(int Steps, CombatOutcome Outcome, int PartySize);
-
     private static readonly int[] SeedOffsets =
     {
         0, 137, 211, 401, 577, 733, 913, 1109, 1291, 1487,
         1777, 1913, 2111, 2311, 2503, 2707, 2903, 3109, 3301, 3499,
     };
 
-    /// <summary>What the road charges for an encounter today, and is about to stop
-    /// charging. Read from the config rather than written here so this measurement dies
-    /// with the constant instead of outliving it as a stale number in a test.</summary>
-    private static int FlatChargeTicks => ExpeditionExplorationConfig.Default.AbstractEncounterTicks;
-
     [Fact]
     public void MeasureWhatARealFightWouldChargeTheRoad()
     {
-        var fights = new List<Fight>();
+        var fights = new List<FightDurationProbe.Fight>();
         var notes = new List<string>();
 
         foreach (int offset in SeedOffsets)
@@ -78,7 +71,7 @@ public sealed class RealCombatDurationTests
             + $"median {lengths[lengths.Length / 2]}, "
             + $"p90 {lengths[(int)(lengths.Length * 0.9)]}, "
             + $"max {lengths[^1]}");
-        _output.WriteLine($"  mean {lengths.Average():0.0} against a flat charge of {FlatChargeTicks}");
+        _output.WriteLine($"  mean {lengths.Average():0.0}");
         _output.WriteLine(string.Empty);
 
         _output.WriteLine("How they ended:");
@@ -92,25 +85,19 @@ public sealed class RealCombatDurationTests
         }
         _output.WriteLine(string.Empty);
 
-        // The consequence for the road, stated as the arithmetic rather than as a claim:
-        // the reach harness measured 3.2-3.7 encounters per sortie, so a sortie's standing
-        // time moves from that many flat charges to that many real fights.
+        // What the road is charged per sortie, at the encounter rate the reach harness
+        // measured next door. Reported, not asserted: this measures the model, it does not
+        // defend a target, and #85 and #86 are where depth and the return margin are
+        // re-argued against it.
         const double MeasuredEncountersPerSortie = 3.65;
-        double realPerSortie = lengths.Average() * MeasuredEncountersPerSortie;
-        double flatPerSortie = FlatChargeTicks * MeasuredEncountersPerSortie;
         _output.WriteLine(
-            $"At the 3.65 encounters per sortie the reach harness measured, a sortie's "
-            + $"standing time goes from {flatPerSortie:0} ticks to {realPerSortie:0} "
-            + $"({realPerSortie / flatPerSortie:0.00}x).");
+            $"At the 3.65 encounters per sortie the reach harness measured, a sortie stands "
+            + $"still for about {lengths.Average() * MeasuredEncountersPerSortie:0} ticks.");
         _output.WriteLine(
-            "That multiple is what #85 and #86 will have to re-argue depth and the return "
-            + "margin against. It is reported, not asserted: this test measures the model, "
-            + "it does not defend a target.");
+            $"The calibration model charges an encounter the median this same engine "
+            + $"produces: {FightDurationProbe.MedianFightTicks} ticks.");
 
-        foreach (var group in notes.GroupBy(note => note).OrderByDescending(g => g.Count()))
-        {
-            _output.WriteLine($"  {group.Count(),4} x  {group.Key}");
-        }
+        foreach (string note in notes.Take(24)) _output.WriteLine($"  {note}");
     }
 
     /// <summary>
@@ -119,20 +106,25 @@ public sealed class RealCombatDurationTests
     /// that the party is strong.
     /// </summary>
     /// <remarks>
-    /// `ExpeditionCombatSessionFactory` picks its enemy tuning off
-    /// <c>CombatRulesVersion</c>, not off the route — so the tuning named for the opening
-    /// is fielded by **every** modern expedition, while the tutorial stat floor next to it
-    /// is correctly scoped to the Spirit Trail. Whether that is intended is a design
-    /// question; that it is what runs today is a fact, and #91 has to decide it before
-    /// removing the flat charge, because the flat charge came with a dice roll that could
-    /// produce a setback and a real fight against these enemies cannot.
+    /// <para>
+    /// The enemy is now chosen by the route rather than by the save's rules version, and
+    /// the road's choice is deliberately still the opening's gentle pair. That is a
+    /// placeholder with a measured reason: against the standard enemy a lone founder wins
+    /// its first meeting and loses the second, and a party at zero health has no way back —
+    /// nothing restores health, so one bad sortie would be permanent. #43 owns the scaling
+    /// that replaces this, #69 death, and #70/#72 the recovery it needs.
+    /// </para>
+    /// <para>
+    /// This measures, it does not defend a target. It fails the day the road stops fielding
+    /// the opening's enemy, which is exactly when somebody should be reading it.
+    /// </para>
     /// </remarks>
     [Fact]
     public void MeasureWhichEnemiesTheRoadFields()
     {
         CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
-        RestockForOneDispatch(world);
-        ResourceOpportunity opportunity = FirstMaterialOpportunity(world)
+        FightDurationProbe.RestockForOneDispatch(world);
+        ResourceOpportunity opportunity = FightDurationProbe.FirstMaterialOpportunity(world)
             ?? throw new InvalidOperationException("The fixture city has no material source.");
         while (!world.Hero!.CanJoinExpedition) world.AdvanceWorldTick();
         ExpeditionStartResult started = world.StartResourceExpedition(
@@ -172,13 +164,14 @@ public sealed class RealCombatDurationTests
         _output.WriteLine(string.Empty);
         _output.WriteLine(
             $"The road fields {fieldedHealth / standardHealth:P0} of the standard health, "
-            + "and the same constant cuts the enemies' power to a fraction of it. Both come "
-            + "from the tuning the factory names for the opening.");
+            + "and the same tuning cuts the enemies' power to a fraction of it — the "
+            + "opening's numbers, standing in until the road has its own (#43).");
 
-        // The one fact the question rests on: the road is not fielding the standard enemy.
+        // The placeholder, pinned so that replacing it is a deliberate act.
         Assert.True(
             fieldedHealth < standardHealth,
-            "If the fielded enemy is already the standard one there is nothing to decide.");
+            "The road is fielding the standard enemy. If that is intended, this measurement "
+                + "has been superseded by #43 and should be rewritten rather than relaxed.");
     }
 
     /// <summary>
@@ -187,19 +180,19 @@ public sealed class RealCombatDurationTests
     /// encounter can be caught on the tick it happens — which is the only moment the party
     /// state that fight would start from is the party state the world has.
     /// </summary>
-    private static IEnumerable<Fight> RunLoneFounderCity(int startingOffsetTicks, List<string> notes)
+    private static IEnumerable<FightDurationProbe.Fight> RunLoneFounderCity(int startingOffsetTicks, List<string> notes)
     {
         CityWorld world = Eg4ResourceExpeditionTests.NewOpportunityWorldForTests();
         for (int tick = 0; tick < startingOffsetTicks; tick++) world.AdvanceWorldTick();
 
-        var fights = new List<Fight>();
+        var fights = new List<FightDurationProbe.Fight>();
         const int SortieCeiling = 30;
         const int SafetyTicks = 40000;
         int sorties = 0;
         while (sorties < SortieCeiling)
         {
-            RestockForOneDispatch(world);
-            ResourceOpportunity? opportunity = FirstMaterialOpportunity(world);
+            FightDurationProbe.RestockForOneDispatch(world);
+            ResourceOpportunity? opportunity = FightDurationProbe.FirstMaterialOpportunity(world);
             if (opportunity is null)
             {
                 notes.Add("stopped: no material source available");
@@ -231,55 +224,20 @@ public sealed class RealCombatDurationTests
                     continue;
                 }
                 measured = true;
-                fights.Add(ResolveFreshFight(world, expedition));
+                FightDurationProbe.Fight fight =
+                    FightDurationProbe.ResolveFreshFight(world, expedition);
+                fights.Add(fight);
+                // The party's state on the way in, because a fight that ends on step zero
+                // is not a fight the enemy won: it is a party that arrived already spent.
+                Citizen founder = world.Citizens[expedition.MemberIds[0]];
+                notes.Add(
+                    $"sortie {sorties,2}: {fight.Outcome,-14} in {fight.Steps,3} ticks, "
+                    + $"founder health {founder.CurrentHealthAndCondition.CurrentHealth ?? -1:0.0}, "
+                    + $"stamina {founder.CurrentStamina}/{founder.MaxStamina}");
             }
             if (!measured) notes.Add("a sortie met nothing at all");
         }
         return fights;
     }
 
-    /// <summary>
-    /// Builds the fight the production factory would build for this encounter and runs it
-    /// to its end, counting the steps it took. The session is thrown away: this asks how
-    /// long the fight lasts, not what it does to anyone.
-    /// </summary>
-    private static Fight ResolveFreshFight(CityWorld world, Expedition expedition)
-    {
-        CombatSession session = ExpeditionCombatSessionFactory.Create(expedition, world.Citizens);
-        int steps = 0;
-        while (session.IsActive && steps < CombatBalanceConfig.Default.MaximumEncounterSteps + 1)
-        {
-            session.Advance();
-            steps++;
-        }
-        return new Fight(session.Step, session.Outcome, expedition.MemberIds.Count);
-    }
-
-    /// <summary>
-    /// Empties the store and leaves exactly what one dispatch needs — the same choice
-    /// <see cref="ObservableCombatReachTests"/> makes, and for the same reason: a full
-    /// store refuses a dispatch outright (#85), so feeding the party generously grounds it.
-    /// </summary>
-    private static void RestockForOneDispatch(CityWorld world)
-    {
-        foreach (ResourceType stored in new[]
-        {
-            ResourceType.Food,
-            ResourceType.Wood,
-            ResourceType.Branches,
-            ResourceType.WildFood,
-            ResourceType.PlantFiber,
-            ResourceType.SmallStone,
-        })
-        {
-            world.Resources.TryConsume(stored, world.Resources.Total(stored));
-        }
-        world.Resources.DepositToCityInventory(ResourceType.Food, 4);
-        world.Resources.DepositToCityInventory(ResourceType.Branches, 2);
-    }
-
-    private static ResourceOpportunity? FirstMaterialOpportunity(CityWorld world) =>
-        world.ResourceOpportunities.Values.FirstOrDefault(candidate =>
-            candidate.State == ResourceOpportunityState.Available
-            && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
 }

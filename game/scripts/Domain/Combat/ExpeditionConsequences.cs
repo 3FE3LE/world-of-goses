@@ -26,21 +26,137 @@ namespace WorldofGoses.Domain.Combat;
 public static class ExpeditionConsequences
 {
     /// <summary>
-    /// Per-member consequences of an expedition, from its combat session when the fight
-    /// was watched and from its outcome when it was not.
+    /// What one fight did to the people in it: the learning off the fight itself, and the
+    /// health off its outcome.
     /// </summary>
-    public static IReadOnlyList<ExpeditionMemberResult> For(
+    /// <remarks>
+    /// <para>
+    /// Charged when the fight ends rather than when the sortie does, because a road can
+    /// hold several meetings and only the last session survives to the homecoming — before
+    /// this, the first two fights of a three-fight sortie cost nobody anything. It reports
+    /// no journey cost at all: being away is charged once, by <see cref="ForJourney"/>.
+    /// </para>
+    /// <para>
+    /// The <strong>health the fight actually left</strong> is deliberately not applied yet,
+    /// and this is the one place in the unified model where a bucket still stands in for a
+    /// measurement. The reason is measured, not aesthetic: nothing in the game restores a
+    /// citizen's health — <c>ApplyResult</c> never raises it, wound recovery clears the
+    /// wound and not the wound's cost, and death does not exist yet — so applying real
+    /// combat damage over a road that holds several fights per sortie takes a founder from
+    /// full health to zero in about six sorties, and a party at zero health loses every
+    /// subsequent fight on step zero, for the rest of the game. A toll that is a share of
+    /// what the party still has decays and never arrives at zero, which is the shape the
+    /// game can carry until the recovery economy exists (#70, #72) and death with it (#69).
+    /// The outcome the toll reads is a real fight's verdict now rather than a dice roll,
+    /// which is the half of this that `DEC-0037` was actually about.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<ExpeditionMemberResult> ForEncounter(
+        CombatSession session,
+        CombatBalanceConfig? balance = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
+        double toll = HealthTollFor(session.Outcome);
+        int cleared = session.Outcome == CombatOutcome.PartyVictory ? 1 : 0;
+        var techniqueCounts = new Dictionary<string, int>();
+        foreach (CombatLogEntry entry in session.Log)
+        {
+            if (entry.Kind != CombatLogKind.TechniqueResolved) continue;
+            techniqueCounts.TryGetValue(entry.ActorId, out int count);
+            techniqueCounts[entry.ActorId] = count + 1;
+        }
+
+        var results = new List<ExpeditionMemberResult>(session.Party.Count);
+        foreach (CombatantState member in session.Party)
+        {
+            if (member.CitizenId is not CitizenId citizenId) continue;
+            techniqueCounts.TryGetValue(member.Id, out int resolved);
+            double weaponExperience =
+                resolved * combat.ExperiencePerResolvedTechnique
+                + cleared * combat.ExperiencePerEncounterCleared;
+            results.Add(new ExpeditionMemberResult(
+                citizenId,
+                member.DisplayName,
+                Survived: member.IsAlive,
+                Incapacitated: member.IsDefeated,
+                // A share of what they still had, not the absolute the fight measured.
+                RemainingHealth: 1 - toll,
+                MaxHealth: 1,
+                // A fight tires you where you stand, and stamina is the persisted,
+                // recovering version of that — so this one is safe to charge in full.
+                Fatigue: member.Fatigue,
+                // Injuries have their own gate: a setback goes through
+                // `CityWorld.ApplyExpeditionWound`, which asks whether the city can treat
+                // a wound at all before recording one. A second, unguarded source would
+                // wound a founder nobody can look after.
+                Injuries: Array.Empty<InjuryKind>(),
+                WeaponFamily: member.WeaponFamily,
+                // Somebody who did not come back keeps half of what they learned: the
+                // lesson happened, the person carrying it did not finish it.
+                WeaponExperience: member.IsAlive ? weaponExperience : weaponExperience * 0.5,
+                SurvivalExperience: 0));
+        }
+        return results;
+    }
+
+    /// <summary>
+    /// What each outcome costs, as a share of the health the party still had. PROVISIONAL:
+    /// it stands in for the health the fight measured until losing health is something a
+    /// city can answer. See <see cref="ForEncounter"/>.
+    /// </summary>
+    /// <remarks>
+    /// A clean win is not free — something was fought — and a setback is not fatal, because
+    /// death has its own decision and its own consequences. The shape is what matters:
+    /// worse outcome, higher toll, and none of them zero.
+    /// </remarks>
+    private static double HealthTollFor(CombatOutcome outcome) => outcome switch
+    {
+        CombatOutcome.PartyVictory => 0.05,
+        CombatOutcome.Exhausted => 0.15,
+        _ => 0.35,
+    };
+
+    /// <summary>
+    /// What being away cost the people who went, with the fighting left out of it.
+    /// </summary>
+    /// <remarks>
+    /// Health is reported as the whole of itself — a ratio of one — which
+    /// <see cref="CombatExpeditionService.ApplyResult"/> resolves to "leave it where it
+    /// is", since coming home never heals anybody. Damage arrives through
+    /// <see cref="ForEncounter"/>, one fight at a time. This is what replaced the
+    /// per-outcome health toll: a bucket that guessed at a fight's cost from its verdict
+    /// is exactly the estimate `DEC-0037` refuses now that every fight is fought.
+    /// </remarks>
+    public static IReadOnlyList<ExpeditionMemberResult> ForJourney(
         Expedition expedition,
-        CombatSession? session,
         IReadOnlyDictionary<CitizenId, Citizen> citizens,
         CombatBalanceConfig? balance = null)
     {
         ArgumentNullException.ThrowIfNull(expedition);
         ArgumentNullException.ThrowIfNull(citizens);
+        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
         double daysAway = DaysAwayPerMember(expedition);
-        return session is not null
-            ? FromSession(session, daysAway, balance)
-            : FromOutcome(expedition, citizens, daysAway, balance);
+        var results = new List<ExpeditionMemberResult>(expedition.MemberIds.Count);
+        foreach (CitizenId memberId in expedition.MemberIds)
+        {
+            if (!citizens.TryGetValue(memberId, out Citizen? citizen)) continue;
+            results.Add(new ExpeditionMemberResult(
+                citizen.Id,
+                citizen.Name,
+                Survived: true,
+                Incapacitated: false,
+                RemainingHealth: 1,
+                MaxHealth: 1,
+                Fatigue: daysAway * combat.FatiguePerDayAway,
+                Injuries: Array.Empty<InjuryKind>(),
+                WeaponFamily: citizen.EquipmentLoadout.Weapon?.Family,
+                // Nothing was cleared by walking. Clearing an encounter is worth
+                // something, and it is worth it where the encounter is.
+                WeaponExperience: 0,
+                SurvivalExperience: daysAway * combat.SurvivalExperiencePerDayAway));
+        }
+        return results;
     }
 
     /// <summary>
@@ -72,154 +188,5 @@ public static class ExpeditionConsequences
             / GameClock.TicksPerInGameDay;
     }
 
-    /// <summary>
-    /// What the sortie cost the people on it when nobody watched the fight: the journey
-    /// always, and the encounter when there was one.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Only the authored opening route is watched, so before this every other sortie cost
-    /// its party <em>nothing</em>: a group could meet something, come off worse, and walk
-    /// home at full health having learned nothing. "Danger rises with depth" had no
-    /// consequence outside one route — the same argument
-    /// <see cref="ExpeditionExplorationConfig.AbstractEncounterTicks"/> already makes about
-    /// time.
-    /// </para>
-    /// <para>
-    /// Health is expressed as a <strong>fraction of what they had</strong>, never as an
-    /// absolute: an absolute would have to guess at a maximum this type cannot compute, and
-    /// <see cref="CombatExpeditionService.ApplyResult"/> scales the ratio onto the
-    /// citizen's own maximum. Paired with the rule that applying a result never raises
-    /// health, that makes it impossible for a sortie to heal the person who went on it.
-    /// </para>
-    /// <para>
-    /// Injuries are deliberately not reported here. A setback already goes through
-    /// <c>CityWorld.ApplyExpeditionWound</c>, which asks whether the city can treat a wound
-    /// at all before recording one (<c>WoundRules.CanCityCarryWound</c>); a second,
-    /// unguarded source would wound a founder the city cannot look after.
-    /// </para>
-    /// </remarks>
-    private static IReadOnlyList<ExpeditionMemberResult> FromOutcome(
-        Expedition expedition,
-        IReadOnlyDictionary<CitizenId, Citizen> citizens,
-        double daysAway,
-        CombatBalanceConfig? balance)
-    {
-        // A sortie that met nothing still walked, and walking now costs something, so this
-        // no longer returns early on a missing outcome — it reports the journey alone.
-        ExpeditionEncounterOutcome? outcome = expedition.EncounterOutcome;
-        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
-        double toll = outcome is ExpeditionEncounterOutcome met ? HealthTollFor(met) : 0;
-        int cleared = outcome is ExpeditionEncounterOutcome.Setback or null ? 0 : 1;
-        var results = new List<ExpeditionMemberResult>(expedition.MemberIds.Count);
-        foreach (CitizenId memberId in expedition.MemberIds)
-        {
-            if (!citizens.TryGetValue(memberId, out Citizen? citizen)) continue;
-            results.Add(new ExpeditionMemberResult(
-                citizen.Id,
-                citizen.Name,
-                Survived: true,
-                Incapacitated: false,
-                // A ratio, not a health value: one is what the party has left of itself,
-                // the other is a number only the statistics service can produce.
-                RemainingHealth: 1 - toll,
-                MaxHealth: 1,
-                Fatigue: daysAway * combat.FatiguePerDayAway,
-                Injuries: Array.Empty<InjuryKind>(),
-                WeaponFamily: citizen.EquipmentLoadout.Weapon?.Family,
-                WeaponExperience: cleared * combat.ExperiencePerEncounterCleared,
-                SurvivalExperience: daysAway * combat.SurvivalExperiencePerDayAway));
-        }
-        return results;
-    }
 
-    /// <summary>
-    /// What each outcome costs, as a share of the health the party still had. PROVISIONAL.
-    /// </summary>
-    /// <remarks>
-    /// A clean win is not free — something was fought — and a setback is not fatal, because
-    /// death has its own decision and its own consequences. The shape is what matters: worse
-    /// outcome, higher toll, and none of them zero.
-    /// </remarks>
-    private static double HealthTollFor(ExpeditionEncounterOutcome outcome) => outcome switch
-    {
-        ExpeditionEncounterOutcome.FullSuccess => 0.05,
-        ExpeditionEncounterOutcome.PartialSuccess => 0.15,
-        _ => 0.35,
-    };
-
-    /// <summary>Per-member consequences read off a fight that was actually watched.</summary>
-    private static IReadOnlyList<ExpeditionMemberResult> FromSession(
-        CombatSession session,
-        double daysAway,
-        CombatBalanceConfig? balance)
-    {
-        CombatBalanceConfig combat = balance ?? CombatBalanceConfig.Default;
-        var techniqueCounts = new Dictionary<string, int>();
-        foreach (CombatLogEntry entry in session.Log)
-        {
-            if (entry.Kind != CombatLogKind.TechniqueResolved) continue;
-            techniqueCounts.TryGetValue(entry.ActorId, out int count);
-            techniqueCounts[entry.ActorId] = count + 1;
-        }
-        int cleared = session.Outcome == CombatOutcome.PartyVictory ? 1 : 0;
-
-        var results = new List<ExpeditionMemberResult>(session.Party.Count);
-        foreach (CombatantState member in session.Party)
-        {
-            if (member.CitizenId is not CitizenId citizenId) continue;
-            AssignInjuries(member);
-            techniqueCounts.TryGetValue(member.Id, out int resolved);
-            double weaponExperience =
-                resolved * combat.ExperiencePerResolvedTechnique
-                + cleared * combat.ExperiencePerEncounterCleared;
-            results.Add(new ExpeditionMemberResult(
-                citizenId,
-                member.DisplayName,
-                Survived: member.IsAlive,
-                Incapacitated: member.IsDefeated,
-                RemainingHealth: member.CurrentHealth,
-                MaxHealth: member.MaxHealth,
-                // The fight and the road. A fight tires you where you stand; being out
-                // there tires you for as long as you are out.
-                Fatigue: member.Fatigue + (daysAway * combat.FatiguePerDayAway),
-                Injuries: new List<InjuryKind>(member.Injuries),
-                WeaponFamily: member.WeaponFamily,
-                // A member who did not come back keeps half of what they learned:
-                // the lesson happened, the person carrying it did not finish it.
-                WeaponExperience: member.IsAlive ? weaponExperience : weaponExperience * 0.5,
-                SurvivalExperience: daysAway * combat.SurvivalExperiencePerDayAway));
-        }
-        return results;
-    }
-
-    /// <summary>
-    /// Injuries follow from what the encounter actually did, so they persist on
-    /// return. Healing life later will not remove them.
-    /// </summary>
-    private static void AssignInjuries(CombatantState member)
-    {
-        // Fracture is the one expression whose cost is not paid during the
-        // encounter. It does nothing to a step; what it does is still be active
-        // when the fight ends, and then it follows the citizen out. Checked before
-        // health, and independently of it, because a fractured arm does not care
-        // that the fight went well.
-        bool fractured = false;
-        foreach (StatusEffect status in member.Statuses)
-        {
-            if (status.Id != StatusEffectId.Fracture || !status.IsActive) continue;
-            fractured = true;
-            break;
-        }
-        if (fractured) member.AddInjury(InjuryKind.Fracture);
-
-        if (member.IsDefeated)
-        {
-            member.AddInjury(InjuryKind.TemporaryIncapacitation);
-            member.AddInjury(InjuryKind.OpenWound);
-            return;
-        }
-        if (member.HealthRatio <= 0.35) member.AddInjury(InjuryKind.OpenWound);
-        else if (member.HealthRatio < 1.0) member.AddInjury(InjuryKind.Contusion);
-    }
 }

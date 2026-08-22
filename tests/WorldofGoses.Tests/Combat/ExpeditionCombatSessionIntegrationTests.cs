@@ -125,8 +125,15 @@ public sealed class ExpeditionCombatSessionIntegrationTests
         Assert.Equal(ResourceOpportunityState.Available, opportunity.State);
     }
 
+    /// <summary>
+    /// A reconnaissance sortie is not the Spirit Trail, and it fights the same model now.
+    /// This test used to be called <c>KeepsLegacyAggregateEncounter</c> and asserted the
+    /// opposite: that the session stayed null and the outcome came from a dice roll over
+    /// team competency. `DEC-0037` says a fight is one fight whether or not anybody is
+    /// watching, so what it pins now is that the fight happened.
+    /// </summary>
     [Fact]
-    public void ArmedNonSpiritExpedition_KeepsLegacyAggregateEncounter()
+    public void ArmedNonSpiritExpedition_FightsTheSameModelAsTheAuthoredOne()
     {
         CityWorld world = TestHelpers.NewHeroWorld();
         world.Resources.DepositToCityInventory(ResourceType.Wood, 2);
@@ -142,17 +149,25 @@ public sealed class ExpeditionCombatSessionIntegrationTests
             ExpeditionRequest.Reconnaissance(founder.Id));
         Assert.True(started.IsSuccess, started.Outcome.ToString());
 
-        // Walked to the encounter and stood in it: an abstract fight takes world
-        // ticks like any other, so the outcome exists once it has been fought rather
-        // than on the tick the party arrived.
+        // Walked to the encounter and stood in it: the fight takes world ticks, so the
+        // outcome exists once it has been fought rather than on the tick the party arrived.
         TestHelpers.AdvanceUntilEncounterResolves(
             world,
             started.ExpeditionId!.Value,
             stepped: true);
 
         Expedition expedition = world.Expeditions[started.ExpeditionId!.Value];
-        Assert.Null(world.GetCombatSessionSnapshot(expedition.Id));
         Assert.NotNull(expedition.EncounterOutcome);
+        CombatSessionSnapshot? snapshot = world.GetCombatSessionSnapshot(expedition.Id);
+        Assert.NotNull(snapshot);
+        // Fought, not rolled: the log is the fight's own record of itself, and the party
+        // stood there for as many ticks as it took.
+        Assert.NotEmpty(snapshot!.Log);
+        Assert.False(snapshot.Active);
+        ExpeditionTimeEvent fight = Assert.Single(
+            expedition.TimeEvents,
+            entry => entry.Kind == ExpeditionTimeEventKind.Encounter);
+        Assert.Equal(snapshot.Step, fight.Ticks);
     }
 
     [Fact]
@@ -189,6 +204,12 @@ public sealed class ExpeditionCombatSessionIntegrationTests
             ExpeditionEncounterOutcome.FullSuccess.ToString()
                 ? ExpeditionEncounterOutcome.Setback.ToString()
                 : ExpeditionEncounterOutcome.FullSuccess.ToString();
+        // A resolved fight is no longer written down — its outcome and the ticks it charged
+        // are the record, and the session that produced them cannot be replayed once its
+        // damage has reached the party. So the tampering has to be caught by a save that
+        // still holds a fight in progress, which is the state the replay guard exists for.
+        expedition.HasCombatSession = true;
+        expedition.CombatStepsAdvanced = 1;
 
         CityWorld existing = TestHelpers.NewProductionWorld();
         string before = WorldPersistence.SerializeToJson(

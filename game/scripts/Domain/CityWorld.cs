@@ -556,18 +556,37 @@ public sealed class CityWorld
     private void ApplyExpeditionConsequences(Expedition expedition)
     {
         _combatSessions.TryGetValue(expedition.Id, out CombatSession? session);
+        // The journey only. Every fight the party had on the way was charged when it
+        // ended, by the encounter that held it: charging the road's absence here and the
+        // fighting there is what makes a sortie with three meetings cost three fights
+        // instead of one, and a sortie with none cost nothing but the walking.
         IReadOnlyList<ExpeditionMemberResult> members =
-            ExpeditionConsequences.For(expedition, session, _citizens);
-        if (members.Count > 0)
-        {
-            var party = new List<Citizen>(expedition.MemberIds.Count);
-            foreach (CitizenId memberId in expedition.MemberIds)
-            {
-                if (_citizens.TryGetValue(memberId, out Citizen? member)) party.Add(member);
-            }
-            _consequences.ApplyResult(party, members);
-        }
+            ExpeditionConsequences.ForJourney(expedition, _citizens);
+        ApplyMemberResults(expedition, members);
         RecordExpeditionResult(expedition, session, members);
+    }
+
+    /// <summary>
+    /// What the fight that just ended did to the people in it, written back through the
+    /// single writer while the party is still out there.
+    /// </summary>
+    private void ApplyEncounterConsequences(Expedition expedition)
+    {
+        if (!_combatSessions.TryGetValue(expedition.Id, out CombatSession? session)) return;
+        ApplyMemberResults(expedition, ExpeditionConsequences.ForEncounter(session));
+    }
+
+    private void ApplyMemberResults(
+        Expedition expedition,
+        IReadOnlyList<ExpeditionMemberResult> members)
+    {
+        if (members.Count == 0) return;
+        var party = new List<Citizen>(expedition.MemberIds.Count);
+        foreach (CitizenId memberId in expedition.MemberIds)
+        {
+            if (_citizens.TryGetValue(memberId, out Citizen? member)) party.Add(member);
+        }
+        _consequences.ApplyResult(party, members);
     }
 
     /// <summary>
@@ -3441,10 +3460,16 @@ public sealed class CityWorld
         }
     }
 
+    /// <summary>
+    /// A sortie is over when the journey is over and nobody is still fighting. The second
+    /// clause used to name the one route whose fight was real; every fight is real now, so
+    /// it names the state instead of the route.
+    /// </summary>
     private bool CanCompleteExpedition(Expedition expedition) =>
         expedition.Status == ExpeditionStatus.Active
         && expedition.IsComplete(_tick)
-        && (!UsesObservableCombat(expedition) || expedition.EncounterOutcome.HasValue);
+        && (expedition.Phase != ExpeditionPhase.Encounter
+            || expedition.EncounterOutcome.HasValue);
 
     private void ReleaseResourceOpportunity(Expedition expedition)
     {
@@ -3565,7 +3590,9 @@ public sealed class CityWorld
     /// in a single call still cascades through all of them in order rather
     /// than getting stuck one phase behind.
     /// </summary>
-    private void AdvanceExpeditionPhases(int tickCount = 1)
+    private void AdvanceExpeditionPhases(
+        int tickCount = 1,
+        IReadOnlyDictionary<ExpeditionId, int>? ticksSpentFighting = null)
     {
         if (_expeditions.Count == 0) return;
         foreach (Expedition expedition in _expeditions.Values)
@@ -3583,11 +3610,25 @@ public sealed class CityWorld
             // session: the session outlives the fight (it is kept for replay until
             // the expedition resolves), so keying on it left the party standing at
             // the encounter site for the rest of the game.
+            // The fight goes first, because it is what the party is doing. A batch of
+            // ticks is spent standing for as long as the fight lasts and walking with
+            // whatever is left: a fight that ends four ticks into a hundred-tick batch
+            // does not cost the party the other ninety-six. This is the whole reason the
+            // batcher may now skip through a fight at all — the model is advanced for
+            // real, one step per tick, rather than approximated.
+            int fightTicks = AdvanceExpeditionFight(
+                expedition,
+                tickCount,
+                ticksSpentFighting is not null
+                    && ticksSpentFighting.TryGetValue(expedition.Id, out int preAdvanced)
+                        ? preAdvanced
+                        : null);
+            int walkTicks = tickCount - fightTicks;
             bool standingStill = expedition.Phase == ExpeditionPhase.Encounter
                 && !expedition.EncounterOutcome.HasValue;
-            if (!standingStill)
+            if (!standingStill && walkTicks > 0)
             {
-                expedition.AdvanceWalk(tickCount * CityTravel.WalkPixelsPerTick);
+                expedition.AdvanceWalk(walkTicks * CityTravel.WalkPixelsPerTick);
             }
             // Being away costs food whether the party walks, fights or waits, so the
             // ration is charged before anything else asks how it is doing.
@@ -3628,44 +3669,11 @@ public sealed class CityWorld
                 && expedition.Phase == ExpeditionPhase.Outbound
                 && expedition.PositionX >= ExpeditionTiming.EncounterDistancePx(expedition))
             {
-                expedition.BeginEncounter(_tick);
-                if (UsesObservableCombat(expedition))
-                {
-                    _combatSessions[expedition.Id] =
-                        ExpeditionCombatSessionFactory.Create(expedition, _citizens);
-                }
-                // An abstract fight is not resolved here any more. It used to close in
-                // the same tick it opened, which meant the authored waypoint route
-                // charged nothing for meeting something: the party stopped and started
-                // walking again inside one tick. It now stands in the fight like every
-                // other party and the road is charged for the ticks that pass.
-                ExpeditionChanged?.Invoke(
-                    this,
-                    new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
-            }
-            if (expedition.Phase == ExpeditionPhase.Encounter
-                && !expedition.EncounterOutcome.HasValue
-                && _combatSessions.TryGetValue(expedition.Id, out CombatSession? session))
-            {
-                CombatAdvanceResult advance = session.Advance();
-                if (advance.Outcome != CombatOutcome.InProgress)
-                {
-                    CompleteExpeditionEncounter(
-                        expedition,
-                        ToExpeditionOutcome(advance.Outcome));
-                }
-            }
-            // A fight nobody watches still takes time. It is resolved once the party
-            // has stood in it long enough, and `CompleteEncounter` charges the road
-            // for exactly the ticks that passed — the same rule the observable fight
-            // already lived by, rather than a second one for the abstract case.
-            if (expedition.Phase == ExpeditionPhase.Encounter
-                && !expedition.EncounterOutcome.HasValue
-                && !_combatSessions.ContainsKey(expedition.Id)
-                && _tick - (expedition.EncounterStartedAtTick ?? _tick)
-                    >= ExpeditionExplorationConfig.Default.AbstractEncounterTicks)
-            {
-                CompleteExpeditionEncounter(expedition, ResolveEncounterOutcome(expedition));
+                // The authored route's meeting is a meeting like any other now: it opens
+                // a fight and the fight decides how long the party stands there. What is
+                // authored about it is where it happens and what it means, not that it
+                // resolves by a different rule (DEC-0037).
+                BeginExpeditionFight(expedition);
             }
             if (expedition.Phase == ExpeditionPhase.Encounter
                 && expedition.RetreatTriggered)
@@ -3736,14 +3744,16 @@ public sealed class CityWorld
                     TryRevealResourceOpportunity(expedition, index);
                     break;
                 case ExpeditionStretchOutcome.Encounter:
-                    // Begun here, resolved later: the party stands and fights for as
-                    // long as the fight takes, and the standing still is what the
-                    // encounter costs. Resolving it in the same tick would have made
-                    // a dangerous road exactly as fast as an empty one.
-                    if (!expedition.BeginEncounter(_tick)) break;
-                    ExpeditionChanged?.Invoke(
-                        this,
-                        new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
+                    // Begun here, resolved by the fight: the party stands for as long as
+                    // the fight takes, and the standing still is what the encounter costs.
+                    // Resolving it in the same tick would have made a dangerous road
+                    // exactly as fast as an empty one.
+                    if (expedition.Phase is not (ExpeditionPhase.Outbound
+                        or ExpeditionPhase.Objective))
+                    {
+                        break;
+                    }
+                    BeginExpeditionFight(expedition);
                     return;
             }
             // Stop diving into the road once the party has what it came for: the
@@ -3871,17 +3881,158 @@ public sealed class CityWorld
                 : ExpeditionObjective.Waypoint(outboundLengthPx);
     }
 
-    private bool UsesObservableCombat(Expedition expedition) =>
-        expedition.ResourceOpportunityKind == ResourceOpportunityKind.SpiritTrailSearch
-        && expedition.MemberIds.Count == 1
-        && Hero is Citizen founder
-        && expedition.MemberIds[0] == founder.Id;
+    /// <summary>
+    /// Stops the party and opens the fight it stopped for. One entry point, whatever the
+    /// road: an authored waypoint and a diced stretch both arrive here.
+    /// </summary>
+    /// <remarks>
+    /// There used to be two kinds of meeting. One built a <see cref="CombatSession"/> and
+    /// was fought; the other stood still for a flat count of ticks and was settled by a
+    /// dice roll over team competency. `DEC-0037` says a fight is one fight whether or not
+    /// anybody is watching, so the session is built here for every party — and the session
+    /// is built <em>after</em> `BeginEncounter`, because the fight's dice are seeded from
+    /// the tick the party stopped, which is what makes two meetings on one road two
+    /// different fights.
+    /// </remarks>
+    private void BeginExpeditionFight(Expedition expedition)
+    {
+        if (!expedition.BeginEncounter(_tick)) return;
+        _combatSessions[expedition.Id] =
+            ExpeditionCombatSessionFactory.Create(expedition, _citizens);
+        ExpeditionChanged?.Invoke(
+            this,
+            new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
+    }
+
+    /// <summary>
+    /// Advances an open fight by up to <paramref name="tickCount"/> steps and answers how
+    /// many of them the fight actually took. Zero when the party is not fighting.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One step per world tick, live and offline alike. The session's own loop stops at the
+    /// terminal outcome, so asking for a hundred steps of a fight that ends in nine
+    /// advances nine — and the difference is what the caller then spends on walking.
+    /// </para>
+    /// <para>
+    /// This is what lets offline catch-up batch through a fight without approximating it.
+    /// `DEC-0036` refused an approximation for the migrant roll and the same refusal
+    /// applies here: a batched fight is the same fight, resolved by the same engine over
+    /// the same steps, not an estimate of one.
+    /// </para>
+    /// </remarks>
+    private int AdvanceExpeditionFight(
+        Expedition expedition,
+        int tickCount,
+        int? stepsAlreadyTaken = null)
+    {
+        if (tickCount <= 0
+            || expedition.Phase != ExpeditionPhase.Encounter
+            || expedition.EncounterOutcome.HasValue
+            || !_combatSessions.TryGetValue(expedition.Id, out CombatSession? session))
+        {
+            return 0;
+        }
+        int stepsTaken;
+        if (stepsAlreadyTaken is int preAdvanced)
+        {
+            // A batch settles its fights before it moves the clock, so the steps are
+            // already spent by the time this runs. Advancing again here would fight the
+            // same ticks twice.
+            stepsTaken = preAdvanced;
+        }
+        else
+        {
+            int stepsBefore = session.Step;
+            session.Advance(tickCount);
+            stepsTaken = session.Step - stepsBefore;
+        }
+        if (session.IsActive) return stepsTaken;
+        // The road is charged for the ticks the fight took, not for the batch it was
+        // resolved inside: the encounter closes on the tick the last step landed on.
+        CompleteExpeditionEncounter(
+            expedition,
+            ToExpeditionOutcome(session.Outcome),
+            fightEndedAtTick: _tick - (tickCount - stepsTaken));
+        return stepsTaken;
+    }
+
+    /// <summary>
+    /// Spends a batch's ticks on the fights that are open, one step per tick, and answers
+    /// how many ticks the batch may now cover: the whole budget when no fight ended inside
+    /// it, and otherwise the tick the first one ended on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The fights are advanced for real — the same engine, the same steps, in the same
+    /// order — so a week caught up offline meets the same fights a played week would, and
+    /// the rest of the world is still batched around them. `DEC-0036` refused an
+    /// approximation for the migrant roll and the same refusal holds here.
+    /// </para>
+    /// <para>
+    /// The batch is <strong>truncated</strong> at the tick a fight ends, and that is not a
+    /// detail: a fight's end can turn the party around, so ticks spent walking after it
+    /// have to be walked in the direction the fight left them facing. Spending the
+    /// leftover inside the same batch walked a retreating party further out — measured, a
+    /// live session retreated where the same catch-up was still marching.
+    /// </para>
+    /// <para>
+    /// Lockstep, one step at a time, because two parties can be fighting at once and a
+    /// session cannot be rewound: advancing each fight by the whole budget would
+    /// over-advance the one that was still going when the other ended.
+    /// </para>
+    /// </remarks>
+    private int SettleOpenFightsWithinBatch(
+        int maxTicks,
+        out Dictionary<ExpeditionId, int>? ticksSpentFighting)
+    {
+        ticksSpentFighting = null;
+        if (maxTicks <= 0 || _combatSessions.Count == 0) return maxTicks;
+        List<(Expedition Expedition, CombatSession Session)>? fighting = null;
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active
+                || expedition.Phase != ExpeditionPhase.Encounter
+                || expedition.EncounterOutcome.HasValue
+                || !_combatSessions.TryGetValue(expedition.Id, out CombatSession? session)
+                || !session.IsActive)
+            {
+                continue;
+            }
+            (fighting ??= new List<(Expedition, CombatSession)>()).Add((expedition, session));
+        }
+        if (fighting is null) return maxTicks;
+
+        var spent = new Dictionary<ExpeditionId, int>(fighting.Count);
+        for (int tick = 1; tick <= maxTicks; tick++)
+        {
+            bool oneEnded = false;
+            foreach ((Expedition expedition, CombatSession session) in fighting)
+            {
+                if (!session.IsActive) continue;
+                session.Advance();
+                spent[expedition.Id] = tick;
+                if (!session.IsActive) oneEnded = true;
+            }
+            if (!oneEnded) continue;
+            ticksSpentFighting = spent;
+            return tick;
+        }
+        ticksSpentFighting = spent;
+        return maxTicks;
+    }
 
     private void CompleteExpeditionEncounter(
         Expedition expedition,
-        ExpeditionEncounterOutcome outcome)
+        ExpeditionEncounterOutcome outcome,
+        int? fightEndedAtTick = null)
     {
-        if (!expedition.CompleteEncounter(outcome, _tick)) return;
+        if (!expedition.CompleteEncounter(outcome, fightEndedAtTick ?? _tick)) return;
+        // What the fight did to the people in it, written back now rather than at the end
+        // of the sortie. A road that holds three meetings used to report one: the session
+        // of the last fight was the only one still around when the party came home, so the
+        // first two cost nobody anything and the third started against an untouched party.
+        ApplyEncounterConsequences(expedition);
         _log.Record(
             _tick,
             WorldEventKind.ExpeditionEncounterResolved,
@@ -3916,43 +4067,6 @@ public sealed class CityWorld
     /// can. This keeps the very first expedition from being able to punish
     /// a new player outright while still making team condition matter.
     /// </summary>
-    private ExpeditionEncounterOutcome ResolveEncounterOutcome(Expedition expedition)
-    {
-        int teamCompetency = 0;
-        int staminaPercentSum = 0;
-        int memberCount = 0;
-        foreach (CitizenId memberId in expedition.MemberIds)
-        {
-            if (!_citizens.TryGetValue(memberId, out Citizen? member)) continue;
-            memberCount++;
-            int bestCompetency = 0;
-            foreach (CompetencyEntry entry in member.Competencies.Values)
-            {
-                if (entry.Experience > bestCompetency) bestCompetency = entry.Experience;
-            }
-            teamCompetency += bestCompetency;
-            staminaPercentSum += member.MaxStamina > 0
-                ? member.CurrentStamina * 100 / member.MaxStamina
-                : 0;
-        }
-        int averageStaminaPercent = memberCount > 0 ? staminaPercentSum / memberCount : 0;
-
-        int seed = StableExpeditionSeed(expedition.Id.Value, expedition.StartTick);
-        int roll = new Random(seed).Next(0, 30);
-
-        // No supply term any more. It used to add five per reserved unit, which read
-        // as "a prepared party fights better" only while every route carried exactly
-        // one: provisions are now whatever the larder could spare, so the same fight
-        // would get easier because the pantry was full. How a party fares in a fight
-        // is about the people and their state. The thresholds come down by the five a
-        // one-unit route used to add, so every party keeps the odds it already had.
-        int score = teamCompetency + (averageStaminaPercent / 4) + roll;
-
-        if (score >= 45) return ExpeditionEncounterOutcome.FullSuccess;
-        if (score >= 25) return ExpeditionEncounterOutcome.PartialSuccess;
-        return ExpeditionEncounterOutcome.Setback;
-    }
-
     internal static int StableExpeditionSeed(int expeditionId, int startTick)
     {
         unchecked
@@ -5248,9 +5362,13 @@ public sealed class CityWorld
     /// </summary>
     internal int TryAdvanceQuiescentTicks(int maxTickCount)
     {
+        // No combat clause any more. An open fight used to stop the batcher outright,
+        // which was affordable while one game held about one real fight; with every
+        // encounter fought there are several per sortie, and refusing to batch through
+        // them would turn an offline week into a week of stepped ticks. The fight is
+        // advanced for real inside the batch instead — see AdvanceExpeditionFight.
         if (maxTickCount <= 0
             || HasAnyWorkAssignment()
-            || _combatSessions.Values.Any(session => session.IsActive)
             || _citizens.Values.Any(citizen =>
                 citizen.Commitment.Kind == CitizenCommitmentKind.Recovery
                 && citizen.CurrentLocation != CitizenLocation.AtHome))
@@ -5353,6 +5471,13 @@ public sealed class CityWorld
         if (travelBoundary <= 0) return 0;
         tickCount = Math.Min(tickCount, travelBoundary);
         if (tickCount <= 0) return 0;
+        // The fights come first and may shorten the batch: a fight that ends inside it is
+        // where the batch has to stop, because what the party does with the ticks after it
+        // depends on how the fight went.
+        tickCount = SettleOpenFightsWithinBatch(
+            tickCount,
+            out Dictionary<ExpeditionId, int>? ticksSpentFighting);
+        if (tickCount <= 0) return 0;
 
         ApplyUpkeepBatch(tickCount);
         bool isDaytime = GameClock.IsDaytime(_tick);
@@ -5390,7 +5515,7 @@ public sealed class CityWorld
         AdvanceCultivationSites();
         AdvanceWoundRecoveries(tickCount);
         AdvanceGathering(tickCount);
-        AdvanceExpeditionPhases(tickCount);
+        AdvanceExpeditionPhases(tickCount, ticksSpentFighting);
         CompleteFinishedExpeditions();
         return tickCount;
     }
@@ -5415,22 +5540,6 @@ public sealed class CityWorld
     /// </remarks>
     private int ExpeditionTicksUntilNextBoundary(Expedition expedition)
     {
-        // A fight nobody watches ends on a tick, not at a place, and it is the one
-        // boundary in this model that is measured in time — because standing still is
-        // what it costs. Batching past it would resolve it late and the return would
-        // slide by the overshoot.
-        if (expedition.Phase == ExpeditionPhase.Encounter
-            && !expedition.EncounterOutcome.HasValue
-            && !_combatSessions.ContainsKey(expedition.Id)
-            && expedition.EncounterStartedAtTick is int fightStartedAt)
-        {
-            return Math.Max(
-                0,
-                fightStartedAt
-                    + ExpeditionExplorationConfig.Default.AbstractEncounterTicks
-                    - _tick);
-        }
-
         // A diced road makes every stretch edge a boundary. Batching past one would
         // roll it late: the find would land at the end of the jump instead of where
         // the party met it, and a fight would start after the party had already
@@ -5454,10 +5563,14 @@ public sealed class CityWorld
                 ExpeditionTiming.WaypointDistancePx(expedition) - expedition.PositionX,
             // Both homeward phases end at the city gate.
             ExpeditionPhase.Returning or ExpeditionPhase.Retreating => expedition.PositionX,
-            // An open encounter is resolved by the session, not by arriving
-            // anywhere, so the batcher must not skip past this tick.
-            _ => 0,
+            // A fight is not a place, and a party standing in one is not getting closer
+            // to anything: it asks for no boundary of its own. The batch is bounded by
+            // everything else the world has scheduled, and the fight takes as many of
+            // those ticks as it needs — the rest are walked. Returning zero here, as this
+            // did, meant every fight was resolved one stepped tick at a time.
+            _ => double.PositiveInfinity,
         };
+        if (double.IsPositiveInfinity(distanceToBoundary)) return int.MaxValue;
         return CityTravel.WalkTicksFor(distanceToBoundary);
     }
 

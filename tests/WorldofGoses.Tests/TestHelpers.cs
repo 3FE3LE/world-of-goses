@@ -505,6 +505,27 @@ internal static class TestHelpers
     /// because the fight opened and closed inside one tick.
     /// </remarks>
     /// <returns>Ticks spent.</returns>
+    /// <summary>
+    /// Leaves a citizen too hurt to win a fight, which is what a test needs when it is
+    /// about a setback and its consequences.
+    /// </summary>
+    /// <remarks>
+    /// Draining stamina used to be enough, because the outcome came from a dice roll over
+    /// team competency and condition. #91 made every encounter a real fight, and a tired
+    /// party still beats the road's enemies — so the lever a test has to pull is the one
+    /// the fight actually reads. A sliver of health, not zero: a party at zero health is
+    /// defeated before the first step, which tests nothing about fighting.
+    /// </remarks>
+    public static void LeaveCitizenTooHurtToWin(Citizen citizen)
+    {
+        ArgumentNullException.ThrowIfNull(citizen);
+        double current = citizen.CurrentHealthAndCondition.CurrentHealth
+            ?? StatisticsBalanceConfig.Default.BaseMaxHealth;
+        citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
+            Math.Max(1, current * 0.04),
+            StatisticsBalanceConfig.Default));
+    }
+
     public static int AdvanceUntilEncounterResolves(
         CityWorld world,
         ExpeditionId expeditionId,
