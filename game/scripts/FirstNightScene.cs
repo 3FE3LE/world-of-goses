@@ -295,6 +295,7 @@ public partial class FirstNightScene : Node
         if (!IsWorldVisible)
         {
             _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
             _spirit.Vanish();
             _embers.Vanish();
             return;
@@ -312,6 +313,7 @@ public partial class FirstNightScene : Node
         if (stage is null || !isActive)
         {
             _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
             _spirit.Vanish();
 
             // The night may be over but the embers still sit on the
@@ -347,6 +349,7 @@ public partial class FirstNightScene : Node
         if (node is null)
         {
             _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
         }
         else if (_box is not null)
         {
@@ -363,6 +366,12 @@ public partial class FirstNightScene : Node
                         : WorldofGoses.Domain.Tr.FirstNight.FollowButton),
                 node.Voice,
                 DialogueSpeakerNames.DisplayName(node.Speaker));
+            // The camera leans in once per conversation, not once per line: the
+            // box moved out of the world with DEC-0039, so what points at the
+            // speaker now is the view itself. Asking per beat would pump the
+            // zoom in and out of every sentence, which is why Begin ignores a
+            // camera it already holds.
+            _macroView?.FocusDialogueSpeaker(SpiritAnchor());
         }
 
         // Spirit visual: present only between Manifested and Sleeping

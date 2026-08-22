@@ -1660,6 +1660,7 @@ public partial class MacroStreetLiveView : Node2D
         if (Visible)
         {
             AdvanceBuildingEntry(delta);
+            AdvanceDialogueFocus(delta);
             if (!_interaction.VisualStatusCitizenId.HasValue)
             {
                 // The world owns the pointer whenever the cursor sits over
@@ -2277,6 +2278,39 @@ public partial class MacroStreetLiveView : Node2D
     }
 
     /// <summary>
+    /// Leans the camera toward whoever is talking, at a screen position the
+    /// caller already has (the night publishes the spirit's through
+    /// <see cref="WorldDialogueAnchors"/>).
+    /// </summary>
+    /// <remarks>
+    /// Refused while a building entry is pending: the two pushes write the same
+    /// transform, and letting both own it in one frame is how a camera ends up
+    /// somewhere neither asked for. The building entry wins because it is the
+    /// player's direct action.
+    /// </remarks>
+    public void FocusDialogueSpeaker(Vector2 speakerScreenPosition)
+    {
+        if (_camera.PendingBuildingEntry is not null) return;
+        _camera.DialogueFocus.Begin(
+            ToLocal(speakerScreenPosition),
+            _camera.ZoomLevel,
+            Mathf.Min(MaxZoom, _camera.ZoomLevel + MacroViewConstants.DialogueFocusZoomIncrease));
+    }
+
+    /// <summary>
+    /// Gives the camera back to the zoom the conversation borrowed it from,
+    /// retracing the same pivot.
+    /// </summary>
+    public void ReleaseDialogueSpeaker() => _camera.DialogueFocus.Release();
+
+    private void AdvanceDialogueFocus(double delta)
+    {
+        if (!_camera.DialogueFocus.TryStep((float)delta, out float zoom)) return;
+        ZoomTowardPivot(zoom, _camera.DialogueFocus.PivotLocal);
+        NotifyWorldDialogueAnchorsChanged();
+    }
+
+    /// <summary>
     /// Camera push toward the clicked building, in a handful of DISCRETE
     /// zoom steps (see <see cref="AdvanceBuildingEntry"/>) applied to this
     /// node's own Scale/Position — i.e. on the MAP, not on
@@ -2287,6 +2321,14 @@ public partial class MacroStreetLiveView : Node2D
     private void BeginBuildingEntry(BuildingId buildingId, Vector2 pivotLocal)
     {
         if (_camera.PendingBuildingEntry is not null) return;
+        // Hand the camera back before the entry takes it: the two pushes write
+        // the same transform, and letting both own it in one frame is how a
+        // camera ends up somewhere neither asked for. Instant rather than
+        // stepped, because the entry's own steps are about to start.
+        if (_camera.DialogueFocus.TryCancel(out float borrowedZoom))
+        {
+            ZoomTowardPivot(borrowedZoom, _camera.DialogueFocus.PivotLocal);
+        }
         ClearWorldStatusHover();
         _camera.PendingBuildingEntry = buildingId;
         _camera.BuildingEntryPivotLocal = pivotLocal;

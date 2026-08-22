@@ -62,6 +62,17 @@ internal static class MacroViewConstants
     // default; on an integer ladder the equivalent push is 2 -> 3.
     public const float BuildingEntryZoomLevel = MaxZoom;
 
+    /// <summary>
+    /// The camera leans toward a speaker by one whole zoom step — the same unit
+    /// one wheel notch moves — rather than diving to <see cref="MaxZoom"/> the way
+    /// entering a building does. A conversation is read, not entered, and the
+    /// player's own zoom stays the baseline it returns to.
+    /// </summary>
+    public const float DialogueFocusZoomIncrease = ZoomStep;
+
+    /// <summary>Steps in and out of a dialogue lean. Fewer than a building entry: it is a shorter move.</summary>
+    public const int DialogueFocusSteps = 6;
+
     // Floor tile grain. ParcelGrid.TilesPerStandardLot is 3, so a lot is
     // composed of 3×3 base tiles per row.
     public const float TileUnitPx = LotUnitPx / 3f;

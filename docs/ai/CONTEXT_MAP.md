@@ -285,7 +285,7 @@ touched — regardless of which domain owns the feature.
 - **Required skills:** `narrative-lore`, `core-game-vision`
 - **Conditional skills:** `lineages-and-cultures`, `citizens-rpg`, `presentation-experience`
 - **Canonical docs:** `docs/world/vision-and-pillars.md`, `06_LINEAGES.md`, `07_ONBOARDING_AND_FOUNDER.md`, `13_KOVARI_CUBE.md`, `14-21_LINEAGES_*.md`
-- **Code:** `game/scripts/Domain/DialogueNode.cs`, `DialogueVoice.cs`, `DialogueText.cs`, `DialogueSpeakerId.cs`, `FireSpiritDialogueCatalog.cs`, `FounderNarrativeCatalog.cs`, `DecisionLedger.cs`, `DecisionRecord.cs`, `game/scripts/Ui/DialogueTextResolver.cs`, `WorldEventTextFormatter.cs`
+- **Code:** `game/scripts/Domain/DialogueNode.cs`, `DialogueVoice.cs`, `DialogueText.cs`, `DialogueSpeakerId.cs`, `FireSpiritDialogueCatalog.cs`, `FounderNarrativeCatalog.cs`, `DecisionLedger.cs`, `DecisionRecord.cs`, `game/scripts/Ui/DialogueTextResolver.cs`, `game/scripts/Prototypes/MacroDialogueFocus.cs`, `WorldEventTextFormatter.cs`
 - **Hard rule:** `narrative-lore` may not invent mechanics or bonuses. It proposes; the mechanical domain decides.
 
 ### Chronicle

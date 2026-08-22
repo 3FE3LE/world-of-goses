@@ -16,6 +16,36 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La cámara se inclina hacia el que habla
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1982 pruebas superadas
+
+Con el diálogo fuera del mundo, lo que pone las palabras sobre el personaje es la cámara: al
+abrirse una conversación la vista **se acerca al que habla** y al cerrarse devuelve
+exactamente el zoom que tomó prestado. Verificado en captura: la llama del espíritu se queda
+clavada en el mismo punto de la pantalla mientras el mundo crece a su alrededor, que es lo
+que hace un zoom por pivote y no un desplazamiento.
+
+**Reutiliza el mecanismo que ya existía**, el empuje por pasos discretos de la entrada a un
+edificio, y respeta la regla que este juego lleva en todo lo demás: nada interpola. Media
+cadencia no es un paso — hay prueba de eso —, y el movimiento son seis saltos a la cadencia
+del proyecto. La inclinación es **un paso de zoom entero**, la misma unidad que mueve una
+muesca de la rueda, no un buceo hasta el máximo: una conversación se lee, no se entra.
+
+**Presta y devuelve.** El zoom al que vuelve es el que tenía el jugador, no un valor por
+defecto, así que quien estaba mirando de cerca sigue de cerca al terminar. Y quien ya estaba
+en el tope no se mueve en absoluto: no hay adónde inclinarse, así que no se presta nada.
+
+**Se pide una vez por conversación, no una por línea.** La noche autoral tiene seis compases;
+pedir la cámara en cada uno bombearía la vista dentro y fuera de cada frase, así que un
+préstamo ya concedido ignora la siguiente petición.
+
+**Y los dos empujes no coexisten nunca.** Escriben la misma transformación, así que entrar a
+un edificio devuelve la cámara de golpe antes de tomarla — de golpe y no por pasos, porque
+los pasos de la entrada empiezan en ese mismo fotograma. Un `sed` descuidado había metido esa
+cancelación en los siete sitios que limpian el hover; compilaba, y habría devuelto la cámara
+cada vez que el ratón salía de un edificio.
+
 ## Lo que respondiste, por fin leído
 
 **2026-08-22** · narrativa, persistencia, presentación · esquema **44 → 45** · 1975 pruebas superadas

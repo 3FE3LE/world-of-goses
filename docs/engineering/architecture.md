@@ -758,7 +758,10 @@ left and right click share it, so the two buttons cannot drift to different
 targets for the same pixel),
 `CitizenJourneyPresenter` (founder state + per-citizen journey dictionary +
 `StreetNavigationServerPlanner`), `MacroCameraController` (zoom + free/follow
-mode + lateral/depth anchor + pan + transition timing + building-entry push),
+mode + lateral/depth anchor + pan + transition timing + building-entry push +
+the dialogue lean, `MacroDialogueFocus`: one whole zoom step toward whoever is
+talking, in discrete cadence steps, giving back the zoom it borrowed — never a
+glide, and never at the same time as a building entry, which cancels it),
 and `PlacementPresenter` (placement-mode state: the active flag, the chosen
 kind, the projected lot and cell boxes, and the hovered / selected lot). The
 placement clickable rects deliberately stay in `MacroHitRects`, the one

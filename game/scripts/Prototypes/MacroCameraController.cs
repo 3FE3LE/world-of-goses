@@ -260,6 +260,14 @@ internal sealed class MacroCameraController
         set => _buildingEntryAccumulator = value;
     }
 
+
+    /// <summary>
+    /// The camera's lean toward whoever is talking. Lives on the camera rather
+    /// than in the night that happens to be the first conversation, so any later
+    /// dialogue borrows it the same way.
+    /// </summary>
+    public MacroDialogueFocus DialogueFocus { get; } =
+        new(MacroViewConstants.DialogueFocusSteps, PixelMotion.CadenceSeconds);
     /// <summary>Test surface for the view's <c>CameraLateralForVisualRegression</c>.</summary>
     public float CameraLateralForVisualRegression => _freeCameraLateral;
 
