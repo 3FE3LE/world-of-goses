@@ -919,3 +919,38 @@ fields of the node, resolved by whoever renders it. They are not a hand-maintain
 ids: that is what the first night does today, with one id in the set and a second render
 path that draws a speech tail without consulting it — which presents narration *about* the
 spirit as the spirit narrating itself.
+
+## DEC-0040 — What you can build, and what you can do with what you built
+
+**Accepted** 2026-08-22 · city, presentation
+
+> **The construction surface answers one question — *what can I build?* A building
+> that already exists answers a different one, on its own surface — *what can I do
+> with this?* Phases, upgrades and every later improvement belong to the second.**
+
+**A thing that exists is not an option to make it.** The Founding Site already
+obeys half of this: `_authorizeButton.Visible = !hasHome`, so the site stops being
+offered once it stands. Its *modules* do not — Bedroll, Cache and Canopy are the
+shelter's own phases and they are chosen from the construction panel, which is the
+menu of things the city does not have yet. That is the shape this decision
+forbids, and forbids generally rather than for the shelter: whatever evolves after
+it is built evolves on its own surface.
+
+**The split is by question, not by widget.** Construction holds candidates,
+prices and the act of starting one. A building holds its state, its stock, its
+workers, and the phases or upgrades still open to it. A surface that lists an
+existing building among things to build is answering the wrong question, and the
+player pays for it twice: the menu grows with things they already own, and the
+building they are looking at cannot tell them what it could become.
+
+**The responsibility outlives its shell.** `BuildingDetailView` was retired in
+issue #20 and replaced by the contextual `BuildingInspector`; `ui-patterns.md` and
+`architecture.md` §10 both record that. This decision is about the *responsibility*
+and not the shell: whatever surface a building speaks through — inspector, panel,
+zoomed view — it is the one that owns upgrades. Retiring a shell must never be
+read as retiring the question it answered.
+
+**Why it is written before the surfaces are rebuilt.** The alternative is
+designing an upgrade control inside the construction panel because that is where
+the module buttons happen to live today, and moving it later. A pattern decided
+after the components are placed is a pattern nobody follows.

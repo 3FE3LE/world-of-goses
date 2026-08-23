@@ -206,7 +206,7 @@ touched — regardless of which domain owns the feature.
 - **Primary agent:** `presentation-experience`
 - **Required skills:** `presentation-experience`, `city-simulation`
 - **Conditional skills:** `citizens-rpg`, `technical-foundation`
-- **Canonical docs:** `docs/engineering/architecture.md` §10 "Spatial grammar" (BuildingDetailView retirement), `docs/presentation/ui-patterns.md` §5
+- **Canonical docs:** `docs/engineering/architecture.md` §10 "Spatial grammar" (BuildingDetailView retirement), `docs/presentation/ui-patterns.md` §5, `docs/history/decisions.md` DEC-0040 (construction asks what can be built; a building that exists owns its own upgrades)
 - **Code:** `game/scripts/Application/BuildingDetailSnapshot.cs`, `game/scripts/BuildingInspector.cs` (the contextual inspector that replaced the fullscreen `BuildingDetailView` in #20), `game/scripts/Ui/ContextInspector.cs`, `AssignmentPanel.cs`, `ProductionPanel.cs`, `ResourceInventoryPanel.cs`
 - **Hard rule:** the inspector is a contextual overlay over the macro; it must not replace the macro with a fullscreen top-level scene. Reuse the canonical `BuildingDetailSnapshot`; do not fork it into a second read model.
 
