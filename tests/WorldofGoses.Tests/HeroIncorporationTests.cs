@@ -35,21 +35,27 @@ public class HeroIncorporationTests
             world.TryIncorporateHero(world.Hero!.Id).Outcome);
     }
 
+    /// <summary>
+    /// Walking is availability, not identity. This test asserted the exact opposite
+    /// until DEC-0037: dispatch refused any member without <c>RoleId.Hero</c>, so the
+    /// founder could leave from birth and everyone else needed a grant first. A citizen
+    /// who is whole, uncommitted and stable sets out, hero or not — and incorporation
+    /// stays available for what it means rather than for what it used to unlock.
+    /// </summary>
     [Fact]
-    public void StartExpedition_RequiresEveryMemberToBeAnIncorporatedHero()
+    public void StartExpedition_AcceptsAnAvailableCitizenWhoWasNeverIncorporated()
     {
         CityWorld world = TestHelpers.NewProductionWorld();
         var citizenId = new CitizenId(4);
         world.Resources.DepositToCityInventory(ResourceType.Wood, 1);
+        Assert.False(world.GetCitizen(citizenId)!.IsHero);
 
-        ExpeditionStartResult rejected = world.StartExpedition(
-            ExpeditionRequest.Reconnaissance(citizenId));
-        Assert.Equal(ExpeditionStartOutcome.MemberNotHero, rejected.Outcome);
-
-        Assert.True(world.TryIncorporateHero(citizenId).IsSuccess);
         ExpeditionStartResult accepted = world.StartExpedition(
             ExpeditionRequest.Reconnaissance(citizenId));
-        Assert.True(accepted.IsSuccess);
+
+        Assert.True(accepted.IsSuccess, accepted.Outcome.ToString());
+        Assert.True(world.IsCitizenOnActiveExpedition(citizenId));
+        Assert.False(world.GetCitizen(citizenId)!.IsHero);
     }
 
     [Fact]
@@ -66,23 +72,29 @@ public class HeroIncorporationTests
         Assert.Equal(founder.Id, restored.Hero!.Id);
     }
 
+    /// <summary>
+    /// What a save owes about an expedition member is that the person exists — not that
+    /// somebody granted them a role. This asserted the exact opposite until DEC-0038,
+    /// and it pinned the leftover in the one layer where a leftover is not cosmetic:
+    /// dispatch already accepted an available citizen who was never incorporated, so the
+    /// first such journey would have written a save that refuses to load.
+    /// </summary>
     [Fact]
-    public void Validate_RejectsExpeditionMemberWithoutHeroRole()
+    public void Validate_AcceptsExpeditionMemberWhoWasNeverIncorporated()
     {
         CityWorld world = TestHelpers.NewProductionWorld();
         var citizenId = new CitizenId(4);
         world.Resources.DepositToCityInventory(ResourceType.Wood, 1);
-        Assert.True(world.TryIncorporateHero(citizenId).IsSuccess);
         Assert.True(world.StartExpedition(
             ExpeditionRequest.Reconnaissance(citizenId)).IsSuccess);
+        Assert.False(world.GetCitizen(citizenId)!.IsHero);
         WorldSave save = WorldPersistence.Capture(world);
-        save.Citizens.Single(c => c.Id == citizenId.Value).Roles.RemoveAll(
-            role => role.Id == RoleId.Hero.Value);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => WorldPersistence.Validate(save));
+        WorldPersistence.Validate(save);
+        CityWorld restored = WorldPersistence.FromSave(save);
 
-        Assert.Contains("not an incorporated hero", error.Message);
+        Assert.True(restored.IsCitizenOnActiveExpedition(citizenId));
+        Assert.False(restored.GetCitizen(citizenId)!.IsHero);
     }
 
     [Fact]

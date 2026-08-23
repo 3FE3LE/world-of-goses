@@ -111,7 +111,7 @@ public sealed class SpiritTrailVerticalTests
 
         Assert.True(result.IsSuccess, result.Outcome.ToString());
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
-        Assert.Equal(ExpeditionSupplyRequirement.None, expedition.SupplyRequirement);
+        Assert.Equal(ExpeditionProvisions.None, expedition.Provisions);
         Assert.Equal(ExpeditionReward.Discovery, expedition.Reward);
         Assert.Null(expedition.ReservationId);
         Assert.Empty(world.Resources.Reservations);
@@ -235,9 +235,17 @@ public sealed class SpiritTrailVerticalTests
         AdvanceUntil(world, () => world.GetCombatSessionSnapshot(expeditionId) is not null);
         Assert.True(world.SetCombatAutoSkillsEnabled(expeditionId, false));
         Assert.True(world.TryActivateMemberSkill(expeditionId, 0));
-        AdvanceUntil(world, () => world.GetCombatSessionSnapshot(expeditionId)!.Log.Any(entry =>
-            entry.Kind == CombatLogKind.TechniqueResolved
-            && entry.ActorId == $"citizen.{world.Hero!.Id.Value}"));
+        // Stops if the session goes away instead of dereferencing null: a fight that ends
+        // before the awaited entry arrives is a real failure and has to read like one.
+        AdvanceUntil(world, () => world.GetCombatSessionSnapshot(expeditionId) is null
+            || world.GetCombatSessionSnapshot(expeditionId)!.Log.Any(entry =>
+                entry.Kind == CombatLogKind.TechniqueResolved
+                && entry.ActorId == $"citizen.{world.Hero!.Id.Value}"));
+        CombatSessionSnapshot? afterActivation = world.GetCombatSessionSnapshot(expeditionId);
+        Assert.True(
+            afterActivation is not null,
+            "the fight ended before the activated skill resolved, so there is no cooldown "
+                + "left to round-trip.");
         CombatSessionSnapshot beforeCooldownLoad = world.GetCombatSessionSnapshot(expeditionId)!;
         Assert.Contains(beforeCooldownLoad.MemberSkills, skill => skill.Remaining > 0);
         world = RoundTrip(world);

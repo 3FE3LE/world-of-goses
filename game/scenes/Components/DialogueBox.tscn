@@ -1,0 +1,80 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Ui/DialogueBox.cs" id="1_dialogue"]
+
+[node name="DialogueBox" type="PanelContainer"]
+visible = false
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_right = 280.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"OverlayPanel"
+script = ExtResource("1_dialogue")
+
+[node name="Content" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Layout" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitFrame" type="PanelContainer" parent="Content/Layout"]
+custom_minimum_size = Vector2(128, 128)
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+theme_type_variation = &"HudInset"
+
+[node name="Portrait" type="TextureRect" parent="Content/Layout/PortraitFrame"]
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Pending" type="Label" parent="Content/Layout/PortraitFrame"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HudCaption"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Text" type="VBoxContainer" parent="Content/Layout"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="SpeakerName" type="Label" parent="Content/Layout/Text"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"DialogSpeakerName"
+
+[node name="Body" type="RichTextLabel" parent="Content/Layout/Text"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_type_variation = &"DialogBody"
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+
+[node name="Hint" type="Label" parent="Content/Layout/Text"]
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"BodySmall"
+horizontal_alignment = 2

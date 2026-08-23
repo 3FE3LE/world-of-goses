@@ -3,15 +3,12 @@ namespace WorldofGoses.Domain;
 public readonly record struct ResourceExpeditionDefinition(
     ResourceOpportunityKind Kind,
     int DurationTicks,
-    ExpeditionSupplyRequirement SupplyRequirement,
     ExpeditionReward Reward,
     int SetbackReturn,
     int PartialReturn,
     int FullReturn,
     string DisplayName)
 {
-    public ResourceType? SupplyResource => SupplyRequirement.Resource;
-    public int SupplyAmount => SupplyRequirement.Amount;
     public ResourceType? RewardResource => Reward.Resource;
     public ExpeditionRewardKind RewardKind => Reward.Kind;
 

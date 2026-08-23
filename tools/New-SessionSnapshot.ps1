@@ -56,7 +56,11 @@ param(
     [ValidateSet("Fast", "Full")]
     [string]$Mode = "Fast",
 
-    [string]$GodotPath = "C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe",
+    # No default on purpose: -Mode Fast never launches the engine, and a
+    # snapshot that died at parameter binding because the editor moved would
+    # break the SessionStart hook. tools/Get-GodotPath.ps1 resolves it at the
+    # two places that actually need a binary.
+    [string]$GodotPath,
 
     [string]$OutputDirectory,
 
@@ -211,9 +215,14 @@ if ($Mode -eq "Full") {
         # check is only worth having if it is the same one CI runs; two
         # subtly different checks are how a green pipeline ships a game that
         # cannot start.
-        $run = Invoke-Capture "pwsh" @(
-            "-NoProfile", "-File", (Join-Path $repoRoot "tools\Test-GodotBoot.ps1"),
-            "-GodotPath", $GodotPath)
+        # -GodotPath is forwarded only when the caller pinned one. Passing an
+        # empty value would bind a switchless parameter to nothing; letting
+        # Test-GodotBoot.ps1 resolve its own binary is the same code path CI
+        # takes, which is the point of delegating here at all.
+        $bootArguments = @(
+            "-NoProfile", "-File", (Join-Path $repoRoot "tools/Test-GodotBoot.ps1"))
+        if ($GodotPath) { $bootArguments += @("-GodotPath", $GodotPath) }
+        $run = Invoke-Capture "pwsh" $bootArguments
         $summary = $run.Output.Trim() -replace "\s*\r?\n\s*", " | "
         if ($run.ExitCode -eq 0) { "OK — $summary" } else { $summary }
     } "could not run the headless boot"
@@ -246,7 +255,7 @@ if ($Mode -eq "Full") {
     }
     else {
         $captureLines = Invoke-Probe "capture" {
-            if (-not (Test-Path -LiteralPath $GodotPath)) { throw "Godot not found at $GodotPath" }
+            $GodotPath = & (Join-Path $repoRoot "tools/Get-GodotPath.ps1") -GodotPath $GodotPath
             $stagingDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "wog-session-$Date"
             & (Join-Path $repoRoot "tools\Capture-VisualMatrix.ps1") `
                 -GodotPath $GodotPath `

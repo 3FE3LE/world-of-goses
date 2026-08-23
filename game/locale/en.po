@@ -692,7 +692,7 @@ msgid "ui.construction.contributors"
 msgstr "Contributors: {0}/{1}"
 
 msgid "ui.construction.material"
-msgstr "Deposit: {0} {1} now · Total: {2} {1} · Available: {3}"
+msgstr "{0}/{3} {1} now · {2} in total"
 
 msgid "ui.construction.choose_lot"
 msgstr "Choose a three-column frontage for {0}"
@@ -743,22 +743,13 @@ msgid "ui.expedition.schedule_with_team"
 msgstr "{0} ({1}) departed {2}. Estimated return {3}."
 
 msgid "ui.expedition.team_hint"
-msgstr "Pick 1-2 incorporated heroes for the team, then dispatch."
+msgstr "Pick 1-2 available citizens for the team, then dispatch."
 
 msgid "ui.expedition.team_member_hint"
 msgstr "Add to the expedition team."
 
 msgid "ui.expedition.team_member_interrupts_work"
 msgstr "Add to the expedition team. Their current work order will be suspended until they return."
-
-msgid "ui.expedition.incorporate_hero_action"
-msgstr "Incorporate {0} as a hero"
-
-msgid "ui.expedition.incorporate_hero_hint"
-msgstr "Recognise this citizen as an active hero so they can join expeditions."
-
-msgid "ui.expedition.incorporation_failed"
-msgstr "Could not incorporate hero: {0}"
 
 msgid "ui.expedition.phase.outbound"
 msgstr "Outbound"
@@ -794,7 +785,7 @@ msgid "ui.expedition.posture_hint"
 msgstr "Choose the standing order the team follows if the encounter goes badly."
 
 msgid "ui.expedition.roster_empty"
-msgstr "Everyone incorporated is already in the squad."
+msgstr "Everyone available is already in the squad."
 
 msgid "ui.expedition.team_label"
 msgstr "Team"
@@ -824,7 +815,28 @@ msgid "ui.expedition.return_capacity_missing"
 msgstr "Make room in the Cache for at least the minimum return."
 
 msgid "ui.expedition.objective_summary"
-msgstr "Sent for {0} {1}. Costs {2} {3}, and can carry {4} home."
+msgstr "Sent for {0} {1}, and can carry {2} home."
+
+msgid "ui.expedition.objective_summary_distant"
+msgstr "Sent for {0} {1}, and can carry {2} home. The source is {3} m out: nothing closer in holds it."
+
+msgid "ui.expedition.policies_label"
+msgstr "Policies"
+
+msgid "ui.expedition.explore"
+msgstr "Explore"
+
+msgid "ui.expedition.objective_story"
+msgstr "The trail"
+
+msgid "ui.expedition.supply_shouldered"
+msgstr "They shoulder up to {0} rations of what the store can spare."
+
+msgid "ui.expedition.amount_at_ceiling"
+msgstr "As much as one journey can bring home. More needs more room in the store."
+
+msgid "ui.expedition.no_known_source"
+msgstr "The city knows nowhere that holds this. Walking further is how it finds one."
 
 msgid "ui.expedition.spirit_trail_summary"
 msgstr "No provisions needed. Follows the spirit trail to its objective."
@@ -1118,6 +1130,9 @@ msgstr "{0} joined the city"
 msgid "event.food_ration_shortfall"
 msgstr "Food ran short: {0} residents went unfed"
 
+msgid "event.expedition_ration_shortfall"
+msgstr "{0} had no food for the day: {1} rations short"
+
 msgid "event.expedition_encounter_resolved"
 msgstr "{0} encounter: {1}"
 
@@ -1321,6 +1336,12 @@ msgstr "Hero profile"
 
 msgid "ui.hero_profile.no_hero"
 msgstr "No hero has been created yet."
+
+msgid "ui.hero_profile.decisions"
+msgstr "What you answered"
+
+msgid "ui.hero_profile.decision_line"
+msgstr "{0} — {1}"
 
 msgid "ui.hero_profile.role"
 msgstr "Role: Hero"
@@ -2081,6 +2102,12 @@ msgstr "Build a Farm."
 msgid "Not enough materials to authorise a Farm."
 msgstr "Not enough materials to authorise a Farm."
 
+msgid "The city already has a Town Hall."
+msgstr "The city already has a Town Hall."
+
+msgid "Build the Basic Shelter first to unlock the Town Hall."
+msgstr "Build the Basic Shelter first to unlock the Town Hall."
+
 msgid "Build the Basic Shelter first to unlock the Quarry."
 msgstr "Build the Basic Shelter first to unlock the Quarry."
 
@@ -2297,11 +2324,14 @@ msgstr "Gather {0}"
 msgid "ui.gather.gathered_resource"
 msgstr "Gathered {0} {1}."
 
-msgid "ui.gather.founder_unavailable"
-msgstr "The founder is not available to gather."
+msgid "ui.gather.worker_unavailable"
+msgstr "Whoever you picked is not available to gather."
 
 msgid "ui.gather.storage_full"
 msgstr "Carried cargo or Shelter storage is full. Make room before gathering."
+
+msgid "ui.gather.citizen_unavailable"
+msgstr "That person is not on the map right now, so nobody can be sent."
 
 msgid "ui.gather.axe_required"
 msgstr "A primitive axe stored in the Shelter is required to cut this tree."
@@ -2340,7 +2370,7 @@ msgid "ui.construction.campfire_requirements"
 msgstr "Campfire — {0}"
 
 msgid "ui.construction.material_full"
-msgstr "{0} {1} (available: {2})"
+msgstr "{0}/{2} {1}"
 
 msgid "Cultivation Site"
 msgstr "Cultivation Site"
@@ -2408,8 +2438,8 @@ msgstr "The first plot was sown. Harvest in three days."
 msgid "ui.cultivation.harvest_notice"
 msgstr "Harvest collected: +{0} Food."
 
-msgid "ui.cultivation.founder_unavailable"
-msgstr "The founder must be available to tend this plot."
+msgid "ui.cultivation.worker_unavailable"
+msgstr "Whoever you picked is not available to tend this plot."
 
 msgid "ui.cultivation.action_unavailable"
 msgstr "This crop action is not available."
@@ -2654,6 +2684,12 @@ msgstr "Whip"
 # runtime, so a recipe change cannot leave the night describing a
 # world that no longer exists. Each main-dialogue node has one body
 # variant per lineage; the route never branches.
+
+msgid "dialogue.portrait.pending"
+msgstr "no portrait yet"
+
+msgid "dialogue.speaker.fire_spirit"
+msgstr "Fire spirit"
 
 msgid "firstnight.strip.follow"
 msgstr "Continue"
@@ -3157,3 +3193,84 @@ msgstr "Quit game"
 
 msgid "ui.pause.quit_tooltip"
 msgstr "Save and close the game. The city keeps running while you are away."
+
+msgid "ui.expedition_summary.road"
+msgstr "The road"
+
+msgid "ui.expedition_summary.party"
+msgstr "Who came back"
+
+msgid "ui.expedition_summary.close"
+msgstr "Close"
+
+msgid "ui.expedition_summary.objective_met"
+msgstr "Home with what it went for."
+
+msgid "ui.expedition_summary.came_home_short"
+msgstr "Home with less than it went for: what comes back is what was picked up."
+
+msgid "ui.expedition_summary.turned_on_supplies"
+msgstr "Turned back: the food would not have lasted the walk home."
+
+msgid "ui.expedition_summary.came_home"
+msgstr "Home."
+
+msgid "ui.expedition_summary.haul"
+msgstr "{0} of {1}"
+
+msgid "ui.expedition_summary.walked"
+msgstr "{0} m walked"
+
+msgid "ui.expedition_summary.estimated"
+msgstr "Projected at dispatch: {0}"
+
+msgid "ui.expedition_summary.moved_by"
+msgstr "{0}: {1}"
+
+msgid "ui.expedition_summary.final"
+msgstr "Actually took: {0} ({1})"
+
+msgid "ui.expedition_summary.event.encounter"
+msgstr "Encounter"
+
+msgid "ui.expedition_summary.event.forced_march"
+msgstr "Forced march"
+
+msgid "ui.expedition_summary.event.clear_road"
+msgstr "Clear road"
+
+msgid "ui.expedition_summary.member_wounded"
+msgstr "{0} — wounded, {1}% health"
+
+msgid "ui.expedition_summary.member_unhurt"
+msgstr "{0} — unhurt, {1}% health"
+
+msgid "ui.expedition_summary.event.search"
+msgstr "Searching for it"
+
+msgid "ui.expedition.also_out"
+msgstr "Out now: {0}"
+
+msgid "event.citizen_met_on_the_road"
+msgstr "{0} saw the fire from {1} m out and walked in"
+
+msgid "event.prospect_moved_on"
+msgstr "{0} moved on"
+
+msgid "ui.citizens.let_them_move_on"
+msgstr "Let them move on"
+
+msgid "ui.citizens.let_them_move_on_tooltip"
+msgstr "Say no. They walk on, and the camp is free to meet someone else."
+
+msgid "ui.citizens.pick_hint"
+msgstr "Click to choose. Shift+click to add to the choice."
+
+msgid "ui.selection.party_count"
+msgstr "{0} people chosen"
+
+msgid "ui.citizens.prospect_waiting"
+msgstr "{0} is waiting for an answer."
+
+msgid "ui.citizens.nobody_waiting"
+msgstr "Nobody is waiting for an answer."

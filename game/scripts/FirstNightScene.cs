@@ -11,7 +11,7 @@ namespace WorldofGoses;
 /// <summary>
 /// Presentation host for the authored first night
 /// (<c>docs/systems/first-night.md</c>). Owns the
-/// non-modal <see cref="FirstNightSpeechBubble"/> and the
+/// non-modal <see cref="Ui.DialogueBox"/> and the
 /// <see cref="FireSpiritVisual"/>, both rendered at
 /// <see cref="OverlayLayers.WorldDialogue"/> so they remain above the
 /// day/night tint while every HUD surface and modal can occlude them.
@@ -27,7 +27,7 @@ namespace WorldofGoses;
 /// <para>
 /// The scene resolves body text via <see cref="UiText.Get"/> so the
 /// player reads the night in their active locale. The localisation
-/// happens here — not in <see cref="FirstNightSpeechBubble"/>
+/// happens here — not in <see cref="Ui.DialogueBox"/>
 /// itself — so the balloon stays a pure layout primitive and tests
 /// for it stay Godot-free.
 /// </para>
@@ -59,9 +59,16 @@ public partial class FirstNightScene : Node
     /// </summary>
     [Export] public NodePath ModalHostPath { get; set; } = "../GameUiShell/ScreenContent/ModalHost";
 
+    /// <summary>
+    /// The authored dialogue surface. A sibling of the HUD panels rather than a
+    /// child of this node, so its anchors resolve against the screen and it
+    /// outlives the night that happens to be using it first.
+    /// </summary>
+    [Export] public NodePath DialogueBoxPath { get; set; } = "../GameUiShell/ScreenContent/DialogueBox";
+
     private CityWorldController? _controller;
     private MacroStreetLiveView? _macroView;
-    private FirstNightSpeechBubble _bubble = null!;
+    private DialogueBox? _box;
     private FireSpiritVisual _spirit = null!;
     private FirstNightEmbers _embers = null!;
 
@@ -104,9 +111,22 @@ public partial class FirstNightScene : Node
         _spirit = new FireSpiritVisual { ZIndex = OverlayLayers.WorldDialogue };
         AddChild(_spirit);
 
-        _bubble = new FirstNightSpeechBubble();
-        AddChild(_bubble);
-        _bubble.Confirmed += OnStripFollowPressed;
+        // The dialogue surface is authored in the scene tree, not built here.
+        // The balloon it replaces was constructed in C# and then positioned by
+        // hand every time the projection moved; a box the layout owns cannot
+        // drift, and any later conversation gets the same surface without the
+        // night lending it out (DEC-0039).
+        _box = GetNodeOrNull<DialogueBox>(DialogueBoxPath);
+        if (_box is null)
+        {
+            GD.PushWarning(
+                $"FirstNightScene could not resolve DialogueBox at {DialogueBoxPath}; " +
+                "the night will run without its voice.");
+        }
+        else
+        {
+            _box.Confirmed += OnStripFollowPressed;
+        }
 
         _embers = new FirstNightEmbers { ZIndex = OverlayLayers.WorldDialogue };
         AddChild(_embers);
@@ -153,7 +173,7 @@ public partial class FirstNightScene : Node
     /// <para>
     /// Visual flicker and animation stay where they were: the
     /// <see cref="FireSpiritVisual"/> owns its 12 Hz flicker inside its
-    /// own <c>_Process</c>, and the <see cref="FirstNightSpeechBubble"/>
+    /// own <c>_Process</c>, and the <see cref="Ui.DialogueBox"/>
     /// is layout-only. Nothing at this scene layer needs a per-frame
     /// tick for world anchors anymore, so <c>_Process</c> is gone.</para>
     /// </summary>
@@ -162,40 +182,6 @@ public partial class FirstNightScene : Node
     /// Where the spirit currently belongs: beside the founder until the
     /// campfire exists, over the flame afterwards.
     /// </summary>
-    /// <summary>
-    /// What the spirit is asking for at a build stage, with the quantities
-    /// read from <see cref="FoundingSiteRules.InputsFor"/> at display time so
-    /// a recipe change can never leave the tutorial lying to the player.
-    /// </summary>
-    private static string DescribeModuleDirective(FirstNightStage stage)
-    {
-        FoundingSiteModule module = FirstNightRules.ModuleFor(stage);
-        var parts = new System.Collections.Generic.List<string>();
-        foreach (RecipeInput input in FoundingSiteRules.InputsFor(module))
-        {
-            parts.Add(UiText.Format(
-                "firstnight.directive.amount",
-                input.Amount,
-                ResourceTypeLocalizer.Label(input.Resource)));
-        }
-
-        string needed = parts.Count switch
-        {
-            0 => string.Empty,
-            1 => parts[0],
-            _ => UiText.Format(
-                "firstnight.directive.join",
-                string.Join(", ", parts.GetRange(0, parts.Count - 1)),
-                parts[^1]),
-        };
-
-        return UiText.Format(
-            module == FoundingSiteModule.Campfire
-                ? "firstnight.directive.campfire"
-                : "firstnight.directive.bedroll",
-            needed);
-    }
-
     private Vector2 SpiritAnchor()
     {
         FirstNightStage? stage = _controller?.GetFirstNightStage();
@@ -308,7 +294,8 @@ public partial class FirstNightScene : Node
         if (_controller is null) return;
         if (!IsWorldVisible)
         {
-            _bubble.Vanish();
+            _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
             _spirit.Vanish();
             _embers.Vanish();
             return;
@@ -325,7 +312,8 @@ public partial class FirstNightScene : Node
         bool isActive = _controller.IsFirstNightActive();
         if (stage is null || !isActive)
         {
-            _bubble.Vanish();
+            _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
             _spirit.Vanish();
 
             // The night may be over but the embers still sit on the
@@ -348,43 +336,42 @@ public partial class FirstNightScene : Node
         // flame instead.
         _embers.Vanish();
 
-        // Resolve the body text from the catalogue; the catalogue
-        // returns null for stages that wait on a module, which is
-        // exactly when the balloon should hide — the player is being
-        // asked to build something, not to read.
+        // One beat, one path. The catalogue answers for every stage: the authored
+        // line where there is one, and the build directive where the player is
+        // being asked to make something instead of to read. The directive used to
+        // be composed here and handed over through a second call that passed no
+        // attribution, so it always drew a speech tail — narration presented as
+        // the spirit narrating itself.
         LineageId lineage = _controller.GetHeroLineageId() ?? LineageId.Ardhen;
         FirstNightStage activeStage = stage.Value;
-        IDialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage);
-        if (node is null && FirstNightRules.WaitsForModule(activeStage))
+        DialogueNode? node = FireSpiritDialogueCatalog.NodeFor(activeStage, lineage)
+            ?? FireSpiritDialogueCatalog.DirectiveNodeFor(activeStage);
+        if (node is null)
         {
-            // The two build stages have no authored line on purpose: they wait
-            // for the player to make something. Left at that, the spirit fell
-            // silent after two sentences and the "organic tutorial" never
-            // taught anything. The balloon now carries a directive instead —
-            // derived from the real recipe, never a hand-written quantity,
-            // per DEC-0014 §4.
-            _bubble.Speak(DescribeModuleDirective(activeStage), string.Empty);
-            _bubble.FollowSpeaker(SpiritAnchor());
+            _box?.Vanish();
+            _macroView?.ReleaseDialogueSpeaker();
         }
-        else if (node is null)
+        else if (_box is not null)
         {
-            _bubble.Vanish();
-        }
-        else
-        {
+            // No confirm affordance while a module is pending: the way forward is
+            // building the thing, not clicking the box.
+            bool waiting = FirstNightRules.WaitsForModule(activeStage);
             bool isSleeping = activeStage == FirstNightStage.Sleeping;
-            _bubble.Speak(
-                UiText.Get(node.BodyKey),
-                UiText.Get(isSleeping
-                    ? WorldofGoses.Domain.Tr.FirstNight.SleepButton
-                    : WorldofGoses.Domain.Tr.FirstNight.FollowButton),
-                // Attribution comes from the node, not from whether the spirit
-                // happens to be on screen: five of the six authored bodies are
-                // narration about the spirit, and a balloon with a tail
-                // presented them as the spirit narrating itself.
-                hasSpeaker: node.SpeakerId == FireSpiritDialogueCatalog.FireSpiritSpeakerId
-                    && FirstNightRules.SpiritIsPresent(activeStage));
-            _bubble.FollowSpeaker(SpiritAnchor());
+            _box.Speak(
+                node.Body,
+                waiting
+                    ? string.Empty
+                    : UiText.Get(isSleeping
+                        ? WorldofGoses.Domain.Tr.FirstNight.SleepButton
+                        : WorldofGoses.Domain.Tr.FirstNight.FollowButton),
+                node.Voice,
+                DialogueSpeakerNames.DisplayName(node.Speaker));
+            // The camera leans in once per conversation, not once per line: the
+            // box moved out of the world with DEC-0039, so what points at the
+            // speaker now is the view itself. Asking per beat would pump the
+            // zoom in and out of every sentence, which is why Begin ignores a
+            // camera it already holds.
+            _macroView?.FocusDialogueSpeaker(SpiritAnchor());
         }
 
         // Spirit visual: present only between Manifested and Sleeping

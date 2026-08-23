@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 using WorldofGoses.Domain;
@@ -972,6 +973,29 @@ public partial class MacroStreetLiveView : Node2D
             "Open the citizens roster");
     }
 
+    /// <summary>
+    /// Reflects whether this button's panel is the one open, without changing
+    /// what the button is.
+    /// </summary>
+    /// <remarks>
+    /// The icon and the label used to swap to a close glyph and "Close" while the
+    /// panel was open. Two things were wrong with that, and only one of them was
+    /// the one reported. The reported one: the label is what sets the button's
+    /// width — <c>PerButtonWidth</c> is a minimum and "Cerrar" does not fit in it
+    /// while "Obra" does — so the dock grew about two pixels and every button
+    /// shifted a pixel sideways the moment a panel opened. The icons were never
+    /// the cause: every Pixelarticon in the set is 24x24 on the same viewBox, so
+    /// that cell was already constant.
+    ///
+    /// <para>
+    /// The other one, which measurement contradicted: the swap was suspected of
+    /// advertising an interaction that did not exist. It does exist — a real
+    /// pointer click on the button closes the panel, verified in a capture — so
+    /// the state still has to read, and it reads through
+    /// <c>HudButtonSelected</c>, which changes the stylebox and not the size.
+    /// Putting the affordance back is a copy decision, not a bug fix.
+    /// </para>
+    /// </remarks>
     private void UpdateModalNavigationButton(
         IconButton button,
         Control content,
@@ -980,10 +1004,9 @@ public partial class MacroStreetLiveView : Node2D
         string normalTooltip)
     {
         bool selected = _modalHost.IsOpen && _modalHost.Content == content;
-        button.SetIconAndLabel(
-            selected ? IconPaths.Close : normalIcon,
-            UiText.Get(selected ? "Close" : normalLabel));
+        button.SetIconAndLabel(normalIcon, UiText.Get(normalLabel));
         button.ThemeTypeVariation = selected ? "HudButtonSelected" : "HudButton";
+        // The tooltip may change freely: it is not laid out.
         button.TooltipText = UiText.Get(selected ? "Close" : normalTooltip);
     }
 
@@ -991,7 +1014,11 @@ public partial class MacroStreetLiveView : Node2D
     {
         if (_modalHost.IsOpen && _modalHost.Content == _constructionPanel)
         {
-            _constructionMenuButton.SetIconAndLabel(IconPaths.Close, UiText.Get("Close"));
+            // Same rule as the other nav buttons: the state changes the stylebox,
+            // never the size. Swapping in "Close" here made this button wider than
+            // PerButtonWidth and shifted the whole dock sideways.
+            _constructionMenuButton.SetIconAndLabel(
+                IconPaths.Building, UiText.Get("ui.nav.build_short"));
             _constructionMenuButton.ThemeTypeVariation = "HudButtonSelected";
             _constructionMenuButton.TooltipText = UiText.Get("Close the construction menu (work continues).");
         }
@@ -1339,7 +1366,11 @@ public partial class MacroStreetLiveView : Node2D
         {
             if (_renderer.CitizenStates.ContainsKey(selectedCitizenId.Value))
             {
-                SelectCitizen(selectedCitizenId);
+                // Renders, never writes. This used to call the picking path, which picks
+                // *only* that person — so every world tick quietly collapsed a party of
+                // three back to its first member, and the capture showed one citizen
+                // walking out of a pair that had both been chosen.
+                ShowPartySelection();
                 return;
             }
             ClearSelection();
@@ -1365,20 +1396,82 @@ public partial class MacroStreetLiveView : Node2D
     /// </summary>
     private void SelectCitizen(CitizenId citizenId)
     {
-        if (!_renderer.CitizenStates.TryGetValue(citizenId.Value, out CityMacroSnapshot.CitizenItem? citizen))
+        if (!_renderer.CitizenStates.ContainsKey(citizenId.Value))
         {
             ClearSelection();
             return;
         }
-        _interaction.SelectedCitizenId = citizenId;
-        _interaction.SelectedTree = null;
-        _interaction.SelectedBuildingId = null;
-        Texture2D? icon = ResourceLoader.Load<Texture2D>(IconPaths.User);
-        _contextInspector.ShowSelection(icon, citizen.Name, FormatCitizenSelectionDetail(citizen));
+        // One idea of "who is chosen", wherever the player chose them. The roster panel
+        // has always written this through SelectCitizenForObservation; a click on the map
+        // did not, so the two disagreed and an order could only ever read one of them.
+        _controller.SelectCitizenForObservation(citizenId);
+        ShowPartySelection();
     }
 
     internal static string FormatCitizenSelectionDetail(CityMacroSnapshot.CitizenItem citizen) =>
         MacroSelectionTextBuilder.FormatCitizenSelectionDetail(citizen);
+
+    /// <summary>
+    /// Adds the clicked citizen to the party, or takes them out of it, and then says who
+    /// is in it. The single-click path stays exactly what it was: this is the shifted
+    /// gesture, and it writes to the same one persistent choice the roster panel writes,
+    /// so the two surfaces cannot disagree about who was picked.
+    /// </summary>
+    private void ToggleCitizenInParty(CitizenId citizenId)
+    {
+        if (!_renderer.CitizenStates.ContainsKey(citizenId.Value))
+        {
+            ClearSelection();
+            return;
+        }
+        _controller.ToggleCitizenSelection(citizenId);
+        ShowPartySelection();
+    }
+
+    /// <summary>
+    /// Renders the party into the same corner panel a single pick uses. One person keeps
+    /// their own summary â name and what they are doing â because a party of one is not a
+    /// party; more than one gets the count and the names, which is the only place the
+    /// player can read back a selection they cannot see all of at once.
+    /// </summary>
+    private void ShowPartySelection()
+    {
+        IReadOnlyList<CitizenId> party = _controller.SelectedCitizenIds;
+        _interaction.SelectedTree = null;
+        _interaction.SelectedBuildingId = null;
+        _interaction.SelectedCitizenId = party.Count > 0 ? party[0] : null;
+        if (party.Count == 1)
+        {
+            if (_renderer.CitizenStates.TryGetValue(party[0].Value, out CityMacroSnapshot.CitizenItem? only))
+            {
+                _contextInspector.ShowSelection(
+                    ResourceLoader.Load<Texture2D>(IconPaths.User),
+                    only.Name,
+                    FormatCitizenSelectionDetail(only));
+            }
+            QueueRedraw();
+            return;
+        }
+        var names = new List<string>(party.Count);
+        foreach (CitizenId member in party)
+        {
+            if (_renderer.CitizenStates.TryGetValue(member.Value, out CityMacroSnapshot.CitizenItem? item))
+            {
+                names.Add(item.Name);
+            }
+        }
+        _contextInspector.ShowSelection(
+            ResourceLoader.Load<Texture2D>(IconPaths.User),
+            UiText.Format("ui.selection.party_count", party.Count),
+            JoinNames(names));
+        QueueRedraw();
+    }
+
+    /// <summary>
+    /// The party's names as one line. Separator only â the count is its own string, so
+    /// this stays free of grammar that would have to be translated per language.
+    /// </summary>
+    internal static string JoinNames(IReadOnlyList<string> names) => string.Join(", ", names);
 
     /// <summary>
     /// Translates raw domain values into the strings the view layer formats
@@ -1593,6 +1686,7 @@ public partial class MacroStreetLiveView : Node2D
         if (Visible)
         {
             AdvanceBuildingEntry(delta);
+            AdvanceDialogueFocus(delta);
             if (!_interaction.VisualStatusCitizenId.HasValue)
             {
                 // The world owns the pointer whenever the cursor sits over
@@ -1792,7 +1886,10 @@ public partial class MacroStreetLiveView : Node2D
                 GetViewport().SetInputAsHandled();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click:
-                TryClick(ToLocal(click.Position));
+                // Shift is the additive gesture: it adds the person under the pointer to
+                // the party instead of replacing it, which is how "pick these three, then
+                // tell them what to do" starts.
+                TryClick(ToLocal(click.Position), click.ShiftPressed);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rightClick:
                 TryRightClick(ToLocal(rightClick.Position));
@@ -1947,7 +2044,7 @@ public partial class MacroStreetLiveView : Node2D
     /// immediately acting — right click is reserved for actions (gather,
     /// entering a building) — see <see cref="TryRightClick"/>.
     /// </summary>
-    private void TryClick(Vector2 clickPosition)
+    private void TryClick(Vector2 clickPosition, bool additive = false)
     {
         // A click that reaches this method never landed ON the gather
         // menu itself (its own Stop mouse filter would have consumed it
@@ -1966,19 +2063,23 @@ public partial class MacroStreetLiveView : Node2D
             if (nearest is PlacementLotBox selected) SelectPlacementLot(selected);
             return;
         }
+        LogHitForVisualRegression(additive ? "shift-left" : "left", clickPosition);
         switch (_interaction.HitTest(clickPosition, _hitRects))
         {
             case { Kind: MacroHitKind.Tree } hit:
                 SelectTree(hit.Tree);
                 return;
             case { Kind: MacroHitKind.Citizen } hit:
-                SelectCitizen(hit.Citizen);
+                if (additive) ToggleCitizenInParty(hit.Citizen);
+                else SelectCitizen(hit.Citizen);
                 return;
             case { Kind: MacroHitKind.Building } hit:
                 SelectBuildingPlot(hit.BuildingId);
                 return;
         }
-        // Clicked empty ground: nothing selected any more.
+        // Clicked empty ground: nothing selected any more. The party itself survives â
+        // it is the persistent answer to "who acts", and the roster panel can set it
+        // without the map being involved at all, so a click on grass must not undo it.
         ClearSelection();
     }
 
@@ -1993,6 +2094,7 @@ public partial class MacroStreetLiveView : Node2D
     private void TryRightClick(Vector2 clickPosition)
     {
         if (_placement.PlacementActive) return;
+        LogHitForVisualRegression("right", clickPosition);
         switch (_interaction.HitTest(clickPosition, _hitRects))
         {
             case { Kind: MacroHitKind.Tree } hit:
@@ -2015,6 +2117,27 @@ public partial class MacroStreetLiveView : Node2D
         }
         if (_actionMenu.Visible) _actionMenu.Hide();
         if (_cultivationActionMenu.Visible) _cultivationActionMenu.Hide();
+    }
+
+    /// <summary>
+    /// What a synthesised click actually landed on. A12: harness-gated, and it exists
+    /// because "the capture shows nothing happened" has two very different causes — the
+    /// click missed, or it hit and the game refused — and a screenshot cannot tell them
+    /// apart.
+    /// </summary>
+    private void LogHitForVisualRegression(string button, Vector2 clickPosition)
+    {
+        if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
+        MacroInteractionController.MacroHit hit =
+            _interaction.HitTest(clickPosition, _hitRects);
+        string what = hit.Kind switch
+        {
+            MacroHitKind.Tree => $"tree forest={hit.Tree.ForestId} unit={hit.Tree.UnitId}",
+            MacroHitKind.Citizen => $"citizen={hit.Citizen.Value}",
+            MacroHitKind.Building => $"building={hit.BuildingId}",
+            _ => "nothing",
+        };
+        GD.Print($"[ClickTargets] {button} click at {clickPosition} hit {what}.");
     }
 
     private void SelectTree(TreeBox tree)
@@ -2114,7 +2237,7 @@ public partial class MacroStreetLiveView : Node2D
         bool canAct = founderAvailable
             && state is (CultivationPlotState.Prepared or CultivationPlotState.Ready);
         string tooltip = !founderAvailable
-            ? UiText.Get("ui.cultivation.founder_unavailable")
+            ? UiText.Get("ui.cultivation.worker_unavailable")
             : state switch
         {
             CultivationPlotState.Prepared => _controller.GetFoodStock()
@@ -2147,8 +2270,8 @@ public partial class MacroStreetLiveView : Node2D
         CultivationSiteSnapshot? site = _controller.GetCultivationSiteSnapshot(new BuildingId(siteId));
         if (site is null) return;
         CultivationActionResult result = site.State == CultivationPlotState.Prepared
-            ? _controller.TrySowCultivationSite(site.Id)
-            : _controller.TryHarvestCultivationSite(site.Id);
+            ? _controller.TrySowCultivationSite(site.Id, _controller.ObservedCitizenId)
+            : _controller.TryHarvestCultivationSite(site.Id, _controller.ObservedCitizenId);
         if (result.IsSuccess)
         {
             Notifier.Show(result.FoodDelta < 0
@@ -2160,8 +2283,8 @@ public partial class MacroStreetLiveView : Node2D
         {
             string key = result.Outcome switch
             {
-                CultivationActionOutcome.FounderUnavailable =>
-                    "ui.cultivation.founder_unavailable",
+                CultivationActionOutcome.WorkerUnavailable =>
+                    "ui.cultivation.worker_unavailable",
                 CultivationActionOutcome.MissingFood =>
                     "ui.cultivation.missing_seed_food",
                 _ => "ui.cultivation.action_unavailable",
@@ -2181,6 +2304,39 @@ public partial class MacroStreetLiveView : Node2D
     }
 
     /// <summary>
+    /// Leans the camera toward whoever is talking, at a screen position the
+    /// caller already has (the night publishes the spirit's through
+    /// <see cref="WorldDialogueAnchors"/>).
+    /// </summary>
+    /// <remarks>
+    /// Refused while a building entry is pending: the two pushes write the same
+    /// transform, and letting both own it in one frame is how a camera ends up
+    /// somewhere neither asked for. The building entry wins because it is the
+    /// player's direct action.
+    /// </remarks>
+    public void FocusDialogueSpeaker(Vector2 speakerScreenPosition)
+    {
+        if (_camera.PendingBuildingEntry is not null) return;
+        _camera.DialogueFocus.Begin(
+            ToLocal(speakerScreenPosition),
+            _camera.ZoomLevel,
+            Mathf.Min(MaxZoom, _camera.ZoomLevel + MacroViewConstants.DialogueFocusZoomIncrease));
+    }
+
+    /// <summary>
+    /// Gives the camera back to the zoom the conversation borrowed it from,
+    /// retracing the same pivot.
+    /// </summary>
+    public void ReleaseDialogueSpeaker() => _camera.DialogueFocus.Release();
+
+    private void AdvanceDialogueFocus(double delta)
+    {
+        if (!_camera.DialogueFocus.TryStep((float)delta, out float zoom)) return;
+        ZoomTowardPivot(zoom, _camera.DialogueFocus.PivotLocal);
+        NotifyWorldDialogueAnchorsChanged();
+    }
+
+    /// <summary>
     /// Camera push toward the clicked building, in a handful of DISCRETE
     /// zoom steps (see <see cref="AdvanceBuildingEntry"/>) applied to this
     /// node's own Scale/Position — i.e. on the MAP, not on
@@ -2191,6 +2347,14 @@ public partial class MacroStreetLiveView : Node2D
     private void BeginBuildingEntry(BuildingId buildingId, Vector2 pivotLocal)
     {
         if (_camera.PendingBuildingEntry is not null) return;
+        // Hand the camera back before the entry takes it: the two pushes write
+        // the same transform, and letting both own it in one frame is how a
+        // camera ends up somewhere neither asked for. Instant rather than
+        // stepped, because the entry's own steps are about to start.
+        if (_camera.DialogueFocus.TryCancel(out float borrowedZoom))
+        {
+            ZoomTowardPivot(borrowedZoom, _camera.DialogueFocus.PivotLocal);
+        }
         ClearWorldStatusHover();
         _camera.PendingBuildingEntry = buildingId;
         _camera.BuildingEntryPivotLocal = pivotLocal;
@@ -2443,19 +2607,31 @@ public partial class MacroStreetLiveView : Node2D
             unavailableReason);
     }
 
+    /// <summary>
+    /// Whether this order travels through the general journey system rather than the
+    /// founder's own machinery: it does when the player has picked somebody who is not
+    /// the founder. With nothing picked the founder goes, which is what a city of one
+    /// wants and is a convenience rather than a privilege (DEC-0037).
+    /// </summary>
+    internal static bool OrderBelongsToAnotherCitizen(
+        CitizenId? selectedCitizenId,
+        CitizenId? founderId) =>
+        selectedCitizenId.HasValue
+        && (!founderId.HasValue || selectedCitizenId.Value != founderId.Value);
+
+    /// <summary>
+    /// One target, everybody who was picked. The order goes out person by person and each
+    /// answer is that person's own: one walks, another is refused for want of an axe, a
+    /// third is already committed elsewhere. Nothing is decided for the party as a whole,
+    /// because there is no such thing as the party's stamina or the party's tool.
+    /// </summary>
     private void OnGatherRequested(int forestId, int unitId, Vector2 _)
     {
-        // A faulty mouse can emit two presses within the same frame. The first
-        // request owns the route; accepting the duplicate would restart that
-        // route and can make the founder appear never to arrive.
-        if (IsDuplicateGatherRequest(_journeys.PendingGather, forestId, unitId)) return;
-        NaturalResourceGatherResult availability =
-            _controller.GetNaturalResourceGatherAvailability(forestId, unitId);
-        if (!availability.CanGather)
-        {
-            Notifier.ShowError(DescribeGatherBlocker(availability.Outcome));
-            return;
-        }
+        // The persistent choice, which survives the roster panel opening and closing and
+        // falls back to the founder when nobody was ever picked. The macro selection is
+        // cleared by clicking anything else, so an order that read it could only work in
+        // the one instant between picking a person and picking their target.
+        IReadOnlyList<CitizenId> party = _controller.SelectedCitizenIds;
         TreeBox? target = null;
         foreach (TreeBox tree in _renderer.Trees)
         {
@@ -2468,15 +2644,141 @@ public partial class MacroStreetLiveView : Node2D
             Notifier.ShowError(UiText.Get("This tree no longer has wood available."));
             return;
         }
+
+        var refusals = new List<(string Name, string Reason)>();
+        foreach (CitizenId actor in party)
+        {
+            if (TrySendOneToGather(actor, target.Value, forestId, unitId) is not string refusal)
+            {
+                continue;
+            }
+            refusals.Add((NameOf(actor), refusal));
+        }
+        if (DescribeGatherRefusals(refusals, party.Count) is string message)
+        {
+            Notifier.ShowError(message);
+        }
+    }
+
+    /// <summary>
+    /// Sends one person, and answers with why not when they do not go. Returns
+    /// <c>null</c> both when the order was accepted and when it was a duplicate press:
+    /// a duplicate is not a refusal and must not be reported as one.
+    /// </summary>
+    private string? TrySendOneToGather(
+        CitizenId actor,
+        TreeBox target,
+        int forestId,
+        int unitId)
+    {
+        bool throughJourneySystem =
+            OrderBelongsToAnotherCitizen(actor, _controller.GetHeroId());
+        CitizenJourney? journey = throughJourneySystem
+            && _journeys.Journeys.TryGetValue(actor.Value, out CitizenJourney? found)
+                ? found
+                : null;
+
+        // A faulty mouse can emit two presses within the same frame. The first
+        // request owns the route; accepting the duplicate would restart that
+        // route and can make the walker appear never to arrive. Each walker has
+        // their own pending order, so the duplicate is checked against theirs.
+        (int ForestId, int UnitId)? pending =
+            throughJourneySystem ? journey?.PendingGather : _journeys.PendingGather;
+        if (IsDuplicateGatherRequest(pending, forestId, unitId)) return null;
+
+        // Availability is asked about whoever is going. Asking about the founder while
+        // sending somebody else is how a refusal ends up describing the wrong person.
+        NaturalResourceGatherResult availability =
+            _controller.GetNaturalResourceGatherAvailability(
+                forestId,
+                unitId,
+                throughJourneySystem ? actor : null);
+        if (!availability.CanGather)
+        {
+            return DescribeGatherBlocker(availability.Outcome);
+        }
+        if (throughJourneySystem)
+        {
+            if (journey is null)
+            {
+                // Nobody to walk. The selected citizen has no journey mounted, which
+                // means the macro is not drawing them at all; ordering work for a
+                // sprite that does not exist would start a task nobody could see.
+                return UiText.Get("ui.gather.citizen_unavailable");
+            }
+            SendCitizenToGather(journey, target, forestId, unitId);
+            return null;
+        }
         EnsureHeroCarrierReadyToMove();
         _journeys.PendingReturnHome = false;
         _journeys.PendingAssignment = null;
         _journeys.PendingGather = (forestId, unitId);
-        _journeys.Route = PlanCitizenRoute(_journeys.HeroStreet, _journeys.HeroLateral, target.Value.Street, target.Value.LateralOffset);
+        _journeys.Route = PlanCitizenRoute(_journeys.HeroStreet, _journeys.HeroLateral, target.Street, target.LateralOffset);
         _journeys.RouteIndex = 0;
         // Gathering is not a work assignment, so the domain holds no journey to
         // pace this against. Keep the plain cadence gait.
         AnchorHeroRoutePacing(null, null);
+        return null;
+    }
+
+    /// <summary>
+    /// What to tell the player about the people who did not go. One person picked keeps
+    /// exactly the message they always got — the blocker, on its own — because naming
+    /// somebody the player never had to choose reads like a bug. More than one picked and
+    /// every refusal carries its name, since "needs an axe" is useless when three people
+    /// were sent and only one of them lacks it.
+    /// </summary>
+    internal static string? DescribeGatherRefusals(
+        IReadOnlyList<(string Name, string Reason)> refusals,
+        int partySize)
+    {
+        if (refusals.Count == 0) return null;
+        if (partySize <= 1) return refusals[0].Reason;
+        var lines = new List<string>(refusals.Count);
+        foreach ((string name, string reason) in refusals) lines.Add($"{name}: {reason}");
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// The citizen's name as the map knows it, or their id when the map does not know them
+    /// at all — a refusal with a number in it is still better than one that names nobody.
+    /// </summary>
+    private string NameOf(CitizenId citizenId) =>
+        _renderer.CitizenStates.TryGetValue(citizenId.Value, out CityMacroSnapshot.CitizenItem? citizen)
+            ? citizen.Name
+            : citizenId.Value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Sends one citizen who is not the founder to work a tree, on their own route and
+    /// with their own sprite. The founder's equivalent is the tail of
+    /// <see cref="OnGatherRequested"/>; that the two read alike is the point, and
+    /// collapsing them into one is what unwinding the second walker system will do.
+    /// </summary>
+    private void SendCitizenToGather(
+        CitizenJourney journey,
+        TreeBox target,
+        int forestId,
+        int unitId)
+    {
+        journey.Carrier.CancelMotion();
+        journey.Destination = null;
+        journey.ReturningHome = false;
+        journey.IsAmbient = false;
+        journey.PendingGather = (forestId, unitId);
+        journey.Route = PlanCitizenRoute(
+            journey.Street,
+            journey.Lateral,
+            target.Street,
+            target.LateralOffset);
+        journey.RouteIndex = 0;
+        journey.Walking = false;
+        // Gathering is not a work assignment, so the domain holds no journey window to
+        // pace against — the same reason the founder's route keeps the plain cadence.
+        journey.PacingStartTick = null;
+        journey.PacingDurationTicks = null;
+        journey.TotalSteps = 0;
+        journey.StepsApplied = 0;
+        ShowJourneyCarrier(journey, Vector2.Up);
     }
 
     internal static bool IsDuplicateGatherRequest(
@@ -2692,12 +2994,28 @@ public partial class MacroStreetLiveView : Node2D
     private const int GatherOrderAmount = 2;
 
     /// <summary>
+    /// The sprite that draws this citizen, wherever their state happens to live: the
+    /// founder's carrier hangs off the presenter and everybody else's off their journey.
+    /// That split is why this two-line lookup was copied inline at each call site that
+    /// needed it, and it is the same second-system duplication issue #90 unwinds.
+    /// </summary>
+    private CitizenSpriteCarrier? CarrierFor(CitizenId citizenId)
+    {
+        if (_journeys.HeroCarrier?.Id == citizenId) return _journeys.HeroCarrier;
+        return _journeys.Journeys.TryGetValue(citizenId.Value, out CitizenJourney? journey)
+            ? journey.Carrier
+            : null;
+    }
+
+    /// <summary>
     /// Shows what the ground gave up, once the work is done. Driven by the world's own
     /// resolution rather than by the tick the sprite arrived on.
     /// </summary>
-    private void OnGatheringResolved(int patchId, int unitId, int amount)
+    private void OnGatheringResolved(int citizenId, int patchId, int unitId, int amount)
     {
-        _journeys.HeroCarrier?.Idle(Vector2.Up);
+        // The carrier that worked, not the founder's. The signal names the citizen now
+        // precisely so a second gatherer stops idling somebody else's sprite.
+        CarrierFor(new CitizenId(citizenId))?.Idle(Vector2.Up);
         if (amount <= 0)
         {
             Notifier.ShowError(UiText.Get("ui.gather.storage_full"));
@@ -2733,7 +3051,7 @@ public partial class MacroStreetLiveView : Node2D
             GatheringStartOutcome.StorageFull => "ui.gather.storage_full",
             GatheringStartOutcome.MissingTool => "ui.gather.axe_required",
             GatheringStartOutcome.CitizenCommitted or GatheringStartOutcome.CitizenUnavailable =>
-                "ui.gather.founder_unavailable",
+                "ui.gather.worker_unavailable",
             _ => "ui.gather.action_unavailable",
         });
 
@@ -2806,8 +3124,8 @@ public partial class MacroStreetLiveView : Node2D
     private static string DescribeGatherBlocker(NaturalResourceGatherOutcome outcome) =>
         UiText.Get(outcome switch
         {
-            NaturalResourceGatherOutcome.HeroUnavailable =>
-                "ui.gather.founder_unavailable",
+            NaturalResourceGatherOutcome.WorkerUnavailable =>
+                "ui.gather.worker_unavailable",
             NaturalResourceGatherOutcome.StorageFull =>
                 "ui.gather.storage_full",
             NaturalResourceGatherOutcome.MissingRequiredTool =>
@@ -3083,16 +3401,7 @@ public partial class MacroStreetLiveView : Node2D
         _renderer.SetGroundBiomeForLineage(hero.Lineage);
         if (!_journeys.HeroPositionInitialized)
         {
-            _journeys.HeroStreet = FoundingLayout.InitialParcelRow
-                * ParcelGrid.ConstructionRowsPerParcel
-                + FoundingLayout.FounderRowWithinParcel;
-            float totalFrontageColumns =
-                _worldParcelColumns * ParcelGrid.FrontageColumnsPerParcel;
-            float frontageCenter = FoundingLayout.InitialParcelColumn
-                * ParcelGrid.FrontageColumnsPerParcel
-                + FoundingLayout.FounderFrontageColumnWithinParcel
-                + 0.5f;
-            _journeys.HeroLateral = (frontageCenter - totalFrontageColumns * 0.5f) * TileUnitPx;
+            (_journeys.HeroStreet, _journeys.HeroLateral) = FoundingSiteOrigin();
             _journeys.DepthAnchor = _journeys.HeroStreet;
             _journeys.HeroPositionInitialized = true;
         }
@@ -3276,6 +3585,23 @@ public partial class MacroStreetLiveView : Node2D
 
     /// <summary>
     /// Mirror of <see cref="ShouldHideHeroInsideShelter"/> for non-founder
+
+    /// <summary>
+    /// Whether a citizen the domain reports as being at home has to be left out on the
+    /// road anyway.
+    /// </summary>
+    /// <remarks>
+    /// Working a tree does not move <see cref="CitizenLocation"/>, so without this the
+    /// reconcile stops the journey it planned one snapshot earlier and the order looks
+    /// like it never happened. The pending order covers the walk out; the domain task
+    /// covers the work itself, which is the stretch where the sprite stands at the tree
+    /// and swings. The founder's own rule has carried the same escape all along, through
+    /// <c>ShouldHideHeroInsideShelter</c>'s gathering flag.
+    /// </remarks>
+    internal static bool ShouldKeepGathererOnTheRoad(
+        bool hasPendingGatherOrder,
+        bool hasActiveGatheringTask) =>
+        hasPendingGatherOrder || hasActiveGatheringTask;
     /// citizens at home. The founder gets the same hiding rule via the
     /// dedicated founder-carrier path; this helper exists so every
     /// regular citizen (Resting / OffDuty / etc.) is hidden from the
@@ -3285,7 +3611,9 @@ public partial class MacroStreetLiveView : Node2D
     /// soon as the player closed the detail view, while the detail
     /// view itself kept showing the same citizens inside.
     /// </summary>
-    internal static bool ShouldHideCitizenAtHome(CitizenLocation location, CitizenRoutineActivity activity) =>
+    internal static bool ShouldHideCitizenAtHome(
+        CitizenLocation location,
+        CitizenRoutineActivity activity) =>
         location == CitizenLocation.AtHome
         && !CanWander(activity)
         && activity != CitizenRoutineActivity.Recovering;
@@ -3389,6 +3717,18 @@ public partial class MacroStreetLiveView : Node2D
 
         if (citizen.Location == CitizenLocation.AtHome)
         {
+            // Working a tree does not move the domain location, so somebody out on the
+            // road reads as "at home" the whole time. Stopping their journey here is
+            // what would make the order look like it never happened: the route gets
+            // planned and the next snapshot throws it away. The founder's own rule has
+            // carried this same escape all along, through ShouldHideHeroInsideShelter.
+            if (ShouldKeepGathererOnTheRoad(
+                journey.PendingGather is not null,
+                _controller.GatheringTaskFor(citizen.Id) is not null))
+            {
+                ShowJourneyCarrier(journey, Vector2.Up);
+                return;
+            }
             if (CanWander(citizen.Activity))
             {
                 if (journey.Route is null
@@ -3466,8 +3806,15 @@ public partial class MacroStreetLiveView : Node2D
             || (citizen.Location == CitizenLocation.InTransit && citizen.IsReturningHome)
                 ? assignmentPlot
                 : homePlot;
-        int street = origin is { } plot ? WorkplaceEntranceStreet(plot.Street) : 0;
-        float lateral = origin?.LateralOffset ?? 0f;
+        // No building to start from means the camp, which is where the city is. The
+        // founder has always resolved that fallback — it is the site their fall reached —
+        // and nobody else did, so an early city put its neighbours on street 0: the far
+        // edge of the map, all of them on the same pixel, none of them clickable. Same
+        // origin for everybody now, each in their own place beside it.
+        (int Street, float Lateral) camp = FoundingSiteOrigin();
+        int street = origin is { } plot ? WorkplaceEntranceStreet(plot.Street) : camp.Street;
+        float lateral = origin?.LateralOffset
+            ?? camp.Lateral + AnchorCrowdOffsetPx(citizen.Id);
         CitizenSpriteCarrier carrier = CitizenSpriteBank.Instance.GetOrCreate(
             citizen.Id, citizen.Lineage, citizen.Gender, citizen.Appearance);
         var created = new CitizenJourney(_journeys, citizen.Id, carrier, street, lateral);
@@ -3792,7 +4139,31 @@ public partial class MacroStreetLiveView : Node2D
     {
         BuildingId? destination = journey.Destination;
         bool returningHome = journey.ReturningHome;
+        (int ForestId, int UnitId)? gather = journey.PendingGather;
+        journey.PendingGather = null;
         StopJourney(journey);
+        if (gather is { } order)
+        {
+            // Arrival hands over to the activity and stops there, the same division the
+            // founder's path keeps: displacement does not know what happens next, the
+            // world does. The order names this citizen, so the task is theirs and not
+            // the founder's however the view got here.
+            GatheringStartResult started = _controller.TryStartGathering(
+                order.ForestId,
+                order.UnitId,
+                GatherOrderAmount,
+                citizenId);
+            if (!started.IsSuccess)
+            {
+                journey.Carrier.Idle(Vector2.Down);
+                Notifier.ShowError(DescribeGatheringBlocker(started.Outcome));
+                return;
+            }
+            // The tree stands behind the road (deeper), so they swing away from the
+            // viewer for as long as the work lasts.
+            journey.Carrier.Slash(Vector2.Up);
+            return;
+        }
         // The domain recorded this arrival on the tick the route was paced to
         // end on. Nothing here can confirm, delay or deny it — only draw it.
         LogCitizenTravel("arrived", citizenId, destination, returningHome);
@@ -3927,6 +4298,48 @@ public partial class MacroStreetLiveView : Node2D
         journey.Carrier.CancelMotion();
     }
 
+
+    /// <summary>
+    /// A stable sideways place at a shared anchor, so two people standing in the same
+    /// doorway do not occupy the same pixel.
+    /// </summary>
+    /// <remarks>
+    /// Every citizen sent to an anchor used to take its exact lateral, so a city of two
+    /// drew one sprite on top of another and a click could only ever resolve to one of
+    /// them — the founder, who is added to the hit list first. Offsets step by
+    /// <see cref="RouteClearancePx"/>, which is already "half a body plus a margin" in
+    /// this view's own units rather than a number picked to look right, and they are
+    /// derived from the id so the same person always stands in the same spot: a capture
+    /// taken twice has to land on the same pixel. Slot zero is deliberately unused —
+    /// it belongs to the founder, whose carrier is still placed by the other walker
+    /// system and sits on the anchor itself.
+    /// </remarks>
+    /// <summary>
+    /// Where a city with no buildings yet begins: the founding site the founder's fall
+    /// reached, in this view's street and lateral units. One rule, both walkers — it used
+    /// to be written out inside the founder's own initialisation, which is why a citizen
+    /// with no home plot fell back to street 0 instead of to the camp everybody is at.
+    /// </summary>
+    private (int Street, float Lateral) FoundingSiteOrigin()
+    {
+        int street = FoundingLayout.InitialParcelRow
+            * ParcelGrid.ConstructionRowsPerParcel
+            + FoundingLayout.FounderRowWithinParcel;
+        float totalFrontageColumns =
+            _worldParcelColumns * ParcelGrid.FrontageColumnsPerParcel;
+        float frontageCenter = FoundingLayout.InitialParcelColumn
+            * ParcelGrid.FrontageColumnsPerParcel
+            + FoundingLayout.FounderFrontageColumnWithinParcel
+            + 0.5f;
+        return (street, (frontageCenter - totalFrontageColumns * 0.5f) * TileUnitPx);
+    }
+
+    internal static float AnchorCrowdOffsetPx(CitizenId citizenId)
+    {
+        int slot = (((citizenId.Value % 4) + 4) % 4) + 1;
+        float magnitude = (slot + 1) / 2 * RouteClearancePx;
+        return slot % 2 == 1 ? magnitude : -magnitude;
+    }
     private void SetJourneyPosition(
         CitizenJourney journey,
         PlotBox plot,
@@ -3937,7 +4350,7 @@ public partial class MacroStreetLiveView : Node2D
             ? anchors.Waiting
             : anchors.Entrance;
         journey.Street = anchor.Street;
-        journey.Lateral = anchor.Lateral;
+        journey.Lateral = anchor.Lateral + AnchorCrowdOffsetPx(journey.CitizenId);
         journey.DepthAnchor = journey.Street;
         journey.DepthTarget = null;
     }
@@ -4225,8 +4638,93 @@ public partial class MacroStreetLiveView : Node2D
         UpdateHeroVisual();
         UpdateCitizenJourneyVisuals();
         UpdateCitizenHitRects();
+        DrawSelectedCitizenMarks();
+    }
+    /// <summary>
+    /// A mark on the ground under every picked citizen. Without it a party is invisible:
+    /// the corner panel can name three people and the map still looks like a map of nobody
+    /// in particular.
+    /// </summary>
+    /// <remarks>
+    /// Asked per drawn carrier rather than by pulling the party list, for two reasons. This
+    /// runs every frame, so the list would be rebuilt sixty times a second; and the founder
+    /// an empty selection falls back to was never picked by anybody, so marking them would
+    /// claim a choice the player did not make.
+    /// </remarks>
+    private void DrawSelectedCitizenMarks()
+    {
+        if (_journeys.HeroCarrier is { } founder
+            && IsVisibleMacroCarrier(founder)
+            && _controller.IsCitizenSelected(founder.Id))
+        {
+            DrawSelectionMarkUnderFeet(founder);
+        }
+        foreach (CitizenJourney journey in _journeys.Journeys.Values)
+        {
+            if (!IsVisibleMacroCarrier(journey.Carrier)) continue;
+            if (!_controller.IsCitizenSelected(journey.CitizenId)) continue;
+            DrawSelectionMarkUnderFeet(journey.Carrier);
+        }
     }
 
+    /// <summary>
+    /// Two brackets opening upward around the feet, on integer pixels, each drawn twice: a
+    /// dark line one pixel down and right, then the bright line over it.
+    /// </summary>
+    /// <remarks>
+    /// Under the feet rather than around the body, and measured from the ground point the
+    /// projection produced rather than from the click rect. The first version framed the
+    /// hit rect, which is the sprite's whole 128 px frame scaled down — generous on purpose
+    /// so a small figure stays clickable — and the capture showed the consequence: a box
+    /// floating up and to the left of the person it was supposed to be marking. What the
+    /// player has to see is which figure is chosen, and the ground under them is exactly
+    /// where that reads without covering the art.
+    /// </remarks>
+    private void DrawSelectionMarkUnderFeet(CitizenSpriteCarrier carrier)
+    {
+        float scaleX = Mathf.Abs(carrier.Scale.X);
+        float scaleY = Mathf.Abs(carrier.Scale.Y);
+        float width = Mathf.Max(
+            SelectionMarkMinimumWidthPx,
+            Mathf.Floor(PresentationConstants.DetailedCitizenWidth * scaleX * SelectionMarkBodyShare));
+        float arm = Mathf.Max(SelectionMarkMinimumArmPx, Mathf.Floor(width * 0.34f));
+        float left = Mathf.Floor(carrier.Position.X - width * 0.5f);
+        float ground = Mathf.Floor(carrier.Position.Y + HeroFootOffsetMacroPx * scaleY);
+        foreach (Vector2 offset in SelectionMarkShadowThenLine)
+        {
+            Color color = offset == Vector2.Zero
+                ? MacroViewConstants.SelectedCitizenReticleColor
+                : MacroViewConstants.SelectedCitizenReticleShadowColor;
+            var at = new Vector2(left + offset.X, ground + offset.Y);
+            // Left bracket: along the ground, then up. Right bracket mirrors it.
+            DrawRect(new Rect2(at, new Vector2(arm, 1)), color);
+            DrawRect(new Rect2(at - new Vector2(0, arm - 1), new Vector2(1, arm)), color);
+            DrawRect(new Rect2(at + new Vector2(width - arm, 0), new Vector2(arm, 1)), color);
+            DrawRect(
+                new Rect2(at + new Vector2(width - 1, -(arm - 1)), new Vector2(1, arm)),
+                color);
+        }
+    }
+
+    /// <summary>How much of the sprite frame's width the mark spans. The frame is mostly
+    /// air: a little over a quarter of it is the body standing in the middle.</summary>
+    private const float SelectionMarkBodyShare = 0.28f;
+
+    /// <summary>Narrowest mark that still reads as two brackets, in pixels.</summary>
+    private const float SelectionMarkMinimumWidthPx = 8f;
+
+    /// <summary>Shortest bracket arm that still reads as a corner, in pixels.</summary>
+    private const float SelectionMarkMinimumArmPx = 3f;
+
+    /// <summary>
+    /// Draw passes for the mark, in order: the shadow one pixel down-right first, the
+    /// bright line on top of it at the mark's own origin.
+    /// </summary>
+    private static readonly Vector2[] SelectionMarkShadowThenLine =
+    {
+        new(1, 1),
+        Vector2.Zero,
+    };
     /// <summary>
     /// Vertical spacing between consecutive street bands in z. Leaves room for
     /// a citizen to land between two bands rather than tying with one.
@@ -4587,6 +5085,73 @@ public partial class MacroStreetLiveView : Node2D
         int steps,
         Color color) =>
         _renderer.DrawSteppedPlacementEdge(this, from, to, steps, color);
+
+    /// <summary>
+    /// Prints where each citizen can be clicked, in normalized window coordinates, one
+    /// frame after the world was seeded. A capture that has to aim at people cannot be
+    /// authored from the source: their position comes out of the projection, the crowd
+    /// spacing and whatever the camera is doing, and a coordinate guessed from a screenshot
+    /// is a coordinate that silently starts hitting the ground when any of the three moves.
+    /// </summary>
+    /// <remarks>
+    /// A12: <c>internal</c> and gated on the harness. Deferred by a timer because the hit
+    /// rects are rebuilt in <see cref="_Draw"/>; asking before the first draw would report
+    /// an empty list and read as "nobody is clickable".
+    /// </remarks>
+    internal void LogCitizenClickTargetsForVisualRegression()
+    {
+        if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
+        RefreshPlots();
+        QueueRedraw();
+        GetTree().CreateTimer(0.75).Timeout += PrintCitizenClickTargets;
+    }
+
+    private void PrintCitizenClickTargets()
+    {
+        if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        if (viewport.X <= 0 || viewport.Y <= 0) return;
+        // Everybody the city has, not only the ones with a rect. A citizen who cannot be
+        // clicked is the interesting case, and the pair of values that explains why —
+        // where the domain says they are and what they are doing — is the pair the hiding
+        // rule reads.
+        foreach ((int id, CityMacroSnapshot.CitizenItem citizen) in _renderer.CitizenStates)
+        {
+            GD.Print(
+                $"[ClickTargets] known citizen={id} name={citizen.Name} "
+                + $"location={citizen.Location} activity={citizen.Activity} "
+                + $"onExpedition={citizen.IsOnExpedition}");
+        }
+        // The targets, too. A gather order needs somebody to send and something to send
+        // them to, and "which sapling needs no axe" is not readable from a screenshot.
+        foreach ((Rect2 rect, MacroStreetRenderer.TreeBox tree) in _hitRects.TreeClickableRects)
+        {
+            Vector2 treeCentre = GetGlobalTransformWithCanvas() * rect.GetCenter();
+            GD.Print(
+                $"[ClickTargets] tree forest={tree.ForestId} unit={tree.UnitId} "
+                + $"resource={tree.ResourceType} reserve={tree.Reserve} "
+                + $"normalized={treeCentre.X / viewport.X:F3},{treeCentre.Y / viewport.Y:F3}");
+        }
+        if (_hitRects.CitizenClickableRects.Count == 0)
+        {
+            GD.Print("[ClickTargets] no citizen is clickable: nobody is drawn on the map.");
+            return;
+        }
+        foreach ((Rect2 rect, CitizenId citizenId) in _hitRects.CitizenClickableRects)
+        {
+            Vector2 screen = GetGlobalTransformWithCanvas() * rect.GetCenter();
+            // The street and lateral come along because they are what a wrong position is
+            // debugged from: a normalized point off the bottom edge says the frame is
+            // wrong, and only the street says which of the two walkers put it there.
+            string place = _journeys.Journeys.TryGetValue(citizenId.Value, out CitizenJourney? journey)
+                ? $"street={journey.Street} lateral={journey.Lateral:F1}"
+                : $"street={_journeys.HeroStreet} lateral={_journeys.HeroLateral:F1} (founder)";
+            GD.Print(
+                $"[ClickTargets] citizen={citizenId.Value} name={NameOf(citizenId)} "
+                + $"normalized={screen.X / viewport.X:F3},{screen.Y / viewport.Y:F3} "
+                + $"{place} selected={_controller.IsCitizenSelected(citizenId)}");
+        }
+    }
 
     /// <summary>
     /// Drives the gather flow the contextual menu drives, for a capture: the same

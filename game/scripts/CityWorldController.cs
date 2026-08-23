@@ -88,7 +88,11 @@ public partial class CityWorldController : Node
     /// finished and the ground could not give it up after all.
     /// </summary>
     [Signal]
-    public delegate void GatheringResolvedEventHandler(int patchId, int unitId, int amount);
+    public delegate void GatheringResolvedEventHandler(
+        int citizenId,
+        int patchId,
+        int unitId,
+        int amount);
 
     [Signal]
     public delegate void CultivationSiteStateChangedEventHandler(int siteId);
@@ -101,6 +105,15 @@ public partial class CityWorldController : Node
 
     [Signal]
     public delegate void ObservedCitizenChangedEventHandler(int citizenId);
+
+    /// <summary>
+    /// The picked party changed â somebody joined it or left it. Carries no payload on
+    /// purpose: there is one list and every listener reads it from
+    /// <see cref="SelectedCitizenIds"/>, so two surfaces cannot end up holding two
+    /// different ideas of who was chosen the way the map and the roster panel did.
+    /// </summary>
+    [Signal]
+    public delegate void SelectedCitizensChangedEventHandler();
 
     /// <summary>
     /// Fired after a successful auto-save. Carries the wall-clock
@@ -154,7 +167,7 @@ public partial class CityWorldController : Node
 
     private double _autoSaveTimer;
     private double _simulationTimer;
-    private CitizenId? _observedCitizenId;
+    private readonly CitizenSelection _selection = new();
     private int _lastObservedFirstNightStage = -1;
 
     public double SimulationTickIntervalSeconds { get; set; } = 1.0;
@@ -194,16 +207,43 @@ public partial class CityWorldController : Node
 
     public SpeedChoice CurrentSpeed => _speed;
 
+    /// <summary>
+    /// The primary pick: the one the camera follows, the one a profile opens on, and the
+    /// one an action only a single person can perform falls to. Falls back to the founder
+    /// when nobody was ever picked or the pick is no longer in the city â a convenience a
+    /// city of one is entitled to, not a privilege (DEC-0037).
+    /// </summary>
     public CitizenId? ObservedCitizenId
     {
         get
         {
-            CitizenId? selected = _observedCitizenId;
+            CitizenId? selected = _selection.Primary;
             if (selected.HasValue && _session.TryGetCitizenDisplayName(selected.Value, out _))
             {
                 return selected;
             }
             return _session.HeroId;
+        }
+    }
+
+    /// <summary>
+    /// Everybody the player has picked, in pick order, filtered to whoever the city still
+    /// has. An order fans out over this list; with nobody picked it is the founder alone,
+    /// which is what <see cref="ObservedCitizenId"/> already answered.
+    /// </summary>
+    public IReadOnlyList<CitizenId> SelectedCitizenIds
+    {
+        get
+        {
+            var present = new List<CitizenId>(_selection.Count);
+            foreach (CitizenId id in _selection.Members)
+            {
+                if (_session.TryGetCitizenDisplayName(id, out _)) present.Add(id);
+            }
+            if (present.Count > 0) return present;
+            return ObservedCitizenId is CitizenId fallback
+                ? new List<CitizenId> { fallback }
+                : present;
         }
     }
 
@@ -783,11 +823,37 @@ public partial class CityWorldController : Node
     public bool SelectCitizenForObservation(CitizenId citizenId)
     {
         if (!_session.TryGetCitizenDisplayName(citizenId, out _)) return false;
-        if (_observedCitizenId == citizenId) return true;
-        _observedCitizenId = citizenId;
+        if (!_selection.SelectOnly(citizenId)) return true;
         EmitSignal(SignalName.ObservedCitizenChanged, citizenId.Value);
+        EmitSignal(SignalName.SelectedCitizensChanged);
         return true;
     }
+
+    /// <summary>
+    /// Adds a citizen to the picked party, or takes them out of it. The additive gesture
+    /// behind "pick these three, then tell them what to do" â the pattern the four
+    /// vanguard slots already had inside the expedition panel and the city did not.
+    /// </summary>
+    /// <remarks>
+    /// Toggling off the last pick is refused by <see cref="CitizenSelection"/>: an empty
+    /// selection means "nobody was ever picked", which sends the founder, and a player
+    /// clearing their last pick did not ask for that.
+    /// </remarks>
+    public bool ToggleCitizenSelection(CitizenId citizenId)
+    {
+        if (!_session.TryGetCitizenDisplayName(citizenId, out _)) return false;
+        CitizenId? primaryBefore = _selection.Primary;
+        if (!_selection.Toggle(citizenId)) return true;
+        if (_selection.Primary is CitizenId primary && primary != primaryBefore)
+        {
+            EmitSignal(SignalName.ObservedCitizenChanged, primary.Value);
+        }
+        EmitSignal(SignalName.SelectedCitizensChanged);
+        return true;
+    }
+
+    /// <summary>Whether the citizen is one of the picked party.</summary>
+    public bool IsCitizenSelected(CitizenId citizenId) => _selection.Contains(citizenId);
 
     public bool NeedsOnboarding() =>
         _session.NeedsOnboarding || _onboardingCompletionPending;
@@ -842,6 +908,9 @@ public partial class CityWorldController : Node
     public ExpeditionRailSnapshot GetExpeditionRailSnapshot() =>
         _session.GetExpeditionRailSnapshot();
 
+    public ExpeditionSummarySnapshot? GetLatestExpeditionSummary() =>
+        _session.GetLatestExpeditionSummary();
+
     public ExpeditionLiveSnapshot? GetExpeditionLiveSnapshot(ExpeditionId expeditionId) =>
         _session.GetExpeditionLiveSnapshot(expeditionId);
 
@@ -895,6 +964,15 @@ public partial class CityWorldController : Node
 
     /// <summary>True when a Town Hall is awaiting an accepted prospect.</summary>
     public bool HasPendingProspect() => _session.HasPendingProspect;
+
+    public string? PendingProspectName() => _session.PendingProspectName;
+
+    public bool TryDeclinePendingProspect()
+    {
+        bool declined = _session.TryDeclinePendingProspect();
+        if (declined) EmitSignal(SignalName.CitizensChanged);
+        return declined;
+    }
 
     /// <summary>Read-only projection of one Cultivation Site's lifecycle.</summary>
     public CultivationSiteSnapshot? GetCultivationSiteSnapshot(BuildingId siteId) =>
@@ -975,28 +1053,34 @@ public partial class CityWorldController : Node
 
     public NaturalResourceGatherResult GetNaturalResourceGatherAvailability(
         int patchId,
-        int unitId) =>
-        _session.GetNaturalResourceGatherAvailability(patchId, unitId);
+        int unitId,
+        CitizenId? gatherer = null) =>
+        _session.GetNaturalResourceGatherAvailability(patchId, unitId, gatherer);
 
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int unitId,
-        int amount) =>
-        _session.TryGatherFromPatch(patchId, unitId, amount);
+        int amount,
+        CitizenId? gatherer = null) =>
+        _session.TryGatherFromPatch(patchId, unitId, amount, gatherer);
 
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount) =>
-        _session.TryStartGathering(patchId, unitId, amount);
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null) =>
+        _session.TryStartGathering(patchId, unitId, amount, gatherer);
 
     public GatheringTask? GatheringTaskFor(CitizenId citizenId) =>
         _session.GatheringTaskFor(citizenId);
 
     public ToolCraftResult TryCraftTool(ToolKind tool) => _session.TryCraftTool(tool);
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId) =>
-        _session.TrySowCultivationSite(siteId);
+    public CultivationActionResult TrySowCultivationSite(BuildingId siteId, CitizenId? worker = null) =>
+        _session.TrySowCultivationSite(siteId, worker);
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId) =>
-        _session.TryHarvestCultivationSite(siteId);
+    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId, CitizenId? worker = null) =>
+        _session.TryHarvestCultivationSite(siteId, worker);
 
     public AssignmentResult TryAssignCitizen(BuildingId buildingId, CitizenId citizenId) =>
         _session.TryAssignCitizen(buildingId, citizenId);
@@ -1212,6 +1296,21 @@ public partial class CityWorldController : Node
         return result;
     }
 
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture)
+    {
+        ExpeditionStartResult result = _session.StartExploration(
+            memberIds,
+            resource,
+            amount,
+            retreatPosture);
+        if (result.IsSuccess) SaveNow();
+        return result;
+    }
+
     public ExpeditionStartResult StartResourceExpedition(
         ResourceOpportunityId opportunityId,
         IReadOnlyList<CitizenId> memberIds,
@@ -1286,8 +1385,11 @@ public partial class CityWorldController : Node
         {
             return;
         }
+        // Whose gather this was. Without it the view had to assume the founder, which
+        // is exactly the assumption that made a second gatherer unrepresentable.
         EmitSignal(
             SignalName.GatheringResolved,
+            e.Task.CitizenId.Value,
             e.Task.PatchId,
             e.Task.UnitId,
             e.Result?.GatheredAmount ?? 0);

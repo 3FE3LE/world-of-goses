@@ -373,7 +373,9 @@ signal from the macro view's own state-change sites, so the night
 scene refreshes only when the projection actually moved. The
 `FirstNightScene._Process` method is gone: visual flicker and
 animation stay inside `FireSpiritVisual`'s own `_Process`, layout
-clamping stays inside `FirstNightSpeechBubble.FollowSpeaker`. The new
+clamping is gone with the balloon: `DEC-0039` moved dialogue into an
+anchored `DialogueBox` scene, so the layout places the surface and no
+code measures the HUD to make room for it. The new
 guards are:
 
 - `FirstNightScene_DoesNotUseDynamicDispatch` — `HasMethod` and
@@ -756,7 +758,10 @@ left and right click share it, so the two buttons cannot drift to different
 targets for the same pixel),
 `CitizenJourneyPresenter` (founder state + per-citizen journey dictionary +
 `StreetNavigationServerPlanner`), `MacroCameraController` (zoom + free/follow
-mode + lateral/depth anchor + pan + transition timing + building-entry push),
+mode + lateral/depth anchor + pan + transition timing + building-entry push +
+the dialogue lean, `MacroDialogueFocus`: one whole zoom step toward whoever is
+talking, in discrete cadence steps, giving back the zoom it borrowed — never a
+glide, and never at the same time as a building entry, which cancels it),
 and `PlacementPresenter` (placement-mode state: the active flag, the chosen
 kind, the projected lot and cell boxes, and the hovered / selected lot). The
 placement clickable rects deliberately stay in `MacroHitRects`, the one
@@ -914,8 +919,9 @@ Concretely:
   session is active so one world tick always means one combat step. The named
   `ExpeditionTiming` milestones drive the four-hour route: half-hour Encounter,
   post-combat Objective travel, physical objective arrival and visible Return.
-  `SupplyRequirement.None` and `ExpeditionReward.Discovery` keep this narrative
-  route outside the material reservation ledger.
+  `ExpeditionProvisions.None` and `ExpeditionReward.Discovery` keep this narrative
+  route outside the material reservation ledger: it carries no food and is never
+  turned back for it (DEC-0022, DEC-0034).
 
 Placeholder dimensions used by the prototype so that final art slots
 in without re-anchoring:

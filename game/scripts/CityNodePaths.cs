@@ -49,6 +49,8 @@ public static class CityNodePaths
     public static readonly NodePath PrimaryNavDock = "GameUiShell/ScreenContent/PrimaryNavDock";
     public static readonly NodePath PoliciesPanel = "GameUiShell/ScreenContent/PoliciesPanel";
     public static readonly NodePath CenterExpeditionPanel = "GameUiShell/ScreenContent/Center/ExpeditionPanel";
+    public static readonly NodePath CenterExpeditionSummaryPanel =
+        "GameUiShell/ScreenContent/Center/ExpeditionSummaryPanel";
     public static readonly NodePath BuildingInspector = "GameUiShell/ScreenContent/BuildingInspector";
     public static readonly NodePath ConstructionPanel = "GameUiShell/ScreenContent/Center/ConstructionPanel";
     public static readonly NodePath HeroProfileView = "GameUiShell/ScreenContent/HeroProfileView";

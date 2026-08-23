@@ -16,6 +16,1126 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Identificadores `.uid` para los scripts nuevos; la rama vuelve a `main`
+
+**2026-08-23** · presentación · esquema 45 (sin cambios) · sin medición (modo Fast)
+
+El editor generó al abrir los scripts nuevos —`CitizenSelection.cs` y `Prototypes/JourneyMotion.cs`— los archivos `.uid` que Godot 4.4 asigna a cada script para que las referencias en escenas y `.tres` sobrevivan a renombrados. Entran al repositorio junto con el refresco del estado de sesión, y la rama `expedition-jornada-rations` se funde con `main` para que las dos líneas de trabajo —los cinco commits del panel de construcción por un lado, y los cinco commits de expediciones y retirada por el otro— convivan en el mismo árbol.
+
+No cambia nada que el jugador haga, vea o decida: es sellado de cimientos.
+
+## La misma línea para los módulos del sitio fundacional
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+El segundo estado del panel de construcción —elegir el siguiente módulo del sitio
+fundacional— repetía el mismo defecto y de forma más literal: el coste de cada módulo se
+construía **dos veces**, una como tooltip del botón y otra como párrafo de varias líneas para
+la etiqueta de requisitos. Ahora cada módulo es una línea con su acción y su coste completo
+al lado, con una sola computación, y el párrafo se retiró junto con el código que lo generaba.
+
+**Y la captura encontró un fallo que el patrón introdujo.** Los dos estados comparten el
+contenedor de filas, así que al entrar en el de módulos las filas del otro estado seguían
+visibles mostrando **sólo su texto de detalle**: cuatro precios huérfanos flotando encima de
+las opciones reales, sin botón al lado. Se ve en la captura anterior al arreglo. Cada estado
+oculta ahora lo que no es suyo, y la razón queda escrita donde vive el método.
+
+## Una opción, una línea: su acción y su precio juntos
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Elegir qué construir era leer un párrafo, buscar el botón que le correspondía más abajo, y
+pasar el ratón por encima para averiguar por qué estaba en gris. La información de **una**
+opción vivía en tres sitios: el precio en un párrafo centrado, la acción en una rejilla de
+botones al pie, y el motivo del bloqueo en un tooltip.
+
+Ahora cada opción es **una línea**: el botón y, a su lado, lo que cuesta — o por qué no
+puedes. «El primer solar de cultivo ya está preparado.» se lee sin pasar el ratón.
+
+**Y el orden de las operaciones importó.** Primero intenté encoger el marco: el cuerpo pasó a
+hacer scroll y **escondió la última opción**, que es peor que dejar hueco, porque una opción
+que no ves es una opción que no sabes que existe. Lo que hacía falta era acortar el
+contenido, no el marco: el coste pasó de «Depósito: 2 madera ahora · Total: 6 madera ·
+Disponible: 5» a **«2/5 madera ahora · 6 en total»**, y con eso cada fila cabe en una línea y
+el panel bajó de **720 a 620 px de ancho** — del 56 % al 48 % de la pantalla — sin recortar
+nada.
+
+**Dos cadenas nunca habían estado en el catálogo.** Al sacar los motivos de los tooltips, el
+validador de localización vio por primera vez «Build the Basic Shelter first to unlock the
+Town Hall.» y «The city already has a Town Hall.»: no existían en ningún idioma, así que se
+mostraban como su propio texto fuente en inglés dentro del juego en español. El escáner no
+puede ver un `UiText.Get` dentro de un ternario — el mismo punto ciego de siempre — y
+moverlas a un sitio visible fue lo que las delató.
+
+El patrón queda escrito como `BuildOptionRow` y documentado en `ui-patterns.md` §5.3, con las
+tres reglas y con la lista de dónde sigue existiendo la misma forma sin aplicar: el estado de
+módulo fundacional de este mismo panel y el roster de ciudadanos.
+
+## El dock deja de moverse al abrir un panel
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Abrir un panel movía el dock. El botón correspondiente cambiaba su icono por una ✕ y su
+etiqueta por «Cerrar», y como `PerButtonWidth` es un **mínimo** y «Cerrar» no cabe en él
+mientras «Obra» sí, el botón crecía, el dock se ensanchaba y los cinco botones se corrían un
+píxel. Ahora el estado se lee por el `StyleBox` —`HudButtonSelected`, que cambia el marco y
+no el tamaño— y el botón conserva su icono y su nombre.
+
+**Dos correcciones al diagnóstico, ambas medidas.** La primera: los iconos no eran la causa.
+Todos los Pixelarticons del juego son 24×24 sobre el mismo `viewBox`, así que la celda de
+icono ya era constante; lo que empujaba el layout era el texto. La segunda, y es la que
+importa: **el botón sí cierra el panel**. Un clic real de ratón sobre él con el panel abierto
+lo cerró y el botón volvió a su icono, capturado. Así que la ✕ no anunciaba una interacción
+inexistente — anunciaba una que existe, y lo único roto era el salto.
+
+Devolver la ✕ es, por tanto, una decisión de copy y no un arreglo: la interacción está ahí y
+el estado ya se ve. Si se devuelve, tiene que reservar el ancho de la etiqueta más larga que
+el botón pueda mostrar, o el salto vuelve con ella.
+
+Queda un salto medido y sin corregir, dicho aquí para que no se busque: al **entrar en modo
+colocación** el mismo botón pasa a «Cancelar», con el mismo efecto de ancho. No se tocó
+porque ahí «cancelar» es un modo y no un panel abierto, y porque el `ActionDock` ya ofrece su
+propio confirmar/cancelar — que es una duplicación que merece decidirse, no parchearse.
+
+## El cromo permanente deja de usar tamaños de menú
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Dos franjas que están en pantalla toda la partida se encogen: la barra de estado pasa de
+**55 a 45 px** y el dock de navegación de **60 a 42**. Son 28 px lógicos de alto devueltos al
+mundo — 56 px reales a 1440 — sin tocar una sola fuente, un solo asset ni el modelo de
+escala.
+
+**La causa, medida con un contador de píxeles y no discutida.** El proyecto mantiene dos
+juegos de tamaños a propósito: los de pantalla (menús, cosas que lees parado) y los del HUD
+compacto (cosas que lees jugando). La barra medía 55 porque sus tres botones de utilidad
+usaban `Tokens.ControlHeight` —40, el tamaño que le toca al botón de un modal— mientras su
+contenido más alto era una fila de texto de 24. El dock, igual, y encima con el alto fijado
+por sus propios desplazamientos de ancla, así que ningún mínimo podía encogerlo.
+
+Y el dato que lo delataba: **`Tokens.HudControlHeight` no tenía ni un consumidor en
+producción**. El perfil compacto declaró su altura de control, la puso en la vitrina de
+desarrollo y nunca la aplicó al HUD.
+
+**Dos guardianes cambiaron de fijar números a fijar invariantes.** El de #16 exigía el
+literal 40 y que la escena tuviera exactamente dos `Vector2(40, 40)`; ahora lee la celda de
+cada botón del clúster desde la escena y la compara **contra el token**, así que retocar la
+celda no necesita editar la prueba y las tres siguen sin poder divergir — que es lo que #16
+pedía de verdad. El del dock exigía un alto de 56 a 72 en la escena; ahora exige que la
+escena **no** declare alto, porque el alto lo da el contenido.
+
+**Lo que este paso no tocó, dicho aquí para que no se busque.** Los modales siguen igual:
+`ConstructionPanel` fuerza 720×420 sobre un viewport lógico de 1280×720 —**56 % del ancho y
+58 % del alto**— y el panel de expedición 600 (47 %). Esos porcentajes son idénticos en toda
+resolución porque el viewport lógico nunca cambia, así que «abrir una ventana tapa todo» es
+aritmética y no un problema de escalado. Reducirlos es rediseñar el contenido de cada panel
+—el ancho del de construcción lo pide un párrafo centrado—, no cambiar una métrica.
+
+## El texto llega escribiéndose, y lo que el modelo dice se distingue
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+El cuerpo de una conversación **entra unos caracteres a la vez**, a los 12 Hz a los que ya
+late la presentación —el parpadeo del espíritu—, y no interpolado: media cadencia no es un
+paso, y hay prueba de eso. Tres caracteres por paso y no uno, porque uno tardaría siete
+segundos en decir una frase que se lee en dos.
+
+**Y se puede saltar sin perder nada.** Un clic a media línea la **completa**; el siguiente
+avanza. La alternativa —avanzar de golpe— se comería el texto que el jugador no llegó a leer,
+y castigaría justo a quien lee más rápido que el revelado.
+
+**Los valores del modelo se distinguen del resto de la frase.** En «Necesitas **3 ramas** y
+**2 piedras pequeñas**», las cantidades salen en ámbar y los materiales en verde, y la frase
+que los rodea no. El color viene del tema (`DialogQuantity`, `DialogMaterial`) y el marcado
+se **genera** desde los fragmentos tipados que #95 dejó — nunca se guarda: meter
+`[color=…]` en un `msgstr` entrega marcado a quien traduce, convierte cada cambio de color
+en un cambio de copy, y un tag mal escrito en una frase con corchetes a la vista. Hay una
+prueba nueva que recorre los dos catálogos y falla si aparece marcado, con su propia prueba
+de que el detector detecta.
+
+**Y la distinción entre voz y narración no depende del color.** Habla: alineada a la
+izquierda, con nombre y marco de retrato al lado. Narración: centrada, sin nombre ni marco.
+Quien no separe dos grises cálidos sigue viendo una cara y un nombre.
+
+Lo que llega de la traducción se escapa antes de que entren nuestras propias etiquetas, así
+que un corchete suelto en una frase es un corchete que el jugador lee y no una instrucción
+que el renderizador obedece.
+
+## La cámara se inclina hacia el que habla
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1982 pruebas superadas
+
+Con el diálogo fuera del mundo, lo que pone las palabras sobre el personaje es la cámara: al
+abrirse una conversación la vista **se acerca al que habla** y al cerrarse devuelve
+exactamente el zoom que tomó prestado. Verificado en captura: la llama del espíritu se queda
+clavada en el mismo punto de la pantalla mientras el mundo crece a su alrededor, que es lo
+que hace un zoom por pivote y no un desplazamiento.
+
+**Reutiliza el mecanismo que ya existía**, el empuje por pasos discretos de la entrada a un
+edificio, y respeta la regla que este juego lleva en todo lo demás: nada interpola. Media
+cadencia no es un paso — hay prueba de eso —, y el movimiento son seis saltos a la cadencia
+del proyecto. La inclinación es **un paso de zoom entero**, la misma unidad que mueve una
+muesca de la rueda, no un buceo hasta el máximo: una conversación se lee, no se entra.
+
+**Presta y devuelve.** El zoom al que vuelve es el que tenía el jugador, no un valor por
+defecto, así que quien estaba mirando de cerca sigue de cerca al terminar. Y quien ya estaba
+en el tope no se mueve en absoluto: no hay adónde inclinarse, así que no se presta nada.
+
+**Se pide una vez por conversación, no una por línea.** La noche autoral tiene seis compases;
+pedir la cámara en cada uno bombearía la vista dentro y fuera de cada frase, así que un
+préstamo ya concedido ignora la siguiente petición.
+
+**Y los dos empujes no coexisten nunca.** Escriben la misma transformación, así que entrar a
+un edificio devuelve la cámara de golpe antes de tomarla — de golpe y no por pasos, porque
+los pasos de la entrada empiezan en ese mismo fotograma. Un `sed` descuidado había metido esa
+cancelación en los siete sitios que limpian el hover; compilaba, y habría devuelto la cámara
+cada vez que el ratón salía de un edificio.
+
+## Lo que respondiste, por fin leído
+
+**2026-08-22** · narrativa, persistencia, presentación · esquema **44 → 45** · 1975 pruebas superadas
+
+El perfil del héroe muestra ahora **lo que el jugador respondió** al fundar la ciudad. No es
+contenido nuevo: esas once respuestas se puntuaban, se guardaban y viajaban hasta
+`HeroProfileSnapshot` —hasta la capa de presentación— y ahí se caían sin que nada las
+pintara. El juego llevaba desde el principio escribiendo un diario que nadie leía.
+
+**Las decisiones pasan a ser estado de la ciudad.** `DecisionLedger` guarda qué conversación
+preguntó, qué se respondió y cuándo, **como ids y nunca como conclusión**. Un booleano tipo
+`SpiritTrusted` en el guardado congelaría una lectura de una respuesta en todos los archivos
+existentes: añadir una segunda consecuencia pediría migración y cambiar de opinión pediría
+reescritura. Con ids, una consecuencia inventada dentro de un año lee la misma respuesta ya
+grabada sin que la forma del save se mueva. Hay una prueba que lo vigila por reflexión: si
+alguien mete un `bool` o un `enum` en el registro guardado, falla.
+
+**Y son de la ciudad, no de una persona.** Vivían dentro de `CitizenProfile`, que es donde
+dejaban de ser alcanzables por cualquier cosa que no estuviera mirando a ese ciudadano. Una
+respuesta que decide en qué se convierte el asentamiento no es propiedad de quien estaba
+delante cuando se la preguntaron.
+
+**Reabrir no reescribe.** El registro es de escritura única por (conversación, decisión): la
+primera respuesta se queda y la segunda se rechaza. Es regla del dominio y no cortesía de la
+interfaz — una superficie que se olvide de ocultar una rama ya resuelta no puede corromper la
+historia por detrás.
+
+**La migración hereda en vez de vaciar.** `MigrateV44ToV45` recoge las respuestas que el
+propio save ya cargaba en el perfil del fundador y las pasa al registro. El dato existía;
+mover dónde vive es exactamente para lo que sirve una migración. Una ciudad que nunca
+respondió nada migra a un registro vacío, y eso es una ciudad válida, no una perdida.
+
+Verificado en una partida real de día 119: el save de v44 se migró y el perfil sacó a la luz
+cinco respuestas que llevaban meses en el archivo — «La palabra que no termina — «Regresa.»»
+entre ellas.
+
+## La conversación se lee en una caja que dice quién habla
+
+**2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+El globo se fue. La noche fundacional se lee ahora en una **caja con marco**, apoyada sobre
+el dock de acciones, colocada por anclas en su propia escena y no por aritmética en código.
+Cuando el compás es habla, la caja muestra **quién habla**: un marco de retrato de 128×128 y
+el nombre —«Espíritu de fuego»— antes del cuerpo, alineado a la izquierda. Cuando es
+narración no hay nadie a quien nombrar, así que el marco y el nombre desaparecen y el texto
+se centra: es el mundo hablando, y ponerle placa al mundo lo convertiría en un personaje
+llamado «narrador».
+
+**Por qué se fue el globo, y qué no puede volver con él.** El globo ponía la voz sobre el
+personaje, pero lo pagaba peleándose con un HUD permanente por el sitio: era un `Control` que
+la noche recolocaba a mano en cada cambio de proyección, acotado entre el panel de ciudad y
+el riel de expediciones, esquivando la barra superior y el dock. Esa medición a mano es la que
+dejó pasar el defecto que tapó la escena de apertura entera. Pero la banda inferior que el
+globo sustituyó en su día no falló por estar abajo: falló porque **las palabras no tenían
+hablante visible**. Una caja sin eso es esa banda con otro nombre, así que la identidad es su
+primer elemento y no una mejora posterior.
+
+**El marco está vacío a propósito, y lo dice.** No hay arte por hablante: el espíritu es
+geometría dibujada, no un sprite, y los splash de linaje que existen llevan fondo y no son
+definitivos. La primera captura mostró que un marco hueco se lee como una superficie que no
+cargó, así que el marco lleva un rótulo — «sin retrato aún» — y se lee como lo que es: un
+hueco esperando. Las fuentes siguen siendo lo único que este diseño trata como estable.
+
+**Tres compases que nunca habían pasado por el matrix visual, ahora tienen fixture.** Había
+uno solo, el de apertura, así que la cola, el directivo de construcción y la única frase que
+el espíritu dice en voz alta en toda la noche se habían revisado a clics o no se habían
+revisado. `firstnight-directive` y `firstnight-spoken` componen la noche **en un compás**, y
+el segundo es el único sitio donde el marco de retrato aparece.
+
+**Y una capa nueva, porque la captura la pidió.** La caja compartía `ZIndex` con el espíritu,
+y como la noche se monta después del HUD el orden de árbol decidía: la llama se dibujaba
+*encima* de la caja. `OverlayLayers.DialogueSurface` la pone un paso por encima de los actores
+diegéticos y sigue por debajo de todo el HUD. El color de narración, que era un literal
+`Color` en C#, vive ahora en el tema como `DialogNarration`.
+
+## Quién habla es un dato, y el texto ya no es una cadena
+
+**2026-08-22** · narrativa, presentación · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+El jugador ve una cosa cambiar, y es una que estaba mal: el compás en el que la noche pide
+construir —«El espíritu señala el suelo. Necesitas 3 ramas y 2 piedras pequeñas…»— **dejó de
+presentarse como si el espíritu lo dijera**. Es narración en tercera persona sobre él, así
+que ahora se lee como narración: centrada, sin cola apuntando a la llama. El texto es
+idéntico, con los números saliendo de la receta real como antes.
+
+**Lo que lo causaba.** La atribución era un `HashSet` de un solo id con el criterio escrito
+en un comentario, y había **dos** rutas de render: la de los compases autorales, que
+consultaba la atribución, y la del directivo, que se componía en la escena y llamaba al globo
+sin pasarla — así que dibujaba cola siempre. Ahora el compás es un `DialogueNode` con
+`Speaker` y `Voice` como campos, el directivo se compone en el dominio como cualquier otro
+compás, y el globo aplica la regla él mismo: cola sólo si la voz es habla **y** el hablante
+está en pantalla. Ningún llamante puede equivocarse porque ya no hay booleano que pasar.
+
+**El texto pasa a ser un árbol semántico** — `Sentence`, `Quantity`, `Material` — en vez de
+una cadena. No hay enum de énfasis: el caso *es* el rol, así que #99 podrá colorear cantidad
+y material sin que ninguna superficie parsee marcado, y sin meter `[color=…]` en un `msgstr`.
+Y no se parten frases en trozos coloreados: una frase sigue siendo una clave con
+placeholders, porque partirla se rompe en cuanto cambia el orden de las palabras. El árbol no
+inventa estructura: **tipa la que ya existía** en tres `UiText.Format` anidados dentro de la
+presentación.
+
+**Una cobertura que este cambio se llevaba por delante, y quedó cubierta.** El validador de
+localización encuentra claves escaneando literales en las llamadas a `UiText`; al mover la
+composición al dominio, las cuatro claves del directivo llegan como variables y el escaneo ya
+no las ve. Hay una prueba nueva que las valida por reflexión sobre `Tr.FirstNight` contra los
+dos catálogos, y de paso descubrió que una de esas 59 constantes no es de la primera noche
+(`SpiritTrailLockedTooltip` es `ui.expedition.*`).
+
+Sigue sin haber elecciones, a propósito: un nodo crece una lista de opciones cuando una
+conversación ramifique de verdad (#44), no antes.
+
+## Un solo sistema de diálogo, y es el que se usa
+
+**2026-08-22** · narrativa, técnico · esquema 44 (sin cambios) · 1963 pruebas superadas
+
+Nada cambia para el jugador, y por eso importa decir qué se fue. El repositorio tenía **dos**
+sistemas de diálogo: el que mueve la apertura, y uno que *parecía* el sistema —
+`IDialogueRunner`, `DialogueRunner`, `DialogueState`, `DialogueOutcome`, `IDialogueChoice` —
+con cero llamadas de producción y un seam declarado para elegir después entre Dialogic 2 y
+`godot_dialogue_manager`. Sus únicos consumidores eran sus propias pruebas, que probaban
+dobles contra dobles.
+
+No era un pendiente de cablear. El comentario del propio catálogo de la primera noche
+explicaba por qué **no podía** usarse: el runner es `async` y guarda su posición entre
+`await`s, y eso rompe la invariante de que un save interrumpido a media línea reanude en la
+misma línea. Un seam que el único diálogo del juego tuvo que esquivar no es una abstracción,
+es una segunda implementación esperando.
+
+En su lugar queda un `record` de tres campos —`DialogueNode(Id, SpeakerId, BodyKey)`— que es
+exactamente lo que se lee. La interfaz que sustituye declaraba dos miembros más, `Choices` y
+`Next`, muertos por construcción en la única implementación que existió; había incluso una
+prueba dedicada a afirmar que seguían muertos, y ahora lo garantiza el compilador. Las
+elecciones, la distinción voz/narración y los fragmentos tipados llegan con #95: están
+ausentes a propósito en vez de declarados y sin implementar.
+
+La captura de la noche no cambia, y el conteo de pruebas baja de 1969 a 1963: cinco del
+runner retirado y una que afirmaba lo que ahora impide el tipo.
+
+## El globo de la noche fundacional ya no se traga la noche
+
+**2026-08-22** · presentación, narrativa · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+Ahora se puede **leer** la primera línea de la noche fundacional, y ver el mundo donde
+ocurre. Antes, lo primero que veía una partida nueva era un rectángulo negro de
+**380 × ~900 px** clavado debajo de la barra de estado, con la primera línea del texto
+cortada por ella y el resto de la escena —los árboles, el terreno, el propio fundador—
+debajo del globo.
+
+Una sola causa explicaba los cuatro síntomas. `_body` es un `Label` con
+`AutowrapMode.WordSmart` y ningún ancho propio, y `FollowSpeaker` dimensiona el globo con
+`GetCombinedMinimumSize()`: un Label envolvente sin ancho informa del alto que necesitaría
+envolviendo a **cero**, una línea por carácter. Con ese alto, el clamp de colocación
+—`viewport.Y - size.Y - 8`, negativo— fijaba el globo en `y = 8`, justo donde la barra
+superior lo recorta. Y envolver 87 caracteres de esa manera costaba un pico de
+**627 ms** de frame; ahora 63 ms, el mismo arranque en frío que tienen los demás fixtures.
+El ancho de envoltura vive en el Label, que es el único que sabe envolver.
+
+Verificado con clics reales sobre el propio globo —que es su afordance de avance— en los
+tres modos que tiene: narración centrada sin cola, narración con el espíritu ya presente,
+y el directivo de construcción con la cola apuntando a la llama. Y quedó a la vista que el
+único fixture de la noche compone sólo el primer compás: la cola, el directivo y la única
+frase que el espíritu dice en voz alta en toda la apertura nunca habían pasado por el
+matrix visual.
+
+## Nadie concede el derecho a caminar
+
+**2026-08-22** · citizens, expediciones, presentación, persistencia · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+Ahora el jugador puede enviar de expedición **a cualquier habitante disponible** desde el
+panel, sin concederle antes nada. Antes, a quien no llevara `RoleId.Hero` el panel no le
+daba una fila: le daba un botón, «Incorporar a X como héroe», y había que pulsarlo primero.
+
+`DEC-0038` cierra el concepto: **«héroe» no es una profesión ni una propiedad del
+Citizen**. La aptitud para salir es una condición *derivada* de capacidades,
+estadísticas, equipamiento y estado actual, y el nivel de exigencia lo fija el jugador.
+Lo que no decide el DEC son los umbrales: un suelo es balance, y el balance se mide.
+Mientras la evaluación no exista, aquí rige el criterio más bajo — quien está disponible
+es candidato — y esa es la única razón por la que este paso no necesita ninguna cifra
+nueva.
+
+**Dos mitades del diseño ya estaban construidas, y medirlas fue lo que abarató el paso.**
+Cada llegada tiene cubo propio desde `MigrantGenerator.Profile` vía
+`CubeScoring.GenerateOrdinaryProfile`, sembrado por ciudad, tick e id: las capacidades
+distintas ya existen y no hacía falta un segundo tipo de persona. Y
+`Citizen.CanJoinExpedition` con `AvailabilityReason` ya eran exactamente «¿puede salir
+ahora?», ya separados de la identidad. Faltaba leer lo primero; no faltaba escribirlo.
+
+**El vestigio que no era cosmético.** El despacho del dominio había dejado de pedir el rol
+(`DEC-0037`, #90), pero `WorldPersistence.Validate` seguía exigiéndoselo a **cada miembro
+de expedición**. Es decir: en cuanto el panel dejara salir a un no-héroe, la primera
+partida así habría escrito un guardado que **se niega a cargar**. No lo encontró una
+lectura del código: lo levantó un fixture al que se le quitó su propia incorporación
+inútil, con `Expedition 2 member citizen 42 is not an incorporated hero` desde
+`SeedFixtureWorld`. La validación se fue; lo que un guardado debe es que la persona
+exista, no que alguien la hubiera nombrado. Ninguna partida que antes cargaba deja de
+cargar — sólo cargan las que antes se rechazaban sin motivo.
+
+**Los fixtures dejaron de conceder roles que no necesitan** (`expedition-idle-errand`,
+`expedition-two-parties` y los dos de recuperación), así que las capturas ahora prueban el
+panel y no el andamiaje: Vela, sin rol ninguno, aparece como fila, entra al hueco 1 con un
+clic real del ratón y habilita «Explorar».
+
+La copy dejó de mentir en los dos idiomas, y las tres claves del botón que ya no existe
+salieron del catálogo: 1116 ids de plantilla, 346 claves en uso.
+
+El rol `RoleId.Hero` sobrevive donde sirve para otra cosa —resolver al fundador— y ya no
+decide quién sale. Retirarlo del todo, los umbrales, los niveles de exigencia y la razón
+mostrada al jugador son la issue de aptitud, no este paso.
+
+## Una sola salida, y el objetivo se escribe
+
+**2026-08-22** · expediciones, presentación, técnico · esquema 44 (sin cambios) · 1969 pruebas superadas
+
+El panel ofrecía tres botones —forraje de comida, búsqueda de madera, rastro del
+espíritu— y elegir uno era la decisión entera. Medido en el propio código: la ruta de
+despacho validaba **todos** los campos de la petición contra
+`ResourceExpeditionRules`, incluido `RewardAmount != definition.FullReturn`. Así que
+la cantidad nunca fue del jugador; era la fila de la tabla. Y la profundidad tampoco:
+la ponía la fuente reservada en la puerta.
+
+Ahora hay **una sola acción**, y el objetivo es un campo suyo. El jugador nombra
+**qué** trae la partida y **cuánto**; el mundo responde **dónde** está eso — la fuente
+conocida más cercana que aún se pueda trabajar, y los empates se rompen por id para que
+la misma ciudad, con la misma pregunta, no cambie de respuesta al recargar.
+
+**La cantidad es el techo de todo lo demás.** Una partida enviada por tres no puede
+tener un consuelo de seis ni cargar una bolsa para ocho: los peldaños de retorno se
+recortan al encargo. Cuando el encargo es la fila completa, los números son los de
+antes — el paso no mueve nada de lo que ya estaba medido.
+
+**Lo que no cambió, y es lo que impide que esto sea un botón de recursos.** La fuente
+conserva identidad, distancia, reserva y agotamiento (`DEC-0029`), y su distancia sigue
+siendo el `FoundBeyondPx` del objetivo: sin eso, un encargo llenaría la bolsa en la
+puerta y la profundidad dejaría de ser observable (`DEC-0035`, #81). Lo que dejó de ser
+una lista que el jugador lee es la lista, no el modelo. Y un encargo de algo que la
+ciudad nunca ha encontrado responde `NoKnownSource` en vez de mandar a nadie a buscarlo.
+
+El rastro del espíritu sigue donde estaba: su recompensa es `Discovery`, así que ningún
+encargo material lo alcanza — la conversión `1 Food → Wood` que `DEC-0022` rechazó no
+puede volver por esta puerta.
+
+**Y ahora se pulsa.** El panel se lee en el orden en que se trabaja: **equipo →
+objetivo → políticas → Explorar**. Los tres botones de destino ya no existen. En su
+sitio hay una fila por cosa que la ciudad sabe dónde encontrar, un contador de cuánta,
+y un resumen que se recalcula al moverlo. Las políticas son su propio bloque, con la
+postura de retirada y la línea que dice cuántas raciones cargará la partida — elegirlas
+todavía no es del jugador, y decirlo es más honesto que fingir una palanca (#68, #72).
+
+**El rastro del espíritu ya no tiene botón propio, y sigue siendo lo primero que se
+anda.** Mientras queda rastro, la historia es la dueña del objetivo: el panel lo *lee*
+—sin contador que mover— en el mismo sitio donde el resto de la partida lo escribe.
+Superado, la exploración es ordinaria. Un botón aparte habría hecho dos sistemas de una
+misma caminata, y ese era el punto.
+
+**Dos defectos que encontró la captura y no la revisión.** El panel se salía por abajo
+de un viewport de 720p en cuanto se le añadieron la fila del objetivo y la del
+suministro — exactamente el fallo contra el que advierte el comentario del propio
+archivo: un modal que se sale esconde el botón de despacho para el que existe. Y al
+juntar el contador con la fila del objetivo para recuperar esos píxeles, el roster se
+desplomó a su mínimo de 64 px, una fila y media, porque las filas nuevas se habían
+comido la holgura que el `ScrollContainer` expandía.
+
+**Verificado con cinco clics reales**, no leyendo código: Vela en el roster, `madera`,
+`+` dos veces, `Explorar`. La partida salió, la crónica lo anotó, y el panel puso
+`madera` en gris y pasó solo a `comida` — porque la única madera que la ciudad conoce
+quedaba reservada. El fixture `expedition-idle-errand` existe para eso: mientras el
+rastro estaba disponible era dueño del objetivo, así que la mitad configurable del panel
+no tenía captura posible.
+
+De paso, dos sitios más donde el privilegio que #90 eliminó seguía escrito como canon:
+la invariante cruzada y §Preparación.
+
+
+---
+
+## Una pelea es una pelea, la mire alguien o no
+
+**2026-08-22** · expediciones, ciudadanos, técnico · esquema 44 (sin cambios) · 1951 pruebas superadas
+
+Avanza #91. Había dos clases de encuentro: la ruta autoral abría el modelo de combate
+completo, y todo lo demás se quedaba veinte ticks parado y se resolvía con una tirada sobre
+la competencia del grupo. Medido antes de tocarlo: 4114 peleas en veinte semillas, ninguna
+alcanzable por el modelo. Ahora hay **una sola**, y `AbstractEncounterTicks` no existe.
+
+**Lo que la pelea dura es lo que el camino cobra.** Medido: entre 6 y 24 ticks, mediana 12,
+frente al cargo plano de 20 — el camino se vuelve *más rápido*, no más lento, que es lo
+contrario de lo que suena. Y cada encuentro es una pelea distinta: la semilla mezcla la
+expedición con el tick en que el grupo se detuvo, porque antes las tres reuniones de una
+salida eran la misma reunión tres veces. La autoral guarda su semilla: es la lección con la
+que se abre la partida y está afinada como tal.
+
+**El lote atraviesa la pelea sin aproximarla.** El batcher se desactivaba mientras hubiera
+un combate vivo; ahora avanza el modelo real, un paso por tick, y **corta el lote donde la
+pelea termina** — que no es un detalle: cómo acabó decide hacia dónde camina el grupo con
+los ticks que quedan, y gastarlos dentro del mismo lote hacía marchar hacia fuera a un
+grupo que se estaba retirando. Medido: tres días de puesta al día con dos peleas dentro se
+resuelven con el 99,9 % de los ticks por lotes.
+
+**Dos cosas las encontró la medición y no la revisión.** La fábrica elegía al enemigo por la
+versión de reglas del save y no por la ruta, así que **toda** expedición moderna se
+enfrentaba al enemigo suave de la apertura; y una pelea ya resuelta se escribía en el save,
+lo que dejó de ser inofensivo en cuanto su coste llegaba al grupo al terminar — replicarla
+después reconstruía un grupo más débil y la acababa antes de los pasos anotados. El enemigo
+se elige por la ruta y una pelea resuelta ya no se escribe.
+
+**Y una decisión que la medición forzó.** El daño real de la pelea no se aplica todavía:
+sobre 554 peleas, un fundador que sí lo recibe llega a cero en unas seis salidas, y de cero
+no se vuelve — nada restaura salud, la curación de heridas no devuelve lo que la herida
+costó y la muerte no existe. Así que el peaje sigue siendo una proporción de lo que el grupo
+tenía, sólo que la lee del **resultado de una pelea real** en vez de de una tirada, y se
+cobra **al terminar cada pelea** en vez de una vez al volver: antes, las dos primeras de una
+salida de tres no le costaban nada a nadie. El camino, por lo mismo, todavía enfrenta al
+enemigo suave. La recuperación es #70 y #72, la muerte #69 y el escalado #43.
+
+Queda de #91: las habilidades activas en tiempo real con su animación, y la regla de
+objetivo como dato configurable.
+
+Medido: build 0/0 con `-warnaserror`, 1951/1951, y las tres pruebas nuevas que fijan los
+criterios — una salida de recolección pelea con el mismo modelo, la duración de una pelea
+explicada paso a paso, y la puesta al día de varios días que sigue batcheando.
+
+
+## Elegir a varias personas y después decirles qué hacer
+
+**2026-08-22** · ciudadanos, ciudad, presentación · esquema 44 (sin cambios) · 1944 pruebas superadas
+
+Cierra #90. Lo que faltaba del desacoplamiento no era el dominio —ya sabía quién
+recolecta— sino el gesto: solo se podía elegir a una persona, así que «primero quién,
+después qué» era una frase y no una mecánica. Ahora la elección es una lista: **clic elige,
+Shift+clic añade o quita**, y la orden sale una vez por elegida, con la respuesta de cada
+una. Una camina, otra se niega porque le falta un hacha, y con más de una elegida cada
+rechazo lleva su nombre — «necesita un hacha» no dice nada cuando se mandó a tres y a una
+sola le falta.
+
+Hay **una sola idea de quién está elegido**, en el controlador. El panel de gente y el mapa
+la escriben y la leen; el panel ya no guarda copia. Las dos superficies siguen existiendo
+porque cubren puntos ciegos distintos: el mapa alcanza a quien está dibujado, el panel a
+cualquiera, incluida la persona que está dentro de un edificio y a la que por regla
+deliberada no se dibuja. Esa era la decisión que la issue dejó abierta, y se resuelve así
+—el panel es la superficie completa— en vez de reabrir la regla de ocultar a quien
+descansa, que existe porque arreglaba un salto a la puerta del edificio.
+
+Verificado con clics reales, y cuatro cosas las encontró la captura y no la revisión.
+**El arnés no podía sostener un modificador**, así que el gesto aditivo era inverificable:
+ahora acepta el prefijo `S` y mantiene la tecla pulsada durante el clic, y el juego lo lee
+como `ShiftPressed`. **Solo llegaba el primer clic de cada tirada** —parecía que el mundo
+dejaba de escuchar y era la invocación: `pwsh script.ps1 -NormalizedClicks @(...)` parte el
+array en argumentos posicionales, y el tercer clic acabó en `-ScenePath`. **Cada tick de
+mundo colapsaba la elección a una persona**, porque el refresco del panel llamaba al camino
+de elegir, que elige *solo* a esa; ahora el refresco pinta y no escribe. Y **a los vecinos
+no se les podía señalar**: sin casa construida su viaje no tenía parcela de origen, así que
+estaban en la calle 0, los dos en el mismo píxel y fuera del borde inferior. Las dos causas
+eran del mismo tipo —algo que solo el fundador resolvía—: el origen del campamento ahora lo
+comparten todos, y un viaje nuevo ancla su profundidad a su propia calle en vez de a cero.
+
+En la captura final se ve lo que la issue pedía: dos personas elegidas caminan hacia el
+mismo arbusto de ramas, cada una con su marca en el suelo, y el fundador —a quien nadie
+eligió— no se mueve de donde estaba. Que el fundador no se mueva es la mitad de la prueba.
+
+Medido: build 0/0 con `-warnaserror`, 1944/1944, catálogo de localización válido, contexto
+de agentes 486/486, captura real a 1280×720 y 1920×1080.
+
+
+## El fundador deja de ser un segundo sistema de caminantes
+
+**2026-08-21** · presentación · esquema 44 (sin cambios) · 1932 pruebas superadas
+
+Séptimo incremento de #90 — esta entrada decía «cierra» y no cerraba: quedaba el criterio de
+elegir a más de una persona a la vez, que es lo que cierra la entrada de arriba. Había dos
+implementaciones del mismo estado de movimiento: `JourneyState` lo
+guardaba entero para cualquier ciudadano, y el presentador guardaba una **copia aplanada de
+los mismos quince valores** para el fundador — calle, lateral, ancla y objetivo de
+profundidad, el acumulador de transición, ruta, índice de ruta, walking, ambient, la
+siguiente decisión ambiental, inicio y ventana de pacing, pasos totales y aplicados, la
+orden pendiente. No un caso especial de un sistema: otro sistema. Cada arreglo había que
+hacerlo dos veces, o se hacía una y en silencio sólo para uno de los dos — que es cómo el
+fundador acabó con escapes que nadie más tenía.
+
+Advertí que esto no era tan mecánico como había dicho, y tenía razón: migrar al fundador
+*dentro* de un `JourneyState` no se puede, porque su `Carrier` es no-anulable a propósito y
+el del fundador se crea después de que ese estado ya se haya escrito. La forma que sí
+funciona es la contraria — **sacar el movimiento**, no meter al fundador. `JourneyMotion`
+tiene los quince valores, los dos lados lo comparten, y las propiedades de siempre pasaron a
+ser vistas que reenvían. El sprite se queda fuera del tipo compartido a propósito: es lo que
+permite que ambos compartan estado sin que ninguno renuncie a su garantía.
+
+Consecuencia práctica: **cero cambios en los 257 sitios de llamada**. Compila con
+`-warnaserror` y cero advertencias, 1932 pruebas verdes, arranque limpio, y la captura del
+recorrido de ayer sale idéntica —vecina en `298,615`, fundador en `640,560`, mismo reloj—
+porque cambió dónde vive el estado y no qué hace.
+
+Lo que queda en el presentador son los siete campos que **sí** son del fundador y de nadie
+más: su carrier, el acumulador de cadencia a 12 Hz, el flag de posición inicializada, la
+asignación y el regreso pendientes, el «está recolectando fuera de casa», y lo último
+conocido de asignación y ubicación.
+
+
+## Sembrar y cosechar también preguntan quién
+
+**2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1932 pruebas superadas
+
+Sexto incremento de #90, y cierra el barrido de acciones de ciudad. Medido primero, porque el
+acoplamiento era más pequeño de lo que la issue suponía: de todas las operaciones del dominio
+que resolvían al fundador por su cuenta, la mayoría lo hacen **con razón** —onboarding, crear
+al fundador, su arma, incorporar a alguien— o son guardas de «la ciudad existe», como
+`TryAuthorizeConstruction`. Y **construir ya estaba desacoplado del todo**: el panel emite
+`AssignToProjectRequested(projectId, citizenId)` por ciudadano y el dominio no consulta
+`IsHero` en ninguna regla. El ejemplo de tu §6 —el fundador se va y otro construye— ya
+funcionaba.
+
+Quedaban dos: **sembrar y cosechar**. Las dos resolvían al fundador sin forma de decir otra
+cosa, y el fallo que devolvían se llamaba `FounderUnavailable`: el acoplamiento había llegado
+al vocabulario. Ahora aceptan un actor, el fundador responde sólo si no se nombra a nadie, y un
+nombre que la ciudad no conoce es un rechazo y no una sustitución — la misma regla que
+recolectar, por el mismo motivo.
+
+Y se arreglaron dos mensajes que **mentían al jugador**. `ui.gather.founder_unavailable` decía
+«El fundador no está disponible para recolectar» y `ui.cultivation.founder_unavailable` decía
+«La persona fundadora debe estar disponible para atender esta parcela» — pero desde ayer quien
+recolecta puede ser cualquiera, así que la frase nombraba a la persona equivocada. Ahora dicen
+«Quien has elegido no está disponible», y las claves y el enum se llaman por lo que son:
+`worker_unavailable`, `WorkerUnavailable`.
+
+
+## Alguien que no es el fundador se va a trabajar
+
+**2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1928 pruebas superadas
+
+Quinto incremento de #90, y el primero que se puede **ver**: eliges a alguien en el panel de
+gente, señalas un árbol, y va esa persona.
+
+La costura estaba casi entera y nadie la había unido. El panel ya escribía la elección en el
+controlador (`SelectCitizenForObservation`), el controlador ya la guardaba de forma
+persistente y con el fundador como respaldo, y el macro ya escuchaba el cambio. Faltaban dos
+cables: que **un click en el mapa alimente esa misma elección** —antes el mapa y el panel
+tenían dos ideas distintas de «quién está elegido»— y que **la orden lea la persistente** en
+vez de la selección transitoria del macro, que cualquier otro click borra. Con la transitoria,
+la orden sólo podía funcionar en el instante exacto entre señalar a alguien y señalar su
+objetivo.
+
+**Verificado con clicks de verdad**, no leyendo código. Antes de la orden sólo está dibujado el
+fundador; después aparece una segunda persona y camina, y entre dos capturas se mueve del borde
+inferior del mapa a `298,615`, hacia el árbol. El fundador no se mueve de `640,560` en ningún
+momento — y que no se mueva es la mitad de la prueba.
+
+Tres cosas que costó, y las tres las encontró la captura y no la revisión:
+
+- **El fixture corría sobre el save vivo**, como sus vecinos, y el save vivo avanza entre
+  ejecuciones: dos capturas separadas por horas cayeron en día 96 a las 13:33 y día 97 a la
+  01:46 — y de noche no hay nadie disponible a quien mandar. Un fixture cuya respuesta depende
+  de cuándo se ejecutó no prueba nada, así que ahora construye un mundo hermético.
+- **El árbol de madera no puede servir de objetivo**: pide un hacha que la apertura no ha
+  fabricado, así que su botón sale gris. El de ramas no pide herramienta.
+- Y la orden leía la selección equivocada, que es el cable de arriba.
+
+Queda anotado, no arreglado: sin Refugio construido el viaje de la segunda persona no tiene
+parcela de origen, así que empieza en la calle 0 en vez de en una puerta.
+
+
+## Dos personas en la misma puerta son dos personas
+
+**2026-08-21** · presentación · esquema 44 (sin cambios) · 1928 pruebas superadas
+
+Cuarto incremento de #90, y arregla lo que el click real destapó ayer: escoger a alguien que
+no fuera el fundador era **imposible**, por dos motivos que se sumaban.
+
+**Todos ocupaban el mismo píxel.** Cualquier ciudadano enviado a un ancla tomaba su lateral
+exacto, así que una ciudad de dos dibujaba un sprite encima de otro. Ahora cada uno tiene un
+sitio estable al lado, derivado de su id —el mismo siempre, porque una captura repetida tiene
+que caer en el mismo píxel— y separado por `RouteClearancePx`, que ya es «media cuerpo más un
+margen» en las unidades de esta vista y no un número elegido a ojo. La ranura cero queda para
+el fundador, que sigue colocándose por el otro sistema de caminantes.
+
+**Y el hit-test devolvía el primero de la lista.** La vista mete el carrier del fundador antes
+que el de nadie, así que dos rects solapados resolvían siempre a él por mucha precisión que
+pusiera el jugador. Ahora gana **el centro más cercano**, con los empates resueltos por orden
+de lista para que el resultado siga siendo determinista.
+
+**Lo que sigue bloqueado, y ahora el juego lo dice en voz alta.** Al repetir el click real, el
+propio fixture falló con *«could not expose citizen 2 on the macro map»* — antes devolvía al
+fundador en silencio. La causa es una regla deliberada y documentada: un ciudadano que
+descansa en casa **no se dibuja**, precisamente para que no reaparezca en la puerta del
+edificio al cerrar el panel de detalle. Con lo cual, para mandar a alguien que no es el
+fundador hace falta poder señalarlo, y a quien está descansando no se le puede señalar en el
+mapa.
+
+Eso ya no es un defecto: es una decisión de producto —¿se selecciona desde el mapa, y entonces
+hay que dibujar a quien descansa, o se selecciona desde el panel de gente?— y queda para #90
+en vez de resolverse por el camino.
+
+
+## Varios caminantes: la maquinaria existe, la selección no aguanta
+
+**2026-08-21** · presentación, ciudadanos · esquema 44 (sin cambios) · 1922 pruebas superadas
+
+Tercer incremento de #90. El objetivo era que dos personas pudieran caminar a dos árboles a la
+vez, y la mitad del camino está hecha: **la orden de recoger ya puede ir por el sistema
+general de viajes**, con su ruta propia y su sprite propio, en vez de por la maquinaria
+privada del fundador.
+
+Lo que se movió:
+
+- `JourneyState` tiene su **propia** orden pendiente. El fundador la guardaba en una ranura
+  única del presentador, y una ranura es una orden: por eso dos personas caminando a dos
+  árboles era imposible por bien que lo llevara el dominio.
+- La llegada general (`CompleteCitizenJourney`) consume esa orden y arranca el trabajo
+  **nombrando a ese ciudadano**, así que la tarea es suya y no del fundador.
+- La señal de resolución dice **de quién** era la recogida que termina. Antes no lo decía, y
+  la vista tenía que suponer el fundador — que es justo lo que hacía irrepresentable a un
+  segundo recolector.
+- Y un recolector deja de desaparecer: trabajar un árbol no mueve `CitizenLocation`, así que
+  la reconciliación paraba el viaje que había planificado un snapshot antes. El fundador tenía
+  ese escape desde siempre; ahora lo tiene cualquiera.
+
+**Lo que el click real destapó, y por lo que no se puede afirmar que funcione en pantalla.**
+Disparado de verdad sobre el fixture `citizen-click-summary` —tres clicks: seleccionar árbol,
+actuar sobre él, confirmar—, con traza temporal en el propio juego. La traza dijo
+`selected=1 founder=1 journeySystem=False journeys=2`: en el momento de la orden el
+seleccionado era **el fundador**, aunque el fixture había clicado al segundo ciudadano y aunque
+ése es el único con viaje montado.
+
+La causa no es la orden ni el viaje: es la **selección**. Los dos ciudadanos están sobre el
+mismo ancla de casa, así que un click sobre uno resuelve a quien el hit-test encuentre
+primero, y encuentra al fundador. La sospecha de que «esa selección por defecto prevalecería»
+era correcta, y ahora está medida en vez de sospechada: mientras dos personas compartan
+píxel, escoger a una es imposible y el bucle de AOE no puede ni empezar.
+
+La maquinaria queda montada y probada por reglas; queda inerte hasta que la selección sostenga
+a un actor. Eso es el primer punto de #90 y ahora tiene un defecto concreto que resolver.
+
+
+## La recogida ya puede preguntar quién
+
+**2026-08-21** · ciudadanos, ciudad · esquema 44 (sin cambios) · 1912 pruebas superadas
+
+Segundo incremento de #90, y una corrección de algo que dije mal ayer: el acoplamiento al
+fundador **no estaba sólo en la presentación**. `GatheringTask` llevaba un `CitizenId` desde
+siempre, sí, pero quien lo creaba nunca preguntaba: `CityWorld.TryStartGathering` resolvía el
+trabajador como `Hero`, y `NaturalResourceGatherAvailability` respondía por el fundador
+aunque se preguntara por otro. Una ciudad de tres mandaba al fundador a cada árbol porque no
+existía forma de decir otra cosa.
+
+Ahora existe. Recoger acepta un actor opcional en las tres capas —dominio, aplicación,
+controlador— y **el fundador responde cuando no se nombra a nadie**: una ciudad de una sola
+persona no tiene que nominar sus únicas manos. Eso es una conveniencia, no un privilegio. Y un
+nombre que la ciudad no conoce es un **rechazo**, nunca una sustitución silenciosa: actuar
+como alguien que el jugador no eligió es peor que negarse.
+
+Medido: dos ciudadanos trabajan dos unidades a la vez, la consulta de disponibilidad responde
+sobre la persona por la que se pregunta y no sobre el fundador, y sin nombrar a nadie va el
+fundador como siempre.
+
+**Lo que todavía no hace, y por qué paré aquí.** La vista sigue pidiendo la recogida como el
+fundador. La llegada al árbol es enteramente `_journeys.HeroCarrier`: el sprite que camina y
+el que da el hachazo son los suyos, y `PendingGather` es **una sola ranura**, así que la vista
+no puede ni representar dos recolecciones a la vez aunque el dominio sí. Pasar el actor en la
+vista sin arreglar eso asignaría la tarea a otro mientras en pantalla se mueve el fundador —
+una mentira visible, y peor que no haberlo tocado. Generalizar el caminante es el incremento
+siguiente, y es el grande: 257 referencias a `_journeys.*` en un fichero de 4619 líneas, de
+las cuales sólo 18 pasan por el diccionario general. El fundador no es un caso especial del
+sistema de viajes; es una segunda implementación aplanada del mismo `JourneyState`.
+
+
+## Caminar deja de ser un privilegio
+
+**2026-08-21** · ciudadanos, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+Primer incremento de #90. Hasta ahora, salir de la ciudad exigía el rol `Hero`:
+`CanJoinExpedition` empezaba por `IsHero`, y el despacho rechazaba con `MemberNotHero` a
+cualquier miembro que no lo tuviera. El fundador lo tenía de nacimiento; **todos los demás
+necesitaban que el jugador se los concediera** con una incorporación explícita antes de poder
+dar un paso fuera.
+
+Ahora la pertenencia a una expedición es **disponibilidad, no identidad** (`DEC-0037`): lo que
+impide salir es una herida, un compromiso que ya se debe, o las constantes vitales. Nunca
+quién eres. `MemberNotHero` desaparece porque era un fallo inalcanzable en cuanto la
+condición se fue.
+
+Medido, y es la parte que importa: el arnés `ObservableCombatReachTests` **necesitaba dos
+incorporaciones** para que una ciudad de tres pudiera despachar a alguien que no fuera el
+fundador. Quitadas, los números salen **idénticos** —600 salidas, 1923 peleas, 3,21 por
+salida, mismas causas de parada— con cero concesiones de rol. La puerta no protegía nada;
+sólo hacía que la ciudad pareciera necesitar permiso.
+
+Queda en pie el resto de #90, y ahí está el trabajo de verdad: el macro sigue modelando **un
+solo caminante** (`_heroIsGatheringOutsideHome`, `_heroAmbientRoute`, y sólo pregunta
+`GatheringTaskFor(heroId)`) aunque el dominio ya sepa quién recolecta, y la selección
+observada sigue fijada al fundador. Nota abierta: `TryIncorporateHero` concede ahora un rol
+que no abre ninguna puerta.
+
+
+## Un solo combate, se mire o no
+
+**2026-08-21** · contrato · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+Este incremento no cambia nada que un jugador pueda ver todavía: es `DEC-0037`, y está aquí
+porque el combate construido llevaba meses sin ejecutarse y la alternativa era seguir
+ampliándolo sin conectarlo.
+
+Dos reglas quedan grabadas: **no existe «20 ticks por combate»**, y **el combate observado y
+el no observado son el mismo combate**. La duración se deriva de lo que ocurre —vida, daño,
+ataques, cooldowns, estados, eventos— y nunca se asigna; el DPT vuelve a ser lo que era, una
+estimación de capacidad, no una forma de decidir cuánto duró una pelea. El encuentro autoral
+con el espíritu del fuego usa el mismo modelo que cualquier combate posterior: conserva su
+papel narrativo y pierde el privilegio mecánico.
+
+El combate no espera al jugador. Ataques básicos y cooldowns avanzan mire alguien o no; abrir
+la vista no enciende el sistema, añade **habilidades activas** en tiempo real, disponibles por
+cooldown, con su animación disparada al instante y reflejando la acción real. El objetivo no
+se pincha: sale de reglas configurables —frontal, trasero, melee, ranged— como se configura
+el patrón de una unidad, sin que esto se vuelva un tower defense.
+
+Y el fundador deja de ser especial por decreto: es **autoral, no privilegiado**. Su única
+diferencia es haber sido construido a propósito en vez de generado.
+
+Lo que la decisión deja escrito y cuesta trabajo: el batcher ya se desactiva mientras hay una
+sesión de combate viva, así que con un solo modelo tendrá que **avanzar el modelo real por
+lotes** en vez de aproximarlo —aproximarlo es la divergencia que `DEC-0036` ya había
+rechazado— y una activación de habilidad es una entrada que hay que registrar para que un save
+se rehaga en el mismo sitio. Issues #91 (el combate) y #90 (selección de acciones y
+desacoplar al fundador, que va primero).
+
+
+## Cuántas peleas vería el combate que ya está construido
+
+**2026-08-21** · combate, expediciones · esquema 44 (sin cambios) · 1907 pruebas superadas
+
+`Domain/Combat` es un modelo completo —técnicas, efectos de estado, catálogo de enemigos,
+estado espacial, factores de condición— y `CityWorld.UsesObservableCombat` sólo lo admite
+cuando **el fundador recorre el Rastro del Espíritu, solo**. Todo lo demás se cobra
+`AbstractEncounterTicks` y no toca una línea de ese modelo. Si eso es el privilegio
+deliberado de un hito autoral o un accidente de la apertura es una decisión de diseño, y no
+se puede argumentar en prosa: depende de cuántas peleas mostraría cada regla.
+
+Medido sobre 20 semillas y 1200 salidas: **4114 peleas, 3,2–3,7 por salida, cero
+alcanzables por la regla vigente.** Con una ciudad de tres la única regla que descarta algo
+es «que el fundador vaya dentro», y baja al 48,6 %.
+
+Dos cosas que el arnés destapó y que no se buscaban:
+
+- **Una ciudad con raciones para dos partidas no puede mandar ni una.** Depositar comida
+  para dos llena la bodega, y una bodega llena es un rechazo de salida
+  (`InsufficientReturnCapacity`): 20 de 20 semillas, al primer despacho. Es la issue #85
+  ocurriendo, no una hipótesis.
+- **Una pareja nunca sale.** En 600 rondas con tres héroes incorporados, la composición fue
+  600 en solitario y **cero en compañía**: 437 veces sólo dos podían salir a la vez, porque
+  quien acaba de volver está herido y la recuperación es una acción manual del jugador. Los
+  cuatro huecos de vanguardia existen; la gente para llenarlos, en la práctica, no.
+
+
+## El editor sube a 4.7.2, y la CI deja de estar roja antes de existir
+
+**2026-08-21** · herramientas, integración continua · esquema 44 (sin cambios) · 1906 pruebas superadas
+
+Actualizar el editor a **Godot 4.7.2** rompió en silencio casi todo lo que lanza el motor.
+Nueve sitios llevaban la versión metida en el nombre del fichero: cuatro herramientas
+(`New-SessionSnapshot`, `Test-GodotBoot`, `Import-GameAssets`, `Show-LongTerrariumProbe`),
+cuatro comandos documentados en `visual-regression.md`, y el pin de la CI. Ninguno podía
+avisar de nada: apuntaban a un `.exe` que ya no existía.
+
+Ahora la resolución vive en **un solo sitio**, `tools/Get-GodotPath.ps1` — argumento
+explícito, `$env:GODOT` (la variable que exporta la acción de CI), la build instalada más
+nueva bajo `C:\Tools\Godot`, y `godot` en el PATH. Compara versiones parseadas y no
+cadenas, porque un orden alfabético pone 4.7.10 antes que 4.7.2, y busca sin recursión para
+que la copia de respaldo guardada en un subdirectorio no gane la comparación. Una ruta que
+ya no existe **cae al candidato siguiente** en vez de morir, así que la próxima
+actualización del editor no será un cambio de nueve ficheros: no será ninguno.
+
+Y por el camino, algo peor: **la CI estaba roja y no había forma de verlo**. El gate compila
+con `-warnaserror`, el `.sln` de `game/` incluye el proyecto de pruebas, así que cuatro
+advertencias xUnit de los tests de ayer eran cuatro *errores* en CI. Nada se había empujado,
+así que el pipeline nunca corrió y nadie se enteró. El check que documenta el contrato
+—`dotnet build` a secas— es más débil que el gate, y esa diferencia es exactamente por qué
+no se veía desde local.
+
+Medido con 4.7.2: build 0 errores y 0 advertencias con `-warnaserror`, 1906/1906, arranque
+headless limpio, contexto de agentes 486/486, catálogos 1110/345.
+
+
+## El primer vecino llega andando
+
+**2026-08-21** · ciudadanos, expediciones · esquema 43 → 44 · 1906 pruebas superadas
+
+Hasta ahora la única forma de dejar de ser una ciudad de una persona era **construir una
+institución**: consistorial, que pide seis piedras, que piden una cantera. Medido ayer: la
+cadena funciona, pero una ciudad de uno tenía que levantar un edificio de gobierno antes de
+poder tener a nadie a quien gobernar.
+
+Ahora, cumplidas las salidas que el hito pide, **una salida ordinaria vuelve con alguien**
+(`DEC-0036`, capa 2). Medido: cae en la cuarta salida, el día 2. La crónica dice quién y
+desde cuántos metros vio el fuego, porque llegar a una carpa en medio de la nada hay que
+explicarlo — y lo que se ve es la hoguera.
+
+Dos condiciones que no son burocracia:
+
+- **La hoguera encendida.** Nadie camina hacia una carpa; camina hacia una señal. Es lo que
+  el canon dice de la fogata desde el principio y no se usaba para nada.
+- **Que haya dónde quedarse.** Salió de la primera corrida: el vecino llegaba y no se podía
+  acoger, porque un campamento con hoguera y despensa aloja a cero. Un encuentro que nadie
+  puede aceptar es un callejón sin salida, no una decisión.
+
+Y por fin se puede decir **no**. Faltaba entero: el panel sabía aceptar y nada más, así que
+una persona que nadie quería esperaba para siempre — y como un prospecto pendiente bloquea
+al siguiente, ignorar a uno **congelaba la población de la ciudad** para el resto de la
+partida. Ahora hay «Dejarle seguir camino», la crónica lo registra, y el hito no vuelve a
+dispararse: quien dice no, dice no.
+
+**Verificado con un click de verdad**, un día después y con el escritorio tranquilo: el pase
+de ayer dejó a deber la pulsación porque el arnés se negó tres veces a traer la ventana al
+frente. Ahora está disparada en 1280×720 y 1920×1080 — el prospecto desaparece, el botón de
+rechazo desaparece con él, «Reclutar ciudadano» cae a deshabilitado porque ya no hay a quién
+reclutar, la población se queda en 1/5, y la crónica firma el recibo: «Rovan siguió su
+camino». Esa línea es la parte que una prueba de dominio no puede dar, porque demuestra que
+la pulsación llegó al botón y no a un ancestro que filtra el input.
+
+Ir **a buscar** gente sigue necesitando consistorial —no se manda por alguien sin tener
+dónde recibirlo—, pero encontrar a alguien en un camino andado por piedra no es una
+búsqueda.
+
+
+## Cómo se gana población queda decidido
+
+**2026-08-21** · contrato · 1898 pruebas superadas (sin cambios de comportamiento)
+
+Este incremento no cambia nada que un jugador pueda ver: es un contrato, y está aquí
+porque la alternativa era volver a mezclar la progresión de población con el sistema
+probabilístico general cada vez que el tema apareciera.
+
+Cuatro capas (`DEC-0036`): la primera expedición como hito determinista, el primer Citizen
+como **evento dirigido dentro de una salida ordinaria**, los siguientes como encuentros en
+el camino, y la llegada espontánea a la ciudad como excepción rarísima que escala con el
+desarrollo del asentamiento y no con el tiempo que la partida lleve encendida.
+
+Y una regla dura, con dos razones que no son de balance: **no se tira por tick**. Una
+tirada por tick volvería no-quiescentes todos los ticks, así que el salto offline dejaría
+de poder saltar nada —una puesta al día de días serían millones de ticks paso a paso— y no
+podría sembrarse de estado persistido, porque una frontera tiene número y un tick dentro de
+un lote no tiene identidad. La pregunta se hace al amanecer, que es la frontera que el lote
+ya respeta.
+
+Lo que hacía falta para que la ficción aguantase ya estaba escrito y sin usar: la fogata es
+**una señal y no progreso**, el arco pone *recibir a otra persona* antes de formar un
+asentamiento, y la anomalía se vio desde todo el continente — hay gente cuyo instrumento
+apunta aquí. Nadie llega por el alojamiento; una carpa en medio de la nada no es la oferta,
+es el precio.
+
+Y una medición que conviene tener antes de implementarlo: la única puerta abierta hoy
+**funciona entera** —sitio fundacional terminado, cantera, seis piedras, consistorial, salida
+de contacto, aceptar— y el alojamiento no es el límite, porque el sitio fundacional aloja a
+cinco. Lo que no tiene es **ninguna rareza**: una salida de contacto trae a alguien salvo
+contratiempo, y un grupo descansado no saca contratiempos. Así que las cuatro capas no sólo
+añaden puertas: tienen que **sustituir una puerta gratis**. `PopulationReachTests` lo camina
+y lo deja fijado.
+
+Implementación en #87 (primer Citizen), #89 (encuentros) y #88 (llegada espontánea).
+
+
+## Dos partidas fuera a la vez, y un salto offline que ya no se come el camino
+
+**2026-08-20** · expediciones · 1898 pruebas superadas
+
+La ciudad no podía tener dos expediciones en marcha. No por diseño: un `foreach` en
+`StartExpedition` rechazaba cualquier despacho si había una activa, y el panel escondía
+**toda** la superficie de preparación mientras alguien estuviera fuera. Con salidas de una
+tarde eso no se notaba; desde que una salida profunda puede estar fuera varias jornadas,
+significaba que la mitad exterior del juego se apagaba durante días.
+
+Ahora hay un solo sistema de expediciones que sostiene tantos viajes como gente haya para
+mandar. Lo que acota no es un cerrojo de ciudad, es lo que ya acotaba: quien está fuera es
+un compromiso exclusivo —nadie va en dos partidas— y una fuente la reserva la partida que
+va a trabajarla —dos partidas no pueden trabajar la misma—. El cerrojo no añadía nada a
+ninguna de las dos.
+
+Lo que un jugador puede hacer ahora y antes no: **preparar y despachar una segunda salida
+mientras la primera camina**. El menú lo dice en una línea («En marcha: Recolección de
+comida cercana, Búsqueda de madera caída») y el riel las lista con su tarjeta cada una.
+
+**Y un defecto de determinismo que este cambio destapó.** El lote offline pedía a cada
+expedición cuántos ticks faltan para su próxima frontera y **descartaba los ceros** con un
+`Where(remaining => remaining > 0)`. Pero cero no significa «no tengo frontera», significa
+«párate aquí»: un grupo justo en el borde del tramo que acaba de cruzar, o en una pelea
+abstracta que vence este mismo tick. Medido con dos partidas en marcha, la sesión viva
+andaba una de ellas 512 px mientras la puesta al día andaba **7.680** — porque tras el
+primer borde saltaba todos los tramos siguientes en vez de tirarlos. El patrón correcto ya
+estaba dos líneas más abajo, para los viajes de ciudadanos.
+
+
+## Al volver, la expedición se cuenta
+
+**2026-08-20** · expediciones, presentación · 1892 pruebas superadas
+
+Una expedición se configura y se resuelve sola, así que lo único que el jugador puede
+hacer con ella es **entenderla después** — y no había dónde. La crónica decía «regresó
+con +8» y nada más: ni que el camino tardó una hora y media más de lo estimado, ni que
+dos peleas lo frenaron, ni si volvió por hambre o con lo que fue a buscar.
+
+Ahora, al llegar, un resumen dice de un vistazo:
+
+```text
+Búsqueda de madera caída
+Volvió con lo que fue a buscar.
+8 de 8 · 368 m andados · 2 horas 44 minutos
+
+El camino
+Estimado al partir: 1 hora 12 minutos
+Encuentro:            +8 minutos
+Encuentro:            +8 minutos
+Buscarlo:       +1 hora 16 minutos
+Tardó: 2 horas 44 minutos (+1 hora 32 minutos)
+
+Quién volvió
+Aster — sin heridas, 85 % de vida
+```
+
+Dos reglas lo gobiernan, y las dos salieron de mirar la captura y no el código:
+
+- **La vista no calcula ni deduce.** Los tiempos, los eventos y la diferencia los escribió
+  el dominio mientras el grupo andaba, así que el resumen no puede contar una historia que
+  el viaje no tuvo.
+- **La cuenta cuadra.** La primera versión enseñaba dos encuentros de ocho minutos contra
+  un retraso de noventa y dos, y dejaba al lector con una suma que no sale. El resto era la
+  búsqueda en sí —una estimación de recolección se proyecta de las probabilidades del
+  camino, y un grupo que tuvo que andar más para llenar la bolsa llega tarde por una razón
+  que ningún evento va a llevar— y ahora es una línea con nombre.
+
+Y una limitación por escrito: es el relato de una sesión, no un registro restaurable. La
+descripción de una salida terminada no se persiste a propósito, así que una ciudad reabierta
+no tiene resumen que mostrar. Hay una prueba que lo fija, para que el día que deba sobrevivir
+sea una decisión y no una sorpresa.
+
+
+## El regreso dice por qué, y el hambre del camino no habla como la de la ciudad
+
+**2026-08-20** · expediciones, presentación · 1887 pruebas superadas
+
+Hoy el camino ganó tres formas de decidir un viaje —la comida por jornada, la jornada
+que no se puede pagar, la fuente que está más lejos de lo que se lleva— y el jugador no
+veía ninguna. Volver con lo que buscabas y volver por hambre se seguían viendo igual.
+
+- **El riel dice el motivo.** `TurnedOnSupplies` estaba proyectado desde #77 con un
+  comentario que decía *«una superficie que muestra un giro tiene que poder decir por
+  qué»*, y sólo lo leía el menú de despacho. La tarjeta del riel —que es donde se mira
+  un viaje— mostraba `Regresando` y nada más. Ahora dice: «Dio la vuelta: la comida no
+  habría alcanzado para volver.»
+- **Un defecto de esta misma tarde, corregido.** Una partida que amanece sin comida en
+  el camino escribía el evento de la **ciudad**: «Escasez de comida: 1 residentes se
+  quedaron sin comer» — falso sobre los residentes, que estaban en casa comiendo, y
+  falso sobre el grupo, que estaba a dos jornadas. Tiene su propio evento y su propio
+  texto.
+- **Y se puede ver.** Fixture nuevo `expedition-turned-hungry`: bodega vacía, salida
+  tarde en el día, y un grupo que gira porque el camino de vuelta más su colchón ya no
+  caben antes del amanecer. Es el estado que la regla de comida existe para producir y
+  del que no había ni una captura.
+
+Medido de paso: el evento de carencia es **difícil de alcanzar a propósito**. Una salida
+de varias jornadas come una ración por amanecer y el juicio la manda a casa **antes** de
+la comida que no podría pagar, así que la última ración es el colchón que la trae y no la
+que se perdió. Eso es la decisión de producto que tomaste, y ahora hay una prueba que la
+fija.
+
+
+## Una fuente tiene sitio, y por fin la profundidad se ve
+
+**2026-08-20** · expediciones · esquema 42 → 43 · 1885 pruebas superadas
+
+«Peligro y recompensa crecen con la profundidad» estaba construido y **no se
+observaba**. La causa no eran las cifras: un objetivo acotado sólo por una cantidad
+termina en torno a un décimo del eje sea cual sea el eje —cerca de la ciudad el hallazgo
+es más probable, la bolsa se llena antes, y las dos cosas se cancelan—, así que los
+extremos profundos de las tres curvas eran inalcanzables. Medido: acortar el eje de seis
+veces la ruta autoral a una vez movió las fuentes abiertas por salida de 0,675 a 0,692.
+Nada.
+
+Ahora **lo que se encuentra caminando se queda donde se encontró**, y una salida enviada
+a esa fuente tiene que llegar hasta allí: el camino más cerca no tiene nada para ese
+recado. No es un techo — el grupo sigue andando hasta tener su cantidad y sigue sin
+máximo.
+
+Lo que un jugador puede ver ahora y antes no:
+
+- **La profundidad paga.** Media por salida: 10 % → **20,3 %** del eje. Con la fuente
+  más allá del 50 % del eje, una salida llega al 56 % con 14 peleas y abre 4,9 sitios;
+  antes ninguna salida pasaba del 12 % por mucho que se movieran las cifras.
+- **El reconocimiento es acumulativo.** La primera fuente que abre el camino queda a la
+  profundidad donde se encontró; la salida que va a trabajarla gasta su camino allí, y lo
+  que encuentra queda más lejos todavía. La frontera se empuja sola.
+- **El menú lo dice.** Una fuente que está en el campo declara a cuántos metros, y que
+  más cerca no hay. Una fuente cercana no dice nada, porque no hay distancia que avisar.
+
+Las dos fuentes con las que empieza la ciudad están a distancia cero — son el suelo junto
+a la puerta — así que la apertura no cambia.
+
+Lo que se movió más de lo que el pilar describe, y conviene decirlo: los sitios
+disponibles al despachar pasaron de 1,49 a **2,88** contra un tope de cuatro, y las
+fuentes abiertas por salida de 0,675 a **1,014**, o sea que la ciudad ya reemplaza lo que
+gasta. El bucle sigue dando 60 salidas en las veinte semillas, así que nadie se queda sin
+sitio; si eso es demasiada elección es una decisión de balance, y los extremos lejanos de
+las curvas son por primera vez alcanzables como para que tocarlos signifique algo. El tope
+además dejó de morder en silencio: el informe cuenta las fuentes que una lista llena tuvo
+que rechazar.
+
+
+## La comida se come por jornada, y salir no cuesta nada
+
+**2026-08-20** · expediciones, ciudad · esquema 41 → 42 · 1876 pruebas superadas
+
+Una ración era, en la práctica, un medidor de distancia: se cobraba por persona-tick, así
+que una salida corta comía 0,12 de la única unidad que llevaba y ninguna postura de
+retirada cambiaba hasta dónde se atrevía a llegar nadie, porque la aritmética estaba dos
+órdenes de magnitud lejos de morder. Ahora **la comida la decide el calendario**: en el
+mismo amanecer en que cada residente paga su Food, el grupo que está fuera come una ración
+por miembro de lo que llevaba. La distancia decide el desplazamiento, el tiempo decide
+cuándo cambia la jornada, y la jornada decide cuándo hay que comer.
+
+Lo que un jugador puede hacer ahora y antes no:
+
+- **Despachar con la bodega vacía.** No hay requisito de llevar raciones. Que alguien
+  pueda cruzar la puerta es un hecho sobre esa persona, no sobre el estante; el riesgo
+  aparece en el camino, donde se responde.
+- **Que una salida no le cueste nada a la ciudad.** Si vuelve dentro de su jornada, lo
+  que se llevó no salió del almacén: las comidas se descuentan del hold una a una y el
+  resto se libera. Antes el suministro se comprometía entero, salga bien o mal.
+- **Volver a tiempo y no lograrlo.** Un grupo que gira para no gastar otra ración y al
+  que el camino retrasa cruza el amanecer igual, y come. La orden del jugador no le gana
+  a eso.
+
+Tres defectos que sólo se vieron al enunciar la regla así: la misma boca comía dos veces
+—en casa y en la reserva de su propia expedición—; un forrajeo de **comida** exigía una
+unidad de **Ramas** que el consumo trataba como ración; y el resultado de un combate
+abstracto sumaba cinco puntos por unidad reservada, así que con la despensa llena las
+peleas se habrían vuelto más fáciles. Los umbrales bajaron los cinco que una ruta de una
+unidad sumaba, así que nadie cambió de probabilidades.
+
+Medido, y es el número que desbloquea #81: un grupo sin nada en las mochilas alcanza el
+90 % del eje profundo con orden de seguir y el 60 % con orden de volver —el mismo alcance
+que compraba una ración con la regla vieja— y **cada ración compra un eje profundo más**
+(0 → 90 %, 1 → 190 %, 3 → 390 %). `DeepDistancePx` es media jornada de caminata: ida y
+vuelta al extremo profundo es exactamente una jornada de comida. El eje ya estaba
+calibrado para esta regla y no para la que reemplaza.
+
+Fuera, y por escrito: la noche todavía no es un evento sistémico y el hambre no deja
+estado en el Citizen (#72, roza DEC-0011); las expediciones simultáneas siguen bloqueadas
+por `AlreadyActive`.
+
+
 ## El menú de despacho ya muestra el escuadrón
 
 **2026-08-19** · presentación · 1869 pruebas superadas

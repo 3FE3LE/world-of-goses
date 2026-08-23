@@ -19,6 +19,8 @@
 [ext_resource type="Script" uid="uid://chwc1uluiw6sb" path="res://scripts/Ui/GameUiShell.cs" id="24_shell"]
 [ext_resource type="PackedScene" path="res://scenes/PauseMenu.tscn" id="25_pause_menu"]
 [ext_resource type="PackedScene" path="res://scenes/Components/ExpeditionPanel.tscn" id="27_expedition"]
+[ext_resource type="PackedScene" path="res://scenes/Components/ExpeditionSummaryPanel.tscn" id="41_expedition_summary"]
+[ext_resource type="PackedScene" path="res://scenes/Components/DialogueBox.tscn" id="42_dialoguebox"]
 [ext_resource type="Script" uid="uid://grhfjvibk8re" path="res://scripts/Ui/PrimaryNavDock.cs" id="29_primarynav"]
 [ext_resource type="Script" uid="uid://gx867xv7uegx" path="res://scripts/Prototypes/MacroStreetLiveView.cs" id="30_streetlive"]
 [ext_resource type="PackedScene" path="res://scenes/Components/PoliciesPanel.tscn" id="31_policies"]
@@ -123,7 +125,7 @@ size_flags_horizontal = 8
 theme_override_constants/separation = 4
 
 [node name="CameraButton" type="Button" parent="GameUiShell/CityStatusPanel/SafeArea/StatusComposition/UtilityCluster" unique_id=1259124360]
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButton"
@@ -136,7 +138,7 @@ theme_type_variation = &"HudButton"
 script = ExtResource("41_speedbtn")
 
 [node name="MenuButton" type="Button" parent="GameUiShell/CityStatusPanel/SafeArea/StatusComposition/UtilityCluster" unique_id=1259124362]
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButton"
@@ -176,6 +178,12 @@ layout_mode = 2
 ; in the same authored composition (its host depth is fixed by the
 ; static scene tree, not the code). A scene-side NodePath belongs to
 ; the layout author, not to CityNodePaths. Close #51 leaves it alone.
+ModalHostPath = NodePath("../../ModalHost")
+
+[node name="ExpeditionSummaryPanel" parent="GameUiShell/ScreenContent/Center" instance=ExtResource("41_expedition_summary")]
+layout_mode = 2
+; Same relative host as ExpeditionPanel above, and for the same reason: the
+; ModalHost child sits at a depth the authored composition fixes.
 ModalHostPath = NodePath("../../ModalHost")
 
 [node name="PoliciesPanel" parent="GameUiShell/ScreenContent" unique_id=602712654 instance=ExtResource("31_policies")]
@@ -479,6 +487,10 @@ layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButtonSelected"
 
+
+[node name="DialogueBox" parent="GameUiShell/ScreenContent" instance=ExtResource("42_dialoguebox")]
+layout_mode = 1
+
 [node name="ActionDock" type="PanelContainer" parent="GameUiShell/ScreenContent" unique_id=407908960]
 visible = false
 custom_minimum_size = Vector2(480, 72)
@@ -553,7 +565,7 @@ theme_type_variation = &"HudSurface"
 
 [node name="PrimaryNavDock" type="PanelContainer" parent="GameUiShell/ScreenContent" unique_id=1278598179]
 visible = false
-custom_minimum_size = Vector2(520, 60)
+custom_minimum_size = Vector2(520, 0)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -561,7 +573,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -260.0
-offset_top = -76.0
+offset_top = -16.0
 offset_right = 260.0
 offset_bottom = -16.0
 grow_horizontal = 2

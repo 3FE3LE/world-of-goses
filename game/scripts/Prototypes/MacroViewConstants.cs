@@ -62,6 +62,17 @@ internal static class MacroViewConstants
     // default; on an integer ladder the equivalent push is 2 -> 3.
     public const float BuildingEntryZoomLevel = MaxZoom;
 
+    /// <summary>
+    /// The camera leans toward a speaker by one whole zoom step — the same unit
+    /// one wheel notch moves — rather than diving to <see cref="MaxZoom"/> the way
+    /// entering a building does. A conversation is read, not entered, and the
+    /// player's own zoom stays the baseline it returns to.
+    /// </summary>
+    public const float DialogueFocusZoomIncrease = ZoomStep;
+
+    /// <summary>Steps in and out of a dialogue lean. Fewer than a building entry: it is a shorter move.</summary>
+    public const int DialogueFocusSteps = 6;
+
     // Floor tile grain. ParcelGrid.TilesPerStandardLot is 3, so a lot is
     // composed of 3×3 base tiles per row.
     public const float TileUnitPx = LotUnitPx / 3f;
@@ -122,4 +133,11 @@ internal static class MacroViewConstants
     public static readonly Color ReconnoitredParcelColor = new(0.86f, 0.72f, 0.28f, 0.32f);
     public static readonly Color RouteSecuredParcelColor = new(0.47f, 0.62f, 0.34f, 0.22f);
     public static readonly Color PlacementSelectedColor = new("#f2c94ccc");
+    // The reticle around a picked citizen, and the dark line under it. Two colours
+    // because one is not enough on this terrain: the same bright bracket that reads on
+    // soil disappears against sand, and the state is "chosen", which cannot be carried
+    // by colour alone anyway â the bracket's shape is the signal, contrast only keeps it
+    // legible.
+    public static readonly Color SelectedCitizenReticleColor = new("#f2c94c");
+    public static readonly Color SelectedCitizenReticleShadowColor = new("#1a140aaa");
 }

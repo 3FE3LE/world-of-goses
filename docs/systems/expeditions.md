@@ -28,7 +28,13 @@ El jugador la configura; no la pilota.
 | Presentación del camino | `ExpeditionPathRenderer` + `ExpeditionPathComposition` + `ExpeditionPathCamera` |
 | Vista | `ExpeditionLiveView`, `ExpeditionStage`, `ExpeditionRail` |
 
-**Hay un solo sistema de expediciones.** Existió un segundo —dos encuentros, una
+**Hay un solo sistema de expediciones, y sostiene tantos viajes como gente haya para
+mandar.** No hay cerrojo de ciudad: lo que acota es el modelo de compromisos —quien está
+fuera es un compromiso exclusivo, así que nadie va en dos partidas— y la reserva de la
+oportunidad, así que dos partidas no pueden trabajar una misma fuente. El cerrojo que
+había no añadía nada a ninguna de las dos, y en cuanto una salida profunda podía estar
+fuera varias jornadas (`DEC-0034`, `DEC-0035`) significaba que la mitad exterior del juego
+se apagaba durante días. Existió además un segundo sistema —dos encuentros, una
 bifurcación y un resultado por miembro— que sólo alcanzaba el panel de depuración,
 así que los números que un revisor leía los producía una orquestación que ningún
 jugador podía tocar. La forma correcta de aquel modelo sobrevive y la orquestación
@@ -50,17 +56,42 @@ El cansancio **no se acumula** entre salidas: el ciudadano guarda el factor de c
 resultante y no la fatiga que lo produjo, así que se ve al volver y desaparece la próxima
 vez que algo lo derive. Es el mismo defecto que nombra la issue del factor de condición.
 
-**Un encuentro que nadie mira también cuesta.** Sólo la ruta autoral tiene combate
-observable, así que hasta hace poco cualquier otra salida se encontraba con algo, salía
-peor parada y volvía intacta. Ahora, sin sesión, las consecuencias se derivan del
-**resultado**: peor resultado, más peaje, y ninguno cero. Se expresa como **proporción de
-lo que el grupo tenía**, nunca como un absoluto que este código no puede calcular, y
+**Una pelea es una pelea, la mire alguien o no** (`DEC-0037`). No hay dos clases de
+encuentro: cualquier grupo que se para a pelear abre una sesión de combate con el modelo
+completo, y la ruta autoral conserva su papel narrativo sin conservar el privilegio
+mecánico. Con ello desapareció el cargo plano por encuentro: **lo que la pelea dura es lo
+que el camino cobra**, tick a tick, y la vuelta se desplaza exactamente eso.
+
+Cada encuentro es una pelea **distinta**: las tiradas se siembran con la expedición y con
+el tick en que el grupo se detuvo, así que un camino con tres reuniones no es una reunión
+tres veces. La ruta autoral es la excepción y guarda la semilla con la que fue afinada: es
+la primera pelea de la partida y está calibrada como lección.
+
+Lo que la pelea le hace a la gente se cobra **cuando termina**, no al volver: antes sólo
+sobrevivía la sesión de la última, así que las dos primeras de una salida de tres no le
+costaban nada a nadie. La salud se expresa como **proporción de lo que el grupo tenía**, y
 aplicar un resultado **nunca sube** la salud de nadie — curar es trabajo del refugio y
-tiene su propio camino. Las heridas no se reportan por ahí: un contratiempo ya pasa por
+tiene su propio camino. Que la proporción venga del **resultado** de la pelea y no de la
+salud que la pelea midió es deliberado y provisional: medido sobre 554 peleas, aplicar el
+daño real deja a un fundador en cero en unas seis salidas, y de cero no se vuelve porque
+nada restaura salud todavía. La economía de recuperación es #70 y #72, la muerte #69, y el
+escalado del bestiario #43 — por eso el camino todavía enfrenta al enemigo suave de la
+apertura.
+
+Las heridas no se reportan por ahí: un contratiempo ya pasa por
 `WoundRules.CanCityCarryWound`, que pregunta si la ciudad puede tratar una herida antes
 de registrarla, y una segunda fuente sin ese guardián heriría a un fundador que nadie
 puede cuidar. `ExpeditionRoute` y `ExpeditionRouteProfile` se conservan como
 datos sin llamador: son la semilla del sistema de rutas con bifurcaciones.
+
+**La puesta al día no aproxima la pelea.** El salto por lotes avanza el modelo real, un
+paso por tick, y corta el lote donde la pelea termina — porque cómo acabó decide hacia
+dónde camina el grupo con los ticks que quedan. Medido: tres días de puesta al día con un
+grupo en el camino y dos peleas dentro se resuelven con el 99,9 % de los ticks por lotes.
+Y una pelea guardada a medias se reconstruye replicando el mismo motor sobre los mismos
+pasos, así que una partida rehecha desde el save llega al mismo sitio; una pelea ya
+resuelta no se escribe, porque su resultado ya es el registro y replicarla después de que
+su coste llegara al grupo la acabaría antes.
 
 El panel de depuración **observa**: lee expediciones activas y las últimas
 terminadas, y no despacha ni resuelve nada.
@@ -105,42 +136,62 @@ Son dos variables, y ninguna determina a la otra (`DEC-0025`).
 No existe un evento de retorno que lleve al grupo a la ciudad: llega cuando
 termina de andar.
 
-## Los suministros son capacidad de supervivencia
+## La comida se come por jornada, no por camino
 
-No son duración de viaje. Tener comida para dos días no convierte la expedición en
-una expedición de dos días: se gastan por estar fuera —andando, peleando o
-esperando— a la **ración de la propia ciudad**, una unidad por persona y día
-(`Upkeep.FoodPerResidentPerDay`). Un ausente come lo que come alguien en casa.
+Una ración es la comida de una persona durante una jornada. No es una duración ni,
+sobre todo, una distancia: **los píxeles recorridos no deciden nada de lo que se
+come**. La distancia decide el desplazamiento, el tiempo decide cuándo cambia la
+jornada, y la jornada decide cuándo hay que comer (DEC-0034).
 
-El escuadrón se pregunta cada tick, contra la profundidad a la que está ahora
-mismo: *si sigo, ¿me queda comida para volver?* Si no, da la vuelta, y el motivo
-queda registrado (`ExpeditionTurnaroundReason.SuppliesLow`). Es el único giro que
-es un juicio y no un límite. Cada paso hacia afuera se paga dos veces —uno para
-darlo y otro para deshacerlo—, y eso es lo que hace de la profundidad una
-decisión.
+La frontera es la de la ciudad. En el mismo cruce en que amanece y cada residente
+paga su Food (`Upkeep.FoodPerResidentPerDay`, `CityWorld.ApplyResidentFoodRation`),
+el grupo que está fuera come una ración por miembro de lo que llevaba. Hay **una
+sola boca**: quien está fuera no cuenta para la ración de la bodega, porque ya comió
+donde estaba. La ubicación decide qué regla te da hambre y de qué despensa se
+satisface; no crea un segundo consumo.
 
-**La postura de retirada es la política de ese juicio, no una reacción.** El colchón que
-el grupo se reserva depende de las órdenes que lleva: quien tiene orden de seguir tras un
-contratiempo se guarda la mitad del margen base, y quien tiene orden de volver se guarda el
-doble. Los dos valores son el margen base escalado, no dos magnitudes nuevas: la relación
-es lo que dice algo. Antes la postura se leía en un solo sitio —si dar la vuelta tras una
-pelea perdida— así que configurarla no cambiaba hasta dónde se atrevía a llegar nadie.
+De ahí se siguen dos cosas que antes no se cumplían:
 
-**El mecanismo está holgado, y medirlo va antes de apretarlo.** El objetivo se
-cumple mucho antes de que la comida tenga algo que decir, así que en la práctica
-se vuelve por haber conseguido lo que se buscaba y casi nunca por hambre. Para que
-la ración apriete hacen falta rutas mucho más profundas o una ración que sea una
-comida en vez de un día — decisión de balance, y de las que no se toman a ojo.
-`ExpeditionSupplyTests` fija el hecho, así que el día que cambie se ve.
+- **Salir no cuesta nada.** No hay requisito de llevar raciones. El grupo se lleva
+  la comida que haya en la bodega hasta lo que puede cargar
+  (`ExpeditionSupplyRules.JornadasCarriedPerMember`, provisional), y con la bodega
+  vacía sale con las manos vacías. Que alguien pueda cruzar la puerta es un hecho
+  sobre esa persona —disponible, sin herida, en condiciones—, nunca sobre el
+  estante. El riesgo aparece en el camino.
+- **Lo que no se come vuelve.** No vuelve: nunca salió. Las comidas se descuentan
+  del hold una a una (`CityResourceLedger.ConsumeReserved`) y al terminar se libera
+  el resto. Una salida que vuelve dentro de su jornada no le cuesta a la ciudad ni
+  una unidad.
+
+El juicio del escuadrón pasa a estar **en tiempo**, porque el tiempo es la unidad en
+que se cobra la comida: *¿llego a casa antes de la primera jornada que no puedo
+pagar?* Si no, da la vuelta y el motivo queda registrado
+(`ExpeditionTurnaroundReason.SuppliesLow`). Sigue siendo el único giro que es un
+juicio y no un límite.
+
+**La postura de retirada es la política de ese juicio.** El colchón que el grupo se
+reserva —ahora holgura de reloj— depende de las órdenes que lleva: quien tiene orden
+de seguir tras un contratiempo se guarda la mitad del margen base, y quien tiene
+orden de volver, el doble. Los dos valores son el margen base escalado, no dos
+magnitudes nuevas: la relación es lo que dice algo. Y el colchón compra lo
+imprevisto, que es justo lo que lo gasta: una pelea alarga el viaje, la jornada
+cambia igual, y entonces se come. La orden del jugador no puede ganarle a eso; una
+jornada que nadie puede pagar se registra contra el grupo
+(`WorldEventKind.ExpeditionRationShortfall`, con su propio texto: los que no comieron no
+son residentes y no están en casa) y lo manda de vuelta.
+
+Lo que **todavía no** ocurre, y conviene decirlo: la noche no es aún un evento
+sistémico (ni más encuentros, ni penalización por no dormir), y el hambre acumulada
+no deja estado en el Citizen. Eso es la cadena de #72 y roza DEC-0011; el modelo deja
+sitio para ambas sin rehacerse.
 
 Y ya se mide: `EarlyGameMetrics` libra cada salida terminada —profundidad alcanzada,
 motivo del giro, raciones comidas, recogido frente a entregado, fuentes abiertas
 frente a fuentes gastadas— y `EarlyGameMetricsReport` lo imprime con los números
 crudos detrás de cada proporción. Las cifras no viven aquí a propósito: se leen del
 informe, que sale de una corrida real, y no de una frase que alguien copió a mano.
-
-Todavía no ocurre: el suministro reservado se compromete entero al volver, así que
-lo que no se comió no regresa a la ciudad.
+`ExpeditionDepthCalibrationTests` hace lo mismo con la profundidad y con lo que cada
+ración compra de alcance.
 
 ## El objetivo es una condición, y no hay techo de distancia
 
@@ -188,12 +239,33 @@ un enemigo o nada, y *nada* es el caso más frecuente.
 - Los números viven en `ExpeditionExplorationConfig` y son **provisionales**. Lo
   que fija el diseño es la forma, no los valores.
 
-**Nunca se queda la ciudad sin ningún sitio al que ir** (`DEC-0031`). La tirada del
-camino abre fuentes a un ritmo deliberadamente por debajo de una por salida, así que la
-reserva de sitios **tiende a bajar**; y el grupo que gasta la última fuente material
-vuelve sabiendo dónde hay otra. El suelo es explícito, no probabilístico. Juntas, las
-dos reglas dan la forma que el pilar quiere: casi siempre un sitio donde ir, a veces
-dos, ninguno nunca. **La profundidad compra la elección, no la supervivencia.**
+### Una fuente tiene sitio
+
+Lo que se encuentra caminando **se queda donde se encontró** (`ResourceOpportunity.DistancePx`),
+y una salida enviada a esa fuente tiene que llegar hasta ahí: el camino más cerca no
+tiene nada *para ese recado* (`ExpeditionObjective.FoundBeyondPx`). No es un techo —el
+grupo sigue andando hasta tener su cantidad y sigue sin máximo—, es que la comarca
+cercana no lo tiene.
+
+Es lo único que hace la profundidad **observable** (`DEC-0035`, #81). Un objetivo acotado
+sólo por una cantidad termina en torno a un décimo del eje sea cual sea el eje —cerca de
+la ciudad el hallazgo es más probable, la bolsa se llena antes, y las dos cosas se
+cancelan—, así que los extremos profundos de las tres curvas eran inalcanzables en la
+práctica. Las dos fuentes con las que empieza la ciudad están a distancia cero, que es la
+verdad: son el suelo junto a la puerta. La apertura no cambia.
+
+Y el reconocimiento se vuelve acumulativo: la primera fuente que abre el camino queda a
+la profundidad a la que se encontró, la salida que va a trabajarla gasta su camino allí
+—donde la curva de descubrimiento es más empinada— y lo que encuentra queda más lejos
+todavía. La frontera se empuja sola.
+
+**Nunca se queda la ciudad sin ningún sitio al que ir** (`DEC-0031`). El grupo que gasta
+la última fuente material vuelve sabiendo dónde hay otra: el suelo es explícito, no
+probabilístico. **La profundidad compra la elección, no la supervivencia** — y ahora
+compra más de la que compraba: medido sobre veinte semillas, las fuentes abiertas por
+salida pasaron de 0,675 a 1,014 y los sitios disponibles al despachar de 1,49 a 2,88,
+contra un tope de cuatro. Que eso sea demasiada elección es una decisión de balance, y se
+lee del informe (`MeasureHowManySortiesACityGets`), no de esta frase.
 
 No es un respawn: nada repone una fuente gastada; el suelo **revela** otra, tan
 agotable como la que sustituye y con su propio viaje que pagar, y la crónica la registra
@@ -286,8 +358,30 @@ El jugador configura miembros, formación, posiciones, roles, habilidades
 automáticas, prioridades, equipo, suministros, retirada, protección de heridos
 y objetivo.
 
-- Sólo participan ciudadanos **incorporados explícitamente como héroes**. No
-  existe un segundo tipo de trabajador expedicionario anónimo.
+**Hay una sola acción de salida, y se lee en el orden en que se trabaja:**
+equipo → objetivo → políticas → `Explorar`. No existe un menú de destinos, y
+tampoco una ruta ni un botón aparte para lo que conceptualmente es la misma
+caminata: cuando la historia es la dueña del próximo viaje, el objetivo se
+**lee** en el mismo sitio donde se escribe el resto de la partida. El primer
+viaje de una ciudad es el rastro del espíritu; superado, la exploración es
+ordinaria.
+
+- El objetivo configurable dice **qué** y **cuánta**. El resumen se recalcula
+  con la cantidad, y la cantidad está acotada por lo que la fuente tiene y por
+  el hueco de la bodega (#85 es dueño de esa segunda cota).
+- Una salida material que la ciudad no puede andar **sigue en la lista**, con su
+  motivo: «lo que conocíamos está tomado o agotado» es una frase distinta de «eso
+  no existe aquí», y la primera es la lección — andar más lejos es lo que
+  encuentra más (`DEC-0029`).
+- La superficie de **políticas** es el bloque donde vive la postura de retirada,
+  y dice cuántas raciones cargará la partida. Elegir las raciones todavía no es
+  del jugador: `ExpeditionSupplyRules.RationsToCarry` las deriva del tamaño del
+  grupo, y la pregunta de si esa palanca se abre vive en #68 y #72.
+
+- Quien puede salir es una cuestión de **disponibilidad, no de identidad**: una
+  herida, un compromiso ya debido o sus constantes (`DEC-0037`). Exigir el rol de
+  héroe para andar era el privilegio que #90 eliminó. No existe un segundo tipo de
+  trabajador expedicionario anónimo.
 - La superficie de preparación **muestra los cuatro slots**, y los muestra donde el jugador
   decide: en el menú de despacho, no sólo en la vista de la expedición ya en marcha. Un
   slot ocupado se vacía pulsándolo; el roster de abajo es de donde se elige a quién poner y
@@ -391,6 +485,23 @@ completado las agota. Repetirlas indefinidamente no puede sostener el
 crecimiento: más fuentes exigen reconocimiento, seguridad de ruta o acceso
 territorial.
 
+**La oportunidad no es un menú: es el mapa.** Hay una sola acción de salida, y el
+objetivo es un campo suyo. El jugador nombra *qué* va a buscar la partida y
+*cuánto*; el mundo resuelve *dónde* está — `ResourceExpeditionRules.NearestWorkable`
+devuelve la fuente conocida más cercana que aún se pueda trabajar, y rompe los
+empates por id para que la misma ciudad, con la misma pregunta, no cambie de
+respuesta al recargar. Un encargo de algo que la ciudad nunca ha encontrado
+responde `NoKnownSource` y no manda a nadie. Elegir destino nunca fue la decisión
+que parecía: la ruta de despacho validaba todos los campos de la petición contra
+la tabla, así que la cantidad era la fila y la profundidad era la fuente.
+
+La cantidad que el jugador escribe es el techo de todo lo que la salida puede
+traer: los peldaños de consuelo y la bolsa se recortan al encargo, porque una
+partida enviada por tres no vuelve con seis ni carga sitio para ocho. La distancia
+de la fuente sigue siendo el `FoundBeyondPx` del objetivo — sin eso el encargo se
+completaría en la puerta y la profundidad dejaría de ser observable (`DEC-0035`,
+#81).
+
 Toda oportunidad tiene identidad de ruta o celda, reserva restante, ventana de
 disponibilidad y requisito de acceso, y todo eso se persiste. Un objetivo sin
 esas propiedades es un botón de recursos disfrazado.
@@ -432,6 +543,25 @@ logra transportarla.
   miembros reales, salud/stamina, posiciones, HP y feedback de
   ataque/skill/impacto/knockback reutilizando `CombatantView`.
 - **`ExpeditionPanel`** conserva la planificación y el despacho.
+- **`ExpeditionSummaryPanel`** cuenta la salida **al volver**, que es lo único que un
+  jugador puede hacer con una expedición que no pilotó: entenderla. Dice por qué está en
+  casa (con lo que fue a buscar, con menos, o porque la comida no habría alcanzado), lo
+  que trajo frente a lo que recogió, el terreno andado, y **el tiempo con sus causas en
+  el orden en que pasaron**: estimado al partir, cada cosa que lo movió, y lo que tardó
+  con su diferencia firmada.
+
+  Dos reglas lo gobiernan. La vista **no calcula ni deduce**: los tiempos, los eventos y
+  la diferencia salen de `ExpeditionSummarySnapshot`, que lee el registro que el dominio
+  escribió mientras el grupo andaba, así que el resumen no puede contar una historia que
+  el viaje no tuvo. Y **la cuenta cuadra**: lo que los eventos cuestan más lo que costó
+  la búsqueda es exactamente la diferencia contra la estimación — medido en una salida
+  real, dos encuentros explicaban dieciséis minutos de un retraso de noventa y dos, y una
+  lista que sólo los enseñara dejaría al lector haciendo una suma que no sale.
+
+  Es el relato de una sesión y no un registro restaurable: la descripción de una salida
+  terminada no se persiste a propósito (`CityWorld.RecordExpeditionResult`), así que una
+  ciudad reabierta no tiene resumen que mostrar. `ExpeditionSummarySnapshotTests` lo fija,
+  para que el día que tenga que sobrevivir sea una decisión y no una sorpresa.
 - Los sprites de expedición son los más detallados del juego; hoy siguen siendo
   provisionales.
 

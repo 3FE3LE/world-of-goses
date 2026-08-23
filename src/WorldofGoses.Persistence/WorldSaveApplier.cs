@@ -573,7 +573,8 @@ internal static class WorldSaveApplier
                     state,
                     opportunity.ReservedByExpeditionId is int expeditionId
                         ? new ExpeditionId(expeditionId)
-                        : null));
+                        : null,
+                    Math.Max(0, opportunity.DistancePx)));
         }
 
         world._expeditions.Clear();
@@ -581,11 +582,11 @@ internal static class WorldSaveApplier
         world._nextExpeditionId = 1;
         foreach (ExpeditionSave expedition in save.Expeditions)
         {
-            ExpeditionSupplyRequirement supplyRequirement =
+            ExpeditionProvisions provisions =
                 expedition.SupplyAmount > 0
                 && ResourceTypeSaveIds.TryParse(expedition.SupplyResource, out ResourceType supply)
-                    ? ExpeditionSupplyRequirement.Required(supply, expedition.SupplyAmount)
-                    : ExpeditionSupplyRequirement.None;
+                    ? ExpeditionProvisions.Carried(supply, expedition.SupplyAmount)
+                    : ExpeditionProvisions.None;
             _ = ExpeditionStatusSaveIds.TryParse(expedition.Status, out ExpeditionStatus status);
             _ = ExpeditionRewardKindSaveIds.TryParse(
                 string.IsNullOrEmpty(expedition.RewardKind)
@@ -625,7 +626,7 @@ internal static class WorldSaveApplier
                 expedition.MemberCitizenIds.Select(id => new CitizenId(id)).ToArray(),
                 expedition.StartTick,
                 expedition.EndTick,
-                supplyRequirement,
+                provisions,
                 reward,
                 expedition.ReservationId is int reservationId
                     ? new ResourceReservationId(reservationId)
@@ -672,6 +673,7 @@ internal static class WorldSaveApplier
                 expedition.CollectedAmount,
                 expedition.LastRolledStretchIndex,
                 expedition.MemberTicksAway,
+                expedition.RationsEaten,
                 Enum.TryParse(
                     expedition.TurnaroundReason,
                     ignoreCase: true,
@@ -713,6 +715,23 @@ internal static class WorldSaveApplier
         // can be re-taken on the same person, and a task whose citizen or patch no
         // longer exists is dropped rather than throwing: a lost gather is not worth
         // costing the player their city.
+        // Decisions come back as they were written, in order. Nothing re-derives
+        // them from a citizen's profile on load: a decision the story took is
+        // world state, and re-deriving would silently disagree with the ledger
+        // the moment a decision comes from anywhere but onboarding.
+        foreach (DecisionRecordSave decision in save.Decisions)
+        {
+            if (decision is null) continue;
+            if (string.IsNullOrWhiteSpace(decision.ConversationId)) continue;
+            if (string.IsNullOrWhiteSpace(decision.DecisionId)) continue;
+            if (string.IsNullOrWhiteSpace(decision.AnswerId)) continue;
+            world.Decisions.TryRecord(new DecisionRecord(
+                decision.ConversationId,
+                decision.DecisionId,
+                decision.AnswerId,
+                Math.Max(0, decision.Tick)));
+        }
+
         foreach (GatheringTaskSave gathering in save.GatheringTasks)
         {
             if (gathering is null) continue;
@@ -736,6 +755,7 @@ internal static class WorldSaveApplier
         // the same tick the session that wrote it would have.
         world.RestampTravelDurations();
 
+        world.SetFirstCitizenMetAtTickForRestore(save.FirstCitizenMetAtTick);
         if (save.PendingProspectSeed is int prospectSeed)
         {
             // The profile is regenerated, not stored, so every input the
@@ -849,6 +869,9 @@ internal static class WorldSaveApplier
         {
             return null;
         }
-        return ExpeditionObjective.Gather(resource, expedition.ObjectiveAmount);
+        return ExpeditionObjective.Gather(
+            resource,
+            expedition.ObjectiveAmount,
+            Math.Max(0, expedition.ObjectiveFoundBeyondPx));
     }
 }

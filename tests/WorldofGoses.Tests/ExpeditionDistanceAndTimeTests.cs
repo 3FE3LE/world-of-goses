@@ -265,7 +265,7 @@ public sealed class ExpeditionDistanceAndTimeTests
             [new CitizenId(1)],
             startTick: 0,
             estimatedArrivalTick: 100,
-            ExpeditionSupplyRequirement.None,
+            ExpeditionProvisions.None,
             ExpeditionReward.Discovery,
             reservationId: null,
             status: ExpeditionStatus.Active,
@@ -286,6 +286,9 @@ public sealed class ExpeditionDistanceAndTimeTests
             for (int i = 0; i < startTick; i++) world.AdvanceWorldTick();
             Citizen hero = world.Hero!;
             hero.ConsumeStamina(hero.CurrentStamina - 1);
+            // A tired party still wins a real fight, so the setback these tests are about needs
+            // the lever the fight reads: arriving hurt.
+            TestHelpers.LeaveCitizenTooHurtToWin(hero);
             ExpeditionRequest request = ExpeditionRequest.Reconnaissance(
                 hero.Id,
                 ExpeditionRetreatPosture.RetreatAfterSetback);

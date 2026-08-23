@@ -21,7 +21,14 @@ public sealed record HeroProfileSnapshot(
     string ElementalAffinity,
     FounderCubeProfile CubeProfile,
     string LineageSignature,
-    FounderNarrativeMemory NarrativeMemory,
+    /// <summary>
+    /// What the founder answered during onboarding, read from the city's decision
+    /// ledger. This field used to be the <c>FounderNarrativeMemory</c> carried on
+    /// the citizen's profile: it reached this snapshot, reached the presentation
+    /// layer, and was never rendered — the game collected decisions and showed
+    /// none of them (#97).
+    /// </summary>
+    IReadOnlyList<DecisionRecord> Decisions,
     /// <summary>
     /// The consequence this citizen expresses when a technique permits it,
     /// derived canonically from the elemental affinity. Onboarding produces it,
@@ -92,7 +99,7 @@ public sealed record HeroProfileSnapshot(
             ProfileCatalog.DisplayName(profile.CanonicalElementalAffinity),
             profile.CubeProfile,
             CubeScoring.Signature(profile.Lineage),
-            profile.FounderOnboardingResult?.NarrativeMemory ?? FounderNarrativeMemory.Empty,
+            world.Decisions.For(FounderNarrativeCatalog.ConversationId),
             ProfileCatalog.DisplayName(hero.CombatNature.PhysicalExpression),
             new[]
             {

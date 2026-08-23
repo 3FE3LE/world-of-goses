@@ -448,6 +448,23 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "expedition-idle":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Idle);
                 break;
+            case "expedition-two-parties":
+                ShowTwoActiveExpeditionsForVisualRegression();
+                break;
+            case "expedition-summary":
+                ShowExpeditionSummaryForVisualRegression();
+                break;
+            case "expedition-turned-hungry":
+                ShowHungryReturnForVisualRegression();
+                break;
+            case "expedition-idle-cache-ready":
+                // The owed fixture: sorties unlocked and sources untouched, which is the
+                // only state in which the material objective summary renders at all.
+                ShowFreshExpeditionPlanningForVisualRegression(finishTheCache: true);
+                break;
+            case "expedition-idle-errand":
+                ShowErrandPlanningForVisualRegression();
+                break;
             case "expedition-idle-fresh":
                 // The live slot has spent every source it started with, so the panel there
                 // can only ever show "this finite opportunity is used up" — which meant the
@@ -466,6 +483,12 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                 break;
             case "citizen-click-summary":
                 ShowCitizenClickSummaryForVisualRegression();
+                break;
+            case "gather-by-chosen-citizen":
+                ShowGatherByChosenCitizenForVisualRegression();
+                break;
+            case "party-gather":
+                ShowPartyGatherForVisualRegression();
                 break;
             case "expedition-active":
                 ShowExpeditionForVisualRegression(ExpeditionFixtureState.Active);
@@ -571,6 +594,12 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "firstnight-manifested":
                 ShowFirstNightForVisualRegression();
                 break;
+            case "firstnight-directive":
+                ShowFirstNightBeatForVisualRegression(FirstNightStage.ColdExplained);
+                break;
+            case "firstnight-spoken":
+                ShowFirstNightBeatForVisualRegression(FirstNightStage.ShelterBuilt);
+                break;
             // The four moments the ambient day/night curve is built
             // around. Reviewing the tint needs a pinned hour: otherwise
             // the captured time is whatever the save happens to hold.
@@ -618,6 +647,9 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             case "migrant":
                 GetNode<MigrantPanel>(CityNodePaths.MigrantPanel)
                     .ShowForVisualRegression();
+                break;
+            case "prospect-waiting":
+                ShowProspectWaitingForVisualRegression();
                 break;
             case "migrant-cube":
                 ShowMigrantCubeForVisualRegression();
@@ -1265,7 +1297,16 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// this fixture backs asserts that the dialogue strip is actually on
     /// screen, not merely that the domain says the night is active.
     /// </summary>
-    private void ShowFirstNightForVisualRegression()
+    private void ShowFirstNightForVisualRegression() =>
+        ShowFirstNightBeatForVisualRegression(FirstNightStage.Manifested);
+
+    /// <summary>
+    /// The authored night composed at one beat, so each state of the dialogue box
+    /// can be reviewed as a frame: narration with nobody named, the build
+    /// directive, and the one line the spirit says out loud — which is also the
+    /// only beat where the portrait frame appears at all.
+    /// </summary>
+    private void ShowFirstNightBeatForVisualRegression(FirstNightStage target)
     {
         CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
         CitizenProfile nightProfile = NewFounderProfile(LineageId.Ardhen);
@@ -1281,6 +1322,11 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         }
         fixture.SeedStartingForests();
         fixture.SeedStartingOpportunities();
+        if (target != FirstNightStage.Manifested
+            && !DriveFirstNightToStageForVisualFixture(fixture, target))
+        {
+            return;
+        }
         controller.SeedFixtureWorld(fixture);
         GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
     }
@@ -1397,6 +1443,43 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     /// <summary>
     /// Builds a city that actually holds a migrant, so the capture can show the
     /// per-citizen cube variation of <c>DEC-0019</c>.
+
+    /// <summary>
+    /// Someone standing in the camp waiting for an answer — the state the accept/decline
+    /// pair exists for, and the one no capture had because every fixture accepted the
+    /// prospect on the way to showing something else.
+    /// </summary>
+    private void ShowProspectWaitingForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        foreach (FoundingSiteModule module in new[]
+        {
+            FoundingSiteModule.Bedroll,
+            FoundingSiteModule.Canopy,
+        })
+        {
+            if (!FinishFoundingSiteModuleForVisualFixture(fixture, module)) return;
+        }
+
+        // Met on the road, which needs no Town Hall (DEC-0036): a camp cannot send for
+        // people but it can meet one.
+        int citySeed = MigrantGenerator.CitySeed(fixture.Hero!);
+        CitizenProfile profile = MigrantGenerator.Profile(citySeed, fixture.CurrentTick, 42);
+        string name = MigrantGenerator.Name(citySeed, fixture.CurrentTick, 42);
+        if (fixture.TryHostProspectMetOnTheRoad(profile, name)
+            != CityWorld.MigrantOutcome.Success)
+        {
+            GD.PushError("Prospect fixture could not host anyone.");
+            return;
+        }
+
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        GetNode<MigrantPanel>(CityNodePaths.MigrantPanel)
+            .ShowForVisualRegression(acceptPendingProspect: false);
+    }
     ///
     /// Hosting a prospect needs a Town Hall and accepting one needs free
     /// housing, and the default fixture world has neither: the first version of
@@ -2076,7 +2159,6 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             appearanceSeed: nextId * 11,
             profile: founder.Profile);
         controller.RegisterFixtureCitizen(patient);
-        controller.TryIncorporateHero(patient.Id);
         WorldEvent woundEvent = controller.RecordFixtureLogEvent(
             controller.CurrentTick,
             WorldEventKind.WoundSustained,
@@ -2101,7 +2183,6 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             appearanceSeed: nextId * 11,
             profile: founder.Profile);
         world.RegisterCitizen(patient);
-        world.TryIncorporateHero(patient.Id);
         WorldEvent woundEvent = world.Log.Record(
             world.CurrentTick,
             WorldEventKind.WoundSustained,
@@ -2139,14 +2220,144 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
     }
 
     /// <summary>
+    /// The roster panel's answer to "who acts". A second citizen is chosen through the
+    /// same observation seam <c>MigrantPanel.SelectCitizen</c> writes, and then the map
+    /// is left completely alone: no macro click, no panel on screen. The capture's own
+    /// clicks order a gather from a tree, and whoever walks out to it is the proof.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately does not open the panel. Driving a modal from the input harness is a
+    /// separate fight — the close button did not answer three attempts — and the state
+    /// under test is not "the panel renders" but "an order goes to whoever the panel
+    /// chose". The seam is the controller's observed citizen, which outlives the panel.
+    /// </remarks>
+    private void ShowGatherByChosenCitizenForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        // A hermetic world, not the live save. The first version of this fixture used
+        // GetFixtureWorld() like its neighbours do, and the live save advances between
+        // runs: two captures a few hours apart landed on day 96 at 13:33 and day 97 at
+        // 01:46, and at night nobody is available to be sent anywhere. A fixture whose
+        // answer depends on when it was run cannot prove anything.
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        if (fixture.Hero is not Citizen founder)
+        {
+            GD.PushError("Chosen-citizen fixture needs a founder to contrast against.");
+            return;
+        }
+
+        int nextId = fixture.Citizens.Keys.Max(id => id.Value) + 1;
+        var neighbour = new Citizen(
+            new CitizenId(nextId),
+            "Vecina",
+            appearanceSeed: nextId * 13,
+            profile: founder.Profile);
+        fixture.RegisterCitizen(neighbour);
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        if (!controller.SelectCitizenForObservation(neighbour.Id))
+        {
+            GD.PushError(
+                $"Chosen-citizen fixture could not choose citizen {nextId}; the order " +
+                "would fall back to the founder and the capture would prove nothing.");
+        }
+    }
+
+    /// <summary>
+    /// A city of three where the capture, not the fixture, decides who works: nobody is
+    /// pre-selected. The clicks pick one citizen, shift-click a second onto the same pick,
+    /// and then order a gather from one tree — so the frame answers whether "choose the
+    /// people, then choose the action" reaches two people at once.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately picks nothing through the controller seam. The sibling fixture
+    /// <c>gather-by-chosen-citizen</c> covers the roster panel's choice and says in its own
+    /// remark that it does not exercise the pointer; this one exists for exactly the half
+    /// that one skipped, and a fixture that pre-selected anybody would skip it again.
+    /// The click targets are logged on the way in — the party's positions are the fixture's
+    /// only output that a capture author needs to aim at.
+    /// </remarks>
+    private void ShowPartyGatherForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        if (fixture.Hero is not Citizen founder)
+        {
+            GD.PushError("Party-gather fixture needs a founder to contrast against.");
+            return;
+        }
+
+        int nextId = fixture.Citizens.Keys.Max(id => id.Value) + 1;
+        foreach (string name in PartyFixtureNeighbourNames)
+        {
+            var neighbour = new Citizen(
+                new CitizenId(nextId),
+                name,
+                appearanceSeed: nextId * 13,
+                profile: founder.Profile);
+            fixture.RegisterCitizen(neighbour);
+            nextId++;
+        }
+        // Daytime, because at night everybody is asleep at home and a citizen at home is
+        // not drawn — so the map would have nobody to point at but the founder, and the
+        // gesture under test is pointing at two different people.
+        while (!GameClock.IsDaytime(fixture.CurrentTick)) fixture.AdvanceWorldTick();
+        controller.SeedFixtureWorld(fixture);
+        GetNode<AstralOnboardingView>(CityNodePaths.OnboardingView).Hide();
+        GetNode<MacroStreetLiveView>(CityNodePaths.MacroLiveView)
+            .LogCitizenClickTargetsForVisualRegression();
+    }
+
+    /// <summary>
+    /// Two neighbours, because one is enough to prove somebody other than the founder can
+    /// work and only two can prove a party is not a single actor with extra steps.
+    /// </summary>
+    private static readonly string[] PartyFixtureNeighbourNames = { "Vecina", "Rovan" };
+
+    /// <summary>
     /// Opens the planning panel on a hermetic city with untouched opportunities, so the
     /// objective summary can be reviewed instead of the depleted-source message.
     /// </summary>
-    private void ShowFreshExpeditionPlanningForVisualRegression()
+    /// <summary>
+    /// A city past its first night with the Cache finished, which is the only state in
+    /// which the material objectives are dispatchable at all.
+    /// </summary>
+    private CityWorld? NewCacheReadyPlanningWorld()
+    {
+        CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
+        var fixture = new CityWorld();
+        HeroCreationResult heroResult = fixture.TryCreateHero(new HeroCreationRequest(
+            "Aster",
+            profile,
+            profile.Gender));
+        if (!heroResult.IsSuccess)
+        {
+            GD.PushError($"Planning fixture could not create Founder: {heroResult.Outcome}.");
+            return null;
+        }
+        fixture.SeedStartingForests();
+        fixture.SeedStartingOpportunities();
+        if (!DriveFirstNightToDawnForVisualFixture(fixture)) return null;
+        return FinishFoundingSiteModuleForVisualFixture(fixture, FoundingSiteModule.Cache)
+            ? fixture
+            : null;
+    }
+
+    private void ShowFreshExpeditionPlanningForVisualRegression(
+        bool finishTheCache = false)
     {
         // The night is driven to dawn because it is what builds the Campfire and the
         // Cache: without them the panel answers "finish those first" and the summary is
         // still not what a reviewer sees.
+        //
+        // Except the night stops at the Campfire, so it never was: three capture passes
+        // in a row recorded the material objective summary as unobserved because both
+        // material objectives stay disabled without the Cache. `finishTheCache` is that
+        // owed fixture — the module is authorised and its progress seeded, the same seam
+        // the night itself uses, rather than a founder working a multi-day site inside a
+        // screenshot.
         CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
         CitizenProfile profile = NewFounderProfile(LineageId.Kovari);
         var fixture = new CityWorld();
@@ -2162,9 +2373,267 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         fixture.SeedStartingForests();
         fixture.SeedStartingOpportunities();
         if (!DriveFirstNightToDawnForVisualFixture(fixture)) return;
+        if (finishTheCache && !FinishFoundingSiteModuleForVisualFixture(
+                fixture,
+                FoundingSiteModule.Cache))
+        {
+            return;
+        }
         controller.SeedFixtureWorld(fixture);
         OpenAndValidateExpeditionPanel(
             GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// The configurable objective, which no fixture could reach before: while the trail
+    /// is still there it owns the next journey, so every planning capture showed the
+    /// authored surface and the one the player writes had none. Here the founder is
+    /// already walking the trail and a second, ordinary citizen is home, so the panel
+    /// shows what it shows for the rest of the game.
+    /// </summary>
+    private void ShowErrandPlanningForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 4);
+
+        Citizen companion = new(
+            new CitizenId(43),
+            "Vela",
+            appearanceSeed: 4343,
+            NewFounderProfile(LineageId.Eirune));
+        fixture.RegisterCitizen(companion);
+
+        ResourceOpportunity? trail = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.Kind == ResourceOpportunityKind.SpiritTrailSearch
+                && candidate.State == ResourceOpportunityState.Available);
+        if (trail is null)
+        {
+            GD.PushError("Errand fixture found no trail for the founder to be walking.");
+            return;
+        }
+        // Founder-only by contract, and sending them is what hands the objective back to
+        // the player: the story has had its sortie.
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            trail.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Errand fixture could not walk the trail: {started.Outcome}.");
+            return;
+        }
+        for (int spent = 0; spent < 40; spent++) fixture.AdvanceWorldTick();
+
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// Two parties out at once, which the city could not do at all until #84: a journey
+    /// in flight used to hide the whole preparation surface, so a deep sortie switched
+    /// the outer half of the game off for as long as it lasted.
+    /// </summary>
+    private void ShowTwoActiveExpeditionsForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.TryConsume(
+            ResourceType.Food,
+            fixture.Resources.Total(ResourceType.Food));
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 2);
+
+        // A second person who can be sent — no role granted, none needed (DEC-0038).
+        // The founder alone could never have shown this.
+        Citizen companion = new(
+            new CitizenId(42),
+            "Vela",
+            appearanceSeed: 4242,
+            NewFounderProfile(LineageId.Eirune));
+        fixture.RegisterCitizen(companion);
+        foreach (ResourceOpportunityKind kind in new[]
+        {
+            ResourceOpportunityKind.NearbyFoodForage,
+            ResourceOpportunityKind.FallenWoodSearch,
+        })
+        {
+            ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+                candidate => candidate.Kind == kind
+                    && candidate.State == ResourceOpportunityState.Available);
+            Citizen? free = fixture.Citizens.Values.FirstOrDefault(
+                citizen => citizen.CanJoinExpedition);
+            if (source is null || free is null)
+            {
+                GD.PushError($"Two-party fixture ran out of {(source is null ? "sources" : "people")}.");
+                return;
+            }
+            ExpeditionStartResult started = fixture.StartResourceExpedition(
+                source.Id,
+                new[] { free.Id },
+                ExpeditionRetreatPosture.ContinueAfterSetback);
+            if (!started.IsSuccess)
+            {
+                GD.PushError($"Two-party fixture could not dispatch: {started.Outcome}.");
+                return;
+            }
+        }
+        for (int spent = 0; spent < 40; spent++) fixture.AdvanceWorldTick();
+
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// The return summary of a real sortie: dispatched against a real source and walked
+    /// to its end, so the times, the haul and the road are the ones the domain wrote
+    /// rather than a composed example.
+    /// </summary>
+    private void ShowExpeditionSummaryForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+        fixture.Resources.DepositToCityInventory(ResourceType.Food, 2);
+
+        ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.State == ResourceOpportunityState.Available
+                && candidate.Kind == ResourceOpportunityKind.FallenWoodSearch);
+        if (source is null)
+        {
+            GD.PushError("Summary fixture found no wood source to send anyone to.");
+            return;
+        }
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            source.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Summary fixture could not dispatch: {started.Outcome}.");
+            return;
+        }
+        Expedition expedition = fixture.Expeditions[started.ExpeditionId!.Value];
+        for (int spent = 0; spent < 8_000 && expedition.Status == ExpeditionStatus.Active; spent++)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        if (expedition.Status == ExpeditionStatus.Active)
+        {
+            GD.PushError("Summary fixture ran out of ticks before the party came home.");
+            return;
+        }
+
+        // Read before seeding, and that is not a shortcut: seeding installs the fixture
+        // through Capture/ApplyTo, and a finished sortie's description is deliberately
+        // not persisted (`CityWorld.RecordExpeditionResult`), so the round trip drops it.
+        // The snapshot is a plain record and survives.
+        ExpeditionSummarySnapshot? summary = ExpeditionSummarySnapshot.Latest(fixture);
+        controller.SeedFixtureWorld(fixture);
+        if (summary is null)
+        {
+            GD.PushError("Summary fixture finished a sortie and the world remembers none.");
+            return;
+        }
+        GetNode<ExpeditionSummaryPanel>(CityNodePaths.CenterExpeditionSummaryPanel)
+            .Present(summary);
+    }
+
+    /// <summary>
+    /// A party that turned for home because it had no food for another jornada. The
+    /// state the food rule exists to produce, and the one no capture had: it is built by
+    /// leaving with an empty larder late in the day, which is exactly the risk the rule
+    /// says a player is allowed to run (DEC-0034).
+    /// </summary>
+    private void ShowHungryReturnForVisualRegression()
+    {
+        CityWorldController controller = GetNode<CityWorldController>(CityNodePaths.Controller);
+        CityWorld? fixture = NewCacheReadyPlanningWorld();
+        if (fixture is null) return;
+
+        // Nothing on the shelf, so the party shoulders nothing and owns only the
+        // jornada it left on.
+        fixture.Resources.TryConsume(
+            ResourceType.Food,
+            fixture.Resources.Total(ResourceType.Food));
+        // Late enough in the day that the walk home plus the cushion its orders keep no
+        // longer fits before daybreak.
+        while (GameClock.TickWithinDay(fixture.CurrentTick) != GameClock.WorkdayStartTick - 500)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        ResourceOpportunity? source = fixture.ResourceOpportunities.Values.FirstOrDefault(
+            candidate => candidate.State == ResourceOpportunityState.Available
+                && candidate.Kind != ResourceOpportunityKind.SpiritTrailSearch);
+        if (source is null)
+        {
+            GD.PushError("Hungry-return fixture found no material source to send anyone to.");
+            return;
+        }
+        ExpeditionStartResult started = fixture.StartResourceExpedition(
+            source.Id,
+            new[] { fixture.Hero!.Id },
+            ExpeditionRetreatPosture.ContinueAfterSetback);
+        if (!started.IsSuccess)
+        {
+            GD.PushError($"Hungry-return fixture could not dispatch: {started.Outcome}.");
+            return;
+        }
+        Expedition expedition = fixture.Expeditions[started.ExpeditionId!.Value];
+        for (int spent = 0; spent < 400 && !expedition.HasTurnedAround; spent++)
+        {
+            fixture.AdvanceWorldTick();
+        }
+        if (expedition.TurnaroundReason != ExpeditionTurnaroundReason.SuppliesLow)
+        {
+            GD.PushError(
+                "Hungry-return fixture wanted a party turned by its food and got "
+                    + $"{expedition.TurnaroundReason}.");
+            return;
+        }
+        controller.SeedFixtureWorld(fixture);
+        OpenAndValidateExpeditionPanel(
+            GetNode<ExpeditionPanel>(CityNodePaths.CenterExpeditionPanel));
+    }
+
+    /// <summary>
+    /// Finishes one founding-site module in a fixture world by paying for it and
+    /// seeding its progress, which is what the first night already does for its own
+    /// modules.
+    /// </summary>
+    private static bool FinishFoundingSiteModuleForVisualFixture(
+        CityWorld world,
+        FoundingSiteModule module)
+    {
+        // Already there is done: the authored night builds some of these itself, and asking
+        // for one twice is refused as an unmet prerequisite rather than ignored.
+        if (world.HasFoundingSiteModule(module)) return true;
+        ConstructionProject? project = world.Projects.Values.FirstOrDefault(
+            candidate => candidate.Kind == ConstructionKind.FoundingSite);
+        if (project is null)
+        {
+            GD.PushError("Planning fixture has no founding site to extend.");
+            return false;
+        }
+        foreach (RecipeInput input in FoundingSiteRules.InputsFor(module))
+        {
+            world.Resources.DepositToCityInventory(input.Resource, input.Amount);
+        }
+        ConstructionAuthorizationResult authorization =
+            world.TryAuthorizeFoundingSiteModule(project.Id, module);
+        if (!authorization.IsSuccess)
+        {
+            GD.PushError($"Planning fixture could not authorise {module}: {authorization.Outcome}.");
+            return false;
+        }
+        project.SeedProgressForFixture(project.RequiredWork);
+        world.AdvanceWorldTick();
+        if (world.HasFoundingSiteModule(module)) return true;
+        GD.PushError($"Planning fixture seeded {module} and it did not complete.");
+        return false;
     }
 
     private void ShowExpeditionForVisualRegression(ExpeditionFixtureState state)
@@ -2423,12 +2892,25 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
         return true;
     }
 
-    private static bool DriveFirstNightToDawnForVisualFixture(CityWorld world)
+    /// <summary>
+    /// Drives the authored night up to <paramref name="target"/> and stops there,
+    /// building whatever module each waiting stage asks for.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a fixture can compose a *beat* rather than only the whole
+    /// night. The visual matrix had one first-night fixture, the opening one, so
+    /// the tail, the build directive and the single line the spirit says out loud
+    /// had never been captured — they were reached by hand with pointer clicks
+    /// while diagnosing #96, which is not coverage.
+    /// </remarks>
+    private static bool DriveFirstNightToStageForVisualFixture(
+        CityWorld world,
+        FirstNightStage target)
     {
         FirstNightState night = world.FirstNight!;
         ConstructionProject? project = null;
         int safety = 32;
-        while (night.Stage < FirstNightStage.Sleeping && safety-- > 0)
+        while (night.Stage < target && safety-- > 0)
         {
             if (FirstNightRules.WaitsForModule(night.Stage))
             {
@@ -2442,7 +2924,7 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
                     : world.TryAuthorizeFoundingSiteModule(project.Id, module);
                 if (!authorization.IsSuccess)
                 {
-                    GD.PushError($"Spirit Trail fixture stalled at {night.Stage}: {authorization.Outcome}.");
+                    GD.PushError($"First-night fixture stalled at {night.Stage}: {authorization.Outcome}.");
                     return false;
                 }
                 project ??= world.Projects.Values.Single();
@@ -2451,12 +2933,16 @@ public partial class CityPrototype : Node, WorldofGoses.Testing.IVisualFixtureHo
             }
             else if (!world.TryCloseFirstNightDialogue())
             {
-                GD.PushError($"Spirit Trail fixture dialogue stalled at {night.Stage}.");
+                GD.PushError($"First-night fixture dialogue stalled at {night.Stage}.");
                 return false;
             }
         }
-        return night.Stage == FirstNightStage.Sleeping && world.TryCloseFirstNightDialogue();
+        return night.Stage == target;
     }
+
+    private static bool DriveFirstNightToDawnForVisualFixture(CityWorld world) =>
+        DriveFirstNightToStageForVisualFixture(world, FirstNightStage.Sleeping)
+        && world.TryCloseFirstNightDialogue();
 
     private static void AdvanceSpiritTrailVisualFixture(
         CityWorld world,

@@ -138,6 +138,23 @@ public partial class HeroProfileView : Control
         AddBody($"{UiText.Get("Dominio")} {hero.CubeProfile.Domain} / {hero.CubeProfile.Reach} {UiText.Get("Alcance")}");
         AddBody($"{UiText.Get("Firma")} · {UiText.Get(hero.LineageSignature)}");
 
+
+        // The decisions the player made in the astral onboarding, shown for the
+        // first time. They were already being scored, persisted and carried into
+        // this very snapshot; nothing rendered them, so the founder's answers
+        // were a diary the game wrote and nobody read (#97).
+        if (hero.Decisions.Count > 0)
+        {
+            AddHeading(UiText.Get("ui.hero_profile.decisions"));
+            foreach (DecisionRecord decision in hero.Decisions)
+            {
+                if (NarrativeAnswerText.Describe(decision) is not { } described) continue;
+                AddBody(UiText.Format(
+                    "ui.hero_profile.decision_line",
+                    described.Question,
+                    described.Answer));
+            }
+        }
         AddHeading(UiText.Get("Afinidad"));
         AddBody(UiText.Format("ui.hero_profile.elemental_affinity", UiText.Get(hero.ElementalAffinity)));
         // The physical expression is derived from the affinity, so it belongs on

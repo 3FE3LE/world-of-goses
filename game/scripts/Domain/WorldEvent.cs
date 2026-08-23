@@ -28,6 +28,22 @@ public enum WorldEventKind
     ExpeditionFailed,
     ExpeditionCancelled,
     FoodRationShortfall,
+
+    /// <summary>
+    /// A party away from the city reached a jornada it could not feed. Its own kind and
+    /// not the city's: the ones who went unfed are not residents and they are not at
+    /// home, so the city's wording would have been false about both.
+    /// </summary>
+    ExpeditionRationShortfall,
+
+    /// <summary>
+    /// The road held someone. Not a resource and not a fight: a person met at the far end
+    /// of an errand, who walked back with the party and is now waiting for an answer.
+    /// </summary>
+    CitizenMetOnTheRoad,
+
+    /// <summary>The camp said no, or said nothing, and the person walked on.</summary>
+    ProspectMovedOn,
     ExpeditionEncounterResolved,
     ExpeditionRetreated,
     WoundSustained,

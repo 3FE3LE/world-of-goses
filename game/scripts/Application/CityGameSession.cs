@@ -480,16 +480,16 @@ public sealed class CityGameSession
     // Cultivation
     // ------------------------------------------------------------------------
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId)
+    public CultivationActionResult TrySowCultivationSite(BuildingId siteId, CitizenId? worker = null)
     {
-        CultivationActionResult result = _world.TrySowCultivationSite(siteId);
+        CultivationActionResult result = _world.TrySowCultivationSite(siteId, worker);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId)
+    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId, CitizenId? worker = null)
     {
-        CultivationActionResult result = _world.TryHarvestCultivationSite(siteId);
+        CultivationActionResult result = _world.TryHarvestCultivationSite(siteId, worker);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
@@ -514,26 +514,35 @@ public sealed class CityGameSession
 
     public NaturalResourceGatherResult GetNaturalResourceGatherAvailability(
         int patchId,
-        int unitId) =>
-        _world.NaturalResourceGatherAvailability(patchId, unitId);
+        int unitId,
+        CitizenId? gatherer = null) =>
+        _world.NaturalResourceGatherAvailability(patchId, unitId, gatherer);
 
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int unitId,
-        int amount)
+        int amount,
+        CitizenId? gatherer = null)
     {
-        NaturalResourceGatherResult result = _world.TryGatherFromPatch(patchId, unitId, amount);
+        NaturalResourceGatherResult result =
+            _world.TryGatherFromPatch(patchId, unitId, amount, gatherer);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
 
     /// <summary>
-    /// Orders the hero to work a resource unit. The gather itself happens when the work
-    /// is done, on the world's clock — this only starts it.
+    /// Orders a citizen to work a resource unit — the founder when nobody is named,
+    /// which is what a city of one wants and not a privilege (DEC-0037). The gather
+    /// itself happens when the work is done, on the world's clock; this only starts it.
     /// </summary>
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null)
     {
-        GatheringStartResult result = _world.TryStartGathering(patchId, unitId, amount);
+        GatheringStartResult result =
+            _world.TryStartGathering(patchId, unitId, amount, gatherer);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
@@ -549,6 +558,18 @@ public sealed class CityGameSession
     public ExpeditionStartResult StartExpedition(ExpeditionRequest request)
     {
         ExpeditionStartResult result = _world.StartExpedition(request);
+        if (result.IsSuccess) _isDirty = true;
+        return result;
+    }
+
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture)
+    {
+        ExpeditionStartResult result =
+            _world.StartExploration(memberIds, resource, amount, retreatPosture);
         if (result.IsSuccess) _isDirty = true;
         return result;
     }
@@ -624,6 +645,10 @@ public sealed class CityGameSession
     public ExpeditionRailSnapshot GetExpeditionRailSnapshot() =>
         ExpeditionRailSnapshot.From(_world);
 
+    /// <summary>The newest finished sortie, or null when the world remembers none.</summary>
+    public ExpeditionSummarySnapshot? GetLatestExpeditionSummary() =>
+        ExpeditionSummarySnapshot.Latest(_world);
+
     public ExpeditionLiveSnapshot? GetExpeditionLiveSnapshot(ExpeditionId expeditionId) =>
         ExpeditionLiveSnapshot.From(_world, expeditionId);
 
@@ -697,6 +722,16 @@ public sealed class CityGameSession
     public bool IsHousingFull => _world.AvailableHousing == 0;
 
     public bool HasPendingProspect => _world.PendingProspect is not null;
+
+    /// <summary>Who is waiting for an answer, or null when nobody is.</summary>
+    public string? PendingProspectName => _world.PendingProspect?.Name;
+
+    public bool TryDeclinePendingProspect()
+    {
+        bool declined = _world.TryDeclinePendingProspect();
+        if (declined) MarkDirty();
+        return declined;
+    }
 
     public int CurrentProductionRate(BuildingId buildingId) =>
         _world.CurrentProductionRate(buildingId);

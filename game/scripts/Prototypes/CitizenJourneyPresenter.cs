@@ -1,5 +1,4 @@
 #nullable enable
-using System;
 using System.Collections.Generic;
 using Godot;
 using WorldofGoses.Domain;
@@ -17,6 +16,13 @@ namespace WorldofGoses.Prototypes;
 /// arrival authority — the calculate arrival tick is the domain's; the
 /// presenter only renders the route to that tick.
 /// </summary>
+/// <remarks>
+/// The founder is no longer a second implementation of a journey. He and every other
+/// citizen keep their position and route in a <see cref="JourneyMotion"/>, so the fifteen
+/// values that used to exist twice exist once, and the properties on either side are
+/// forwarding views onto it. See <see cref="JourneyMotion"/> for why the sprite carrier
+/// deliberately stays outside the shared type.
+/// </remarks>
 internal sealed class CitizenJourneyPresenter
 {
     /// <summary>Per-citizen journey state. Lifted from the view's
@@ -39,19 +45,64 @@ internal sealed class CitizenJourneyPresenter
         /// carrier from <c>CitizenSpriteBank</c> first.
         /// </summary>
         public CitizenSpriteCarrier Carrier;
-        public int Street;
-        public float Lateral;
-        public float DepthAnchor;
-        public float? DepthTarget;
-        public float TransitionAccumulator;
-        public List<StreetRoutePlanner.Waypoint>? Route;
-        public int RouteIndex;
+
+        /// <summary>Where this citizen is and what they walk towards. The same type the
+        /// founder uses, which is the whole reason it exists.</summary>
+        public readonly JourneyMotion Motion = new();
+
         public BuildingId? Destination;
         public bool ReturningHome;
-        public bool Walking;
-        public bool IsAmbient;
-        public int NextAmbientDecisionTick;
-        public int? PacingStartTick;
+
+        // ------------------------------------------------------------------
+        // Forwarding views onto Motion. Every existing call site keeps
+        // compiling and reading the same way while the storage is shared.
+        // ------------------------------------------------------------------
+
+        public int Street { get => Motion.Street; set => Motion.Street = value; }
+
+        public float Lateral { get => Motion.Lateral; set => Motion.Lateral = value; }
+
+        public float DepthAnchor
+        {
+            get => Motion.DepthAnchor;
+            set => Motion.DepthAnchor = value;
+        }
+
+        public float? DepthTarget
+        {
+            get => Motion.DepthTarget;
+            set => Motion.DepthTarget = value;
+        }
+
+        public float TransitionAccumulator
+        {
+            get => Motion.TransitionAccumulator;
+            set => Motion.TransitionAccumulator = value;
+        }
+
+        public List<StreetRoutePlanner.Waypoint>? Route
+        {
+            get => Motion.Route;
+            set => Motion.Route = value;
+        }
+
+        public int RouteIndex { get => Motion.RouteIndex; set => Motion.RouteIndex = value; }
+
+        public bool Walking { get => Motion.Walking; set => Motion.Walking = value; }
+
+        public bool IsAmbient { get => Motion.IsAmbient; set => Motion.IsAmbient = value; }
+
+        public int NextAmbientDecisionTick
+        {
+            get => Motion.NextAmbientDecisionTick;
+            set => Motion.NextAmbientDecisionTick = value;
+        }
+
+        public int? PacingStartTick
+        {
+            get => Motion.PacingStartTick;
+            set => Motion.PacingStartTick = value;
+        }
 
         /// <summary>
         /// How many ticks the domain gave <em>this</em> journey, i.e.
@@ -59,9 +110,31 @@ internal sealed class CitizenJourneyPresenter
         /// domain supplies both ends, in which case the pacing falls back to
         /// the legacy flat window.
         /// </summary>
-        public int? PacingDurationTicks;
-        public int TotalSteps;
-        public int StepsApplied;
+        public int? PacingDurationTicks
+        {
+            get => Motion.PacingDurationTicks;
+            set => Motion.PacingDurationTicks = value;
+        }
+
+        public int TotalSteps { get => Motion.TotalSteps; set => Motion.TotalSteps = value; }
+
+        public int StepsApplied
+        {
+            get => Motion.StepsApplied;
+            set => Motion.StepsApplied = value;
+        }
+
+        /// <summary>
+        /// The tree this citizen was sent to work, consumed on arrival. One order each:
+        /// the founder used to keep the same thing in a single slot on the presenter, and
+        /// one slot is one order, which is why two people could not walk to two trees at
+        /// once however well the domain coped.
+        /// </summary>
+        public (int ForestId, int UnitId)? PendingGather
+        {
+            get => Motion.PendingGather;
+            set => Motion.PendingGather = value;
+        }
 
         public JourneyState(
             CitizenJourneyPresenter presenter,
@@ -75,32 +148,31 @@ internal sealed class CitizenJourneyPresenter
             Carrier = carrier;
             Street = street;
             Lateral = lateral;
+            // A walker's depth is their street until something moves them. This was left
+            // at zero, and the projection reads the depth anchor rather than the street —
+            // so a citizen who had not walked anywhere yet was drawn at the very front
+            // band of the map whatever street they were standing on, which put an early
+            // city's neighbours off the bottom edge of the frame. The founder set both
+            // from the start; this is the same rule, in the type both now share.
+            DepthAnchor = street;
         }
-
     }
 
     private readonly Dictionary<int, JourneyState> _citizenJourneys = new();
+
+    /// <summary>
+    /// The founder's own motion, in the same type every other walker uses. This replaced
+    /// fifteen separate fields; the hero properties below are forwarding views onto it, so
+    /// nothing that read them had to change.
+    /// </summary>
+    private readonly JourneyMotion _founderMotion = new();
+
     private CitizenSpriteCarrier? _heroCarrier;
-    private int _heroStreet;
-    private float _heroLateral;
-    private float _depthAnchor;
-    private float? _depthTarget;
     private float _motionAccumulator;
-    private float _transitionAccumulator;
-    private bool _heroWalking;
     private bool _heroPositionInitialized;
-    private List<StreetRoutePlanner.Waypoint>? _route;
-    private int _routeIndex;
-    private (int ForestId, int UnitId)? _pendingGather;
     private BuildingId? _pendingAssignment;
     private bool _pendingReturnHome;
     private bool _heroIsGatheringOutsideHome;
-    private bool _heroAmbientRoute;
-    private int _heroNextAmbientDecisionTick;
-    private int? _routePacingStartTick;
-    private int? _routePacingDurationTicks;
-    private int _routeTotalSteps;
-    private int _routeStepsApplied;
     private BuildingId? _lastKnownAssignment;
     private CitizenLocation? _lastKnownHeroLocation;
 
@@ -127,8 +199,8 @@ internal sealed class CitizenJourneyPresenter
     /// wear.</summary>
     public int HeroStreet
     {
-        get => _heroStreet;
-        set => _heroStreet = value;
+        get => _founderMotion.Street;
+        set => _founderMotion.Street = value;
     }
 
     /// <summary>Hero lateral. The view's <c>_Process</c> cadence loop
@@ -136,8 +208,8 @@ internal sealed class CitizenJourneyPresenter
     /// wear.</summary>
     public float HeroLateral
     {
-        get => _heroLateral;
-        set => _heroLateral = value;
+        get => _founderMotion.Lateral;
+        set => _founderMotion.Lateral = value;
     }
 
     /// <summary>Hero position initialization flag. The view's
@@ -152,21 +224,22 @@ internal sealed class CitizenJourneyPresenter
     /// reads through this for the carrier's <c>ZIndex</c>.</summary>
     public float DepthAnchor
     {
-        get => _depthAnchor;
-        set => _depthAnchor = value;
+        get => _founderMotion.DepthAnchor;
+        set => _founderMotion.DepthAnchor = value;
     }
 
     /// <summary>Depth target for the hero carrier visual. The view
     /// reads through this when the carrier is in transit.</summary>
     public float? DepthTarget
     {
-        get => _depthTarget;
-        set => _depthTarget = value;
+        get => _founderMotion.DepthTarget;
+        set => _founderMotion.DepthTarget = value;
     }
 
     /// <summary>Motion accumulator for the 12 Hz cadence. The view's
     /// <c>_Process</c> loop adds delta to this and consumes it in
-    /// cadence steps.</summary>
+    /// cadence steps. Founder-only on purpose: the other walkers are
+    /// advanced by the shared tick loop rather than per journey.</summary>
     public float MotionAccumulator
     {
         get => _motionAccumulator;
@@ -177,40 +250,40 @@ internal sealed class CitizenJourneyPresenter
     /// depth. The view's <c>AdvanceTransition</c> reads this.</summary>
     public float TransitionAccumulator
     {
-        get => _transitionAccumulator;
-        set => _transitionAccumulator = value;
+        get => _founderMotion.TransitionAccumulator;
+        set => _founderMotion.TransitionAccumulator = value;
     }
 
     /// <summary>Walker flag for the hero. The view's <c>UpdateHeroVisual</c>
     /// checks this to decide whether to keep the carrier mounted.</summary>
     public bool HeroWalking
     {
-        get => _heroWalking;
-        set => _heroWalking = value;
+        get => _founderMotion.Walking;
+        set => _founderMotion.Walking = value;
     }
 
     /// <summary>Current planned route. The view's <c>MotionTick</c>
     /// reads and consumes this when the founder reaches a waypoint.</summary>
     public List<StreetRoutePlanner.Waypoint>? Route
     {
-        get => _route;
-        set => _route = value;
+        get => _founderMotion.Route;
+        set => _founderMotion.Route = value;
     }
 
     /// <summary>Current route index. The view's <c>MotionTick</c>
     /// advances this.</summary>
     public int RouteIndex
     {
-        get => _routeIndex;
-        set => _routeIndex = value;
+        get => _founderMotion.RouteIndex;
+        set => _founderMotion.RouteIndex = value;
     }
 
     /// <summary>Pending gather target. The view's <c>OpenGatherMenu</c>
     /// reads this to fire the gather popup.</summary>
     public (int ForestId, int UnitId)? PendingGather
     {
-        get => _pendingGather;
-        set => _pendingGather = value;
+        get => _founderMotion.PendingGather;
+        set => _founderMotion.PendingGather = value;
     }
 
     /// <summary>Pending assignment target. The view's <c>EnsureHeroCarrier</c>
@@ -242,8 +315,8 @@ internal sealed class CitizenJourneyPresenter
     /// idle.</summary>
     public bool HeroAmbientRoute
     {
-        get => _heroAmbientRoute;
-        set => _heroAmbientRoute = value;
+        get => _founderMotion.IsAmbient;
+        set => _founderMotion.IsAmbient = value;
     }
 
     /// <summary>Next ambient-route decision tick. The view's
@@ -251,8 +324,8 @@ internal sealed class CitizenJourneyPresenter
     /// reroll the ambient route.</summary>
     public int HeroNextAmbientDecisionTick
     {
-        get => _heroNextAmbientDecisionTick;
-        set => _heroNextAmbientDecisionTick = value;
+        get => _founderMotion.NextAmbientDecisionTick;
+        set => _founderMotion.NextAmbientDecisionTick = value;
     }
 
     /// <summary>Pacing start tick for the founder's planned route.
@@ -261,8 +334,8 @@ internal sealed class CitizenJourneyPresenter
     /// journey supplies the start tick.</summary>
     public int? RoutePacingStartTick
     {
-        get => _routePacingStartTick;
-        set => _routePacingStartTick = value;
+        get => _founderMotion.PacingStartTick;
+        set => _founderMotion.PacingStartTick = value;
     }
 
     /// <summary>
@@ -273,24 +346,24 @@ internal sealed class CitizenJourneyPresenter
     /// </summary>
     public int? RoutePacingDurationTicks
     {
-        get => _routePacingDurationTicks;
-        set => _routePacingDurationTicks = value;
+        get => _founderMotion.PacingDurationTicks;
+        set => _founderMotion.PacingDurationTicks = value;
     }
 
     /// <summary>Total steps for the founder's planned route. The
     /// <c>PacedRouteSteps</c> helper reads this.</summary>
     public int RouteTotalSteps
     {
-        get => _routeTotalSteps;
-        set => _routeTotalSteps = value;
+        get => _founderMotion.TotalSteps;
+        set => _founderMotion.TotalSteps = value;
     }
 
     /// <summary>Steps applied so far for the founder's planned route.
     /// The <c>PacedRouteSteps</c> helper reads this.</summary>
     public int RouteStepsApplied
     {
-        get => _routeStepsApplied;
-        set => _routeStepsApplied = value;
+        get => _founderMotion.StepsApplied;
+        set => _founderMotion.StepsApplied = value;
     }
 
     /// <summary>Last known assignment building id. The view's
@@ -330,8 +403,8 @@ internal sealed class CitizenJourneyPresenter
     /// writes the result back through this single setter.</summary>
     public void UpdateFounderTransition(float depthAnchor, float? depthTarget, float accumulator)
     {
-        _depthAnchor = depthAnchor;
-        _depthTarget = depthTarget;
-        _transitionAccumulator = accumulator;
+        _founderMotion.DepthAnchor = depthAnchor;
+        _founderMotion.DepthTarget = depthTarget;
+        _founderMotion.TransitionAccumulator = accumulator;
     }
 }

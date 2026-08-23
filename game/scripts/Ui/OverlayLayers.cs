@@ -51,6 +51,21 @@ public static class OverlayLayers
     /// </summary>
     public const int WorldDialogue = 6;
 
+    /// <summary>
+    /// The surface a conversation is read on, one step above the diegetic
+    /// dialogue actors and still below every persistent HUD panel.
+    /// </summary>
+    /// <remarks>
+    /// The fire spirit, the embers and the world bubbles live on
+    /// <see cref="WorldDialogue"/> because they are things in the city. The
+    /// dialogue box is not: it is the panel those things are being read through,
+    /// and sharing their layer meant draw order fell to tree order — the night
+    /// is mounted after the UI shell, so the spirit's flame drew *on top of* the
+    /// box whenever it hovered where the box sits. Caught in a capture, not in
+    /// review.
+    /// </remarks>
+    public const int DialogueSurface = 7;
+
     /// <summary>Persistent HUD chrome: status strip, macro action bar,
     /// and the full-screen views that replace the map (building detail,
     /// hero profile). Above <see cref="AmbientTint"/> so the interface

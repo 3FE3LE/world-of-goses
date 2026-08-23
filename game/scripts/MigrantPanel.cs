@@ -25,6 +25,8 @@ public partial class MigrantPanel : Control
     [Export] public NodePath ControllerPath { get; set; } = "../../../../CityWorldController";
     [Export] public NodePath ModalHostPath { get; set; } = "../ModalHost";
     [Export] public NodePath RecruitButtonPath { get; set; } = "Surface/Margin/Layout/RecruitButton";
+    [Export] public NodePath DeclineButtonPath { get; set; } =
+        "Surface/Margin/Layout/DeclineButton";
     [Export] public NodePath CloseButtonPath { get; set; } = "Surface/Margin/Layout/CloseButton";
     [Export] public NodePath StatusLabelPath { get; set; } = "Surface/Margin/Layout/StatusLabel";
     [Export] public NodePath CitizenListPath { get; set; } = "Surface/Margin/Layout/BodyScroll/Body/CitizenList/Rows";
@@ -33,11 +35,11 @@ public partial class MigrantPanel : Control
     private CityWorldController _controller = null!;
     private ModalHost _modalHost = null!;
     private Button _recruitButton = null!;
+    private Button _declineButton = null!;
     private Button _closeButton = null!;
     private Label _statusLabel = null!;
     private VBoxContainer _citizenList = null!;
     private Label _detailLabel = null!;
-    private CitizenId? _selectedCitizenId;
     private readonly Dictionary<CitizenId, Button> _citizenButtons = new();
 
     public override void _Ready()
@@ -47,17 +49,20 @@ public partial class MigrantPanel : Control
         _controller = GetNode<CityWorldController>(ControllerPath);
         _modalHost = GetNode<ModalHost>(ModalHostPath);
         _recruitButton = GetNode<Button>(RecruitButtonPath);
+        _declineButton = GetNode<Button>(DeclineButtonPath);
         _closeButton = GetNode<Button>(CloseButtonPath);
         _statusLabel = GetNode<Label>(StatusLabelPath);
         _citizenList = GetNode<VBoxContainer>(CitizenListPath);
         _detailLabel = GetNode<Label>(DetailLabelPath);
 
         _recruitButton.Pressed += OnRecruitPressed;
+        _declineButton.Pressed += OnDeclinePressed;
         _closeButton.Pressed += OnClosePressed;
         _controller.CitizensChanged += OnCitizensChanged;
         _controller.BuildingStateChanged += OnWorldStateChanged;
         _controller.ProjectStateChanged += OnWorldStateChanged;
         _controller.ExpeditionStateChanged += OnWorldStateChanged;
+        _controller.SelectedCitizensChanged += OnSelectedCitizensChanged;
         GetViewport().SizeChanged += ApplyResponsiveBounds;
 
         Hide();
@@ -72,6 +77,7 @@ public partial class MigrantPanel : Control
             _controller.BuildingStateChanged -= OnWorldStateChanged;
             _controller.ProjectStateChanged -= OnWorldStateChanged;
             _controller.ExpeditionStateChanged -= OnWorldStateChanged;
+            _controller.SelectedCitizensChanged -= OnSelectedCitizensChanged;
         }
         GetViewport().SizeChanged -= ApplyResponsiveBounds;
     }
@@ -85,11 +91,14 @@ public partial class MigrantPanel : Control
     }
 
     /// <summary>A12: <c>internal</c> and gated on the harness.</summary>
-    internal void ShowForVisualRegression()
+    internal void ShowForVisualRegression(bool acceptPendingProspect = true)
     {
         if (!WorldofGoses.Testing.VisualRegressionHarness.IsActive) return;
         RosterSnapshot roster = _controller.GetRosterSnapshot();
-        if (roster.HeroId.HasValue && roster.CitizenCount < 2)
+        // Accepting on the way in is what the roster captures want, and it is exactly what
+        // hid the waiting state: every fixture answered for the player before the panel was
+        // ever drawn, so the accept/decline pair had never been seen.
+        if (acceptPendingProspect && roster.HeroId.HasValue && roster.CitizenCount < 2)
         {
             _controller.TryAcceptPendingProspect();
         }
@@ -174,9 +183,32 @@ public partial class MigrantPanel : Control
         Refresh();
     }
 
+    /// <summary>
+    /// Says no on the player's behalf. Until this existed the panel could only say yes, so
+    /// a person nobody wanted stood in the camp for ever — and because a waiting prospect
+    /// blocks the next one, ignoring one froze the city's population for good.
+    /// </summary>
+    private void OnDeclinePressed()
+    {
+        if (!_controller.TryDeclinePendingProspect())
+        {
+            Notifier.ShowError(UiText.Get("ui.citizens.nobody_waiting"));
+        }
+        Refresh();
+    }
+
     private void OnClosePressed() => Close();
 
     private void OnCitizensChanged() => Refresh();
+
+    /// <summary>
+    /// Somebody was picked or unpicked somewhere else — on the map, most likely. The panel
+    /// holds no copy of that choice, so it only has to redraw the rows it highlights.
+    /// </summary>
+    private void OnSelectedCitizensChanged()
+    {
+        if (Visible) Refresh();
+    }
 
     private void OnWorldStateChanged(int _) => Refresh();
 
@@ -193,12 +225,6 @@ public partial class MigrantPanel : Control
         var entriesById = new Dictionary<CitizenId, RosterSnapshot.RosterEntry>();
         foreach (var entry in roster.Entries) entriesById[entry.Id] = entry;
 
-        if (!_selectedCitizenId.HasValue
-            || !entriesById.ContainsKey(_selectedCitizenId.Value))
-        {
-            _selectedCitizenId = roster.HeroId;
-        }
-
         int migrantCount = 0;
         foreach (RosterSnapshot.RosterEntry entry in roster.Entries)
         {
@@ -208,9 +234,13 @@ public partial class MigrantPanel : Control
                 Text = DescribeRosterRow(entry),
                 Alignment = HorizontalAlignment.Left,
                 CustomMinimumSize = new Vector2(0, 44),
-                ThemeTypeVariation = _selectedCitizenId == entry.Id
+                // The panel holds no idea of its own about who is chosen. It renders the
+                // one selection the map also renders and the orders also read, which is
+                // why picking somebody here and pointing at a tree out there works at all.
+                ThemeTypeVariation = _controller.IsCitizenSelected(entry.Id)
                     ? "HudButtonSelected"
                     : "HudButton",
+                TooltipText = UiText.Get("ui.citizens.pick_hint"),
             };
             CitizenId id = entry.Id;
             button.Pressed += () => SelectCitizen(id);
@@ -219,19 +249,29 @@ public partial class MigrantPanel : Control
         }
 
         bool hasHero = roster.HeroId.HasValue;
-        _recruitButton.Disabled = !hasHero || roster.IsHousingFull;
+        // Who is standing there, if anyone. A panel that offered "recruit" with nobody
+        // waiting was offering an action against no one.
+        string? waiting = _controller.PendingProspectName();
+        _declineButton.Visible = waiting is not null;
+        _declineButton.Text = UiText.Get("ui.citizens.let_them_move_on");
+        _declineButton.TooltipText = UiText.Get("ui.citizens.let_them_move_on_tooltip");
+        _recruitButton.Disabled = !hasHero || roster.IsHousingFull || waiting is null;
         _recruitButton.TooltipText = !hasHero
             ? UiText.Get("Create a hero first.")
             : roster.IsHousingFull
                 ? UiText.Get("ui.citizens.housing_full")
                 : UiText.Get("ui.citizens.recruit_available");
-        _statusLabel.Text = UiText.Format(
+        string counts = UiText.Format(
             "ui.citizens.count_with_housing",
             roster.CitizenCount,
             migrantCount,
             roster.HousingCapacity);
-        RosterSnapshot.RosterEntry? selected = _selectedCitizenId.HasValue
-            && entriesById.TryGetValue(_selectedCitizenId.Value, out var found)
+        _statusLabel.Text = waiting is null
+            ? counts
+            : $"{UiText.Format("ui.citizens.prospect_waiting", waiting)}\n{counts}";
+        CitizenId? primary = _controller.ObservedCitizenId;
+        RosterSnapshot.RosterEntry? selected = primary.HasValue
+            && entriesById.TryGetValue(primary.Value, out var found)
             ? found
             : null;
         _detailLabel.Text = selected is null
@@ -239,18 +279,29 @@ public partial class MigrantPanel : Control
             : DescribeCitizen(selected);
     }
 
+    /// <summary>
+    /// A row press picks that person, and a shifted press adds them to the pick instead of
+    /// replacing it — the same gesture the map uses, because a party assembled here and a
+    /// party assembled out there are one party.
+    /// </summary>
+    /// <remarks>
+    /// The modifier is read from <see cref="Input"/> rather than from the event, because a
+    /// <see cref="Button"/> reports that it was pressed and not what was held down while it
+    /// happened. Keyboard and gamepad activation therefore always mean "pick only this
+    /// one", which is the safe reading of an unmodified press.
+    /// </remarks>
     private void SelectCitizen(CitizenId id)
     {
-        _selectedCitizenId = id;
-        _controller.SelectCitizenForObservation(id);
+        if (Input.IsKeyPressed(Key.Shift)) _controller.ToggleCitizenSelection(id);
+        else _controller.SelectCitizenForObservation(id);
         Refresh();
         CallDeferred(MethodName.FocusSelectedCitizen);
     }
 
     private void FocusSelectedCitizen()
     {
-        if (_selectedCitizenId.HasValue
-            && _citizenButtons.TryGetValue(_selectedCitizenId.Value, out Button? button))
+        if (_controller.ObservedCitizenId is CitizenId primary
+            && _citizenButtons.TryGetValue(primary, out Button? button))
         {
             button.GrabFocus();
         }

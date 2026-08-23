@@ -49,7 +49,7 @@ public static class ExpeditionIcon
     /// </remarks>
     public static Control Leading(ExpeditionRailSnapshot.Item item)
     {
-        return item.SupplyResource is ResourceType resource
+        return item.ProvisionResource is ResourceType resource
             ? ResourceIconCell(resource)
             : TextureIconCell(IconPaths.Backpack);
     }

@@ -4,7 +4,7 @@ public enum CultivationActionOutcome
 {
     Success = 0,
     SiteNotFound = 1,
-    FounderUnavailable = 2,
+    WorkerUnavailable = 2,
     WrongState = 3,
     MissingFood = 4,
 }

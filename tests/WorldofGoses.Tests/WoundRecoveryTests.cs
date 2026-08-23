@@ -126,6 +126,9 @@ public sealed class WoundRecoveryTests
             for (int tick = 0; tick < startTick; tick++) world.AdvanceWorldTick();
             Citizen hero = world.Hero!;
             hero.ConsumeStamina(hero.CurrentStamina - 1);
+            // A tired party still wins a real fight, so the setback these tests are about needs
+            // the lever the fight reads: arriving hurt.
+            TestHelpers.LeaveCitizenTooHurtToWin(hero);
             ExpeditionRequest request = ExpeditionRequest.Reconnaissance(
                 hero.Id,
                 ExpeditionRetreatPosture.RetreatAfterSetback);

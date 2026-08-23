@@ -26,6 +26,9 @@ public static class WorldEventRetention
         or WorldEventKind.ExpeditionCancelled
         or WorldEventKind.ExpeditionRetreated
         or WorldEventKind.FoodRationShortfall
+        or WorldEventKind.ExpeditionRationShortfall
+        or WorldEventKind.CitizenMetOnTheRoad
+        or WorldEventKind.ProspectMovedOn
         or WorldEventKind.ExpeditionEncounterResolved
         or WorldEventKind.ResourceOpportunityDiscovered
         or WorldEventKind.NaturalResourceRegrew
@@ -48,7 +51,8 @@ public static class WorldEventRetention
             bool repeatedState = evt.Kind is WorldEventKind.StockCapped
                 or WorldEventKind.WorkersExhausted
                 or WorldEventKind.ProductionBlocked
-                or WorldEventKind.FoodRationShortfall;
+                or WorldEventKind.FoodRationShortfall
+                or WorldEventKind.ExpeditionRationShortfall;
             if (repeatedState && selected.Count > 0
                 && selected[^1].Kind == evt.Kind
                 && SameIdentity(selected[^1].Subject, evt.Subject))

@@ -7,29 +7,28 @@ namespace WorldofGoses.Domain;
 /// <summary>
 /// Catalog of the authored first night's main dialogue
 /// (<c>docs/systems/first-night.md</c>). The catalog holds
-/// stable <see cref="IDialogueNode.Id"/>s and translation keys only;
+/// stable <see cref="DialogueNode.Id"/>s and translation keys only;
 /// the displayed text lives in the .po files keyed by
-/// <see cref="Tr.FirstNight"/>. The UI resolves <see cref="IDialogueNode.BodyKey"/>
+/// <see cref="Tr.FirstNight"/>. The UI resolves <see cref="DialogueNode.BodyKey"/>
 /// via the active <c>LocaleManager</c>.
 ///
 /// <para>
 /// Every body key is suffixed with the founder's
 /// <see cref="LineageId"/>, so the spirit reacts to each lineage
 /// without branching the route or exposing internal labels (doc 19
-/// §13–14). The route itself is strictly linear — <see cref="IDialogueNode.Choices"/>
-/// is empty and <see cref="IDialogueNode.Next"/> is <c>null</c> — and
-/// the only way to advance is <c>CityWorld.TryCloseFirstNightDialogue</c>,
-/// which the runner guards against closing before its trigger fires.
-///
+/// §13–14). The route is strictly linear, and the only way to advance is
+/// <c>CityWorld.TryCloseFirstNightDialogue</c>, which guards against closing
+/// before the stage's trigger fires.
 /// </para>
+///
 /// <para>
-/// The catalog reuses <see cref="IDialogueNode"/> from <see cref="Dialogue"/>
-/// but does NOT depend on <see cref="DialogueRunner"/>: that runner is
-/// <c>async</c> and stores its position across <c>await</c>s, which
-/// would break invariant 13 of doc 19 (a save interrupted mid-line
-/// must resume on the same line). The runner remains intact for the
-/// first NPC slice (backlog H-31); the first night persists
-/// <see cref="FirstNightState.CurrentDialogueNodeId"/> instead.
+/// Where the position lives is the reason this catalog never had a runner
+/// driving it: an <c>async</c> runner that holds its place across awaits
+/// cannot honour invariant 13 of doc 19 — a save interrupted mid-line must
+/// resume on the same line. The night persists
+/// <see cref="FirstNightState.CurrentDialogueNodeId"/> instead, and the
+/// runner that could not be used has been removed rather than kept waiting
+/// for a consumer (#94).
 /// </para>
 /// </summary>
 public static class FireSpiritDialogueCatalog
@@ -83,12 +82,71 @@ public static class FireSpiritDialogueCatalog
     /// and <see cref="FirstNightStage.ShelterExplained"/>, and the
     /// absorbing <see cref="FirstNightStage.Concluded"/>).
     /// </summary>
-    public static IDialogueNode? NodeFor(FirstNightStage stage, LineageId lineage)
+    public static DialogueNode? NodeFor(FirstNightStage stage, LineageId lineage)
     {
         string? id = IdForStage(stage);
         if (id is null) return null;
-        return new FireSpiritNode(id, BodyKeyFor(id, lineage));
+        DialogueVoice voice = VoiceFor(id);
+        return new DialogueNode(
+            id,
+            voice == DialogueVoice.Speech ? DialogueSpeakerId.FireSpirit : DialogueSpeakerId.Narrator,
+            voice,
+            new DialogueText.Sentence(BodyKeyFor(id, lineage)));
     }
+
+    /// <summary>
+    /// The beat the player is asked to build something at, as a node like any
+    /// other. This used to be composed in the scene and handed to the balloon
+    /// through a second call that never passed attribution, so it always drew a
+    /// speech tail — narration presented as the spirit narrating itself. The
+    /// numbers come from the real recipe, never from the copy (DEC-0014 §4).
+    /// </summary>
+    /// <remarks>
+    /// The inputs fold right with <c>firstnight.directive.join</c>. Every recipe
+    /// the founding site has takes two, which reads exactly as before; a future
+    /// three-input recipe would read "a y b y c" until the copy grows a list
+    /// key, and that is a copy decision, not a silent one.
+    /// </remarks>
+    public static DialogueNode? DirectiveNodeFor(FirstNightStage stage)
+    {
+        if (!FirstNightRules.WaitsForModule(stage)) return null;
+        FoundingSiteModule module = FirstNightRules.ModuleFor(stage);
+        IReadOnlyList<RecipeInput> inputs = FoundingSiteRules.InputsFor(module);
+        if (inputs.Count == 0) return null;
+
+        DialogueText needed = AmountOf(inputs[inputs.Count - 1]);
+        for (int index = inputs.Count - 2; index >= 0; index--)
+        {
+            needed = new DialogueText.Sentence(
+                Tr.FirstNight.DirectiveJoin,
+                new[] { AmountOf(inputs[index]), needed });
+        }
+
+        return new DialogueNode(
+            DirectiveIdFor(module),
+            DialogueSpeakerId.Narrator,
+            DialogueVoice.Narration,
+            new DialogueText.Sentence(
+                module == FoundingSiteModule.Campfire
+                    ? Tr.FirstNight.DirectiveCampfire
+                    : Tr.FirstNight.DirectiveBedroll,
+                new[] { needed }));
+    }
+
+    /// <summary>Stable id of a directive beat, so a save can name where the night stands.</summary>
+    public static string DirectiveIdFor(FoundingSiteModule module) =>
+        module == FoundingSiteModule.Campfire
+            ? "firstnight.directive.campfire"
+            : "firstnight.directive.bedroll";
+
+    private static DialogueText AmountOf(RecipeInput input) =>
+        new DialogueText.Sentence(
+            Tr.FirstNight.DirectiveAmount,
+            new DialogueText[]
+            {
+                new DialogueText.Quantity(input.Amount),
+                new DialogueText.Material(input.Resource),
+            });
 
     /// <summary>
     /// The translation key for the body of <paramref name="nodeId"/>
@@ -212,42 +270,30 @@ public static class FireSpiritDialogueCatalog
             },
         };
 
-    private sealed record FireSpiritNode(string Id, string BodyKey) : IDialogueNode
-    {
-        public string SpeakerId => SpeakerFor(Id);
-        public IReadOnlyList<IDialogueChoice> Choices => Array.Empty<IDialogueChoice>();
-        public IDialogueNode? Next => null;
-    }
-
-    /// <summary>Speaker id of the fire spirit. Resolved by the UI to a sprite and a name.</summary>
-    public const string FireSpiritSpeakerId = "fire_spirit";
-
     /// <summary>
-    /// The night's narrating voice — the world, not a character. Nodes carrying
-    /// this speaker describe what happens; nobody in the scene utters them.
+    /// Whether each authored beat is spoken or narrated, declared per beat.
     /// </summary>
-    public const string NarratorSpeakerId = "narrator";
+    /// <remarks>
+    /// This was a <c>HashSet</c> of ids with one member in it and the criterion
+    /// in a comment. Same fact, now stated where the beat is defined: five of the
+    /// six bodies are narration written in the third person <em>about</em> the
+    /// spirit — "el espíritu se detiene, sorprendido" — and one is the spirit
+    /// talking. Which beats should be rewritten <em>as</em> speech is a narrative
+    /// call over 48 keys, not this table's job; the table only stops the game
+    /// from misattributing what is already written.
+    /// </remarks>
+    private static readonly IReadOnlyDictionary<string, DialogueVoice> Voices =
+        new Dictionary<string, DialogueVoice>(StringComparer.Ordinal)
+        {
+            [ManifestedGreetingId] = DialogueVoice.Narration,
+            [SpiritArrivedId] = DialogueVoice.Narration,
+            [CampfireBuiltId] = DialogueVoice.Narration,
+            [ShelterBuiltId] = DialogueVoice.Speech,
+            [OtherLightToldId] = DialogueVoice.Narration,
+            [SleepingId] = DialogueVoice.Narration,
+        };
 
-    /// <summary>
-    /// The nodes the fire spirit actually says out loud. Everything else in the
-    /// authored night is narration written in the third person <em>about</em>
-    /// the spirit — "El espíritu se detiene, sorprendido", "El espíritu se
-    /// desliza entre las piedras" — and every node used to claim the spirit as
-    /// its speaker regardless. Presented in a speech balloon that made the
-    /// spirit narrate itself.
-    ///
-    /// <para>
-    /// The criterion is mechanical and checkable against the copy: a body that
-    /// refers to <em>el espíritu</em> in the third person is narration. Which
-    /// beats should be rewritten <em>as</em> speech is a separate narrative
-    /// call over 48 keys; this only stops the game from misattributing what is
-    /// already written.
-    /// </para>
-    /// </summary>
-    private static readonly System.Collections.Generic.HashSet<string> SpokenAloudIds =
-        new(StringComparer.Ordinal) { ShelterBuiltId };
-
-    /// <summary>Speaker for <paramref name="nodeId"/>: the spirit, or the narrator.</summary>
-    public static string SpeakerFor(string nodeId) =>
-        SpokenAloudIds.Contains(nodeId) ? FireSpiritSpeakerId : NarratorSpeakerId;
+    /// <summary>The voice of <paramref name="nodeId"/>; narration when unknown.</summary>
+    public static DialogueVoice VoiceFor(string nodeId) =>
+        Voices.TryGetValue(nodeId, out DialogueVoice voice) ? voice : DialogueVoice.Narration;
 }

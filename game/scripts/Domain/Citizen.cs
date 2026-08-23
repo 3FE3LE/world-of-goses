@@ -107,8 +107,16 @@ public sealed class Citizen
         _weaponCompetencies;
     public IReadOnlyList<Role> Roles => _roles;
     public bool IsHero => HasRole(RoleId.Hero);
-    public bool CanJoinExpedition => IsHero
-        && !IsWounded
+
+    /// <summary>
+    /// Availability, and nothing else. Leaving the city used to require
+    /// <see cref="IsHero"/>, which made walking a privilege the founder held from
+    /// birth and everyone else had to be granted. DEC-0037 settles that the founder
+    /// is authorial, not privileged: what stops a citizen from setting out is a
+    /// wound, a commitment they already owe, or their vitals — never who they are.
+    /// </summary>
+    public bool CanJoinExpedition =>
+        !IsWounded
         && Commitment.Kind is not (CitizenCommitmentKind.Expedition
             or CitizenCommitmentKind.Recovery)
         && VitalStatus == CitizenVitalStatus.Stable;

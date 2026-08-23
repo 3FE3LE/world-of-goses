@@ -170,7 +170,7 @@ public class CityResourceLedgerTests
     }
 
     [Fact]
-    public void StartExpedition_ReservesSuppliesAndCommitsOnReturn()
+    public void StartExpedition_TakesNothingFromTheStoreForARouteThatGathersNothing()
     {
         CityWorld world = TestHelpers.NewHeroWorld();
         world.SeedStartingForests();
@@ -181,12 +181,18 @@ public class CityResourceLedgerTests
         ExpeditionStartResult result = world.StartExpedition(request);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(1, world.Resources.Available(ResourceType.Wood));
+        // Setting out costs the store nothing. Food is provisions charged by the
+        // jornada rather than a toll a route demands, and an authored route carries
+        // none by contract (DEC-0022), so the wood is untouched — and stays untouched
+        // when the party comes home.
+        Assert.Empty(world.Resources.Reservations);
+        Assert.Equal(2, world.Resources.Available(ResourceType.Wood));
         TestHelpers.AdvanceUntilExpeditionSettles(world, result.ExpeditionId!.Value);
 
         Expedition expedition = world.Expeditions[result.ExpeditionId!.Value];
         Assert.Equal(ExpeditionStatus.Returned, expedition.Status);
         Assert.Empty(world.Resources.Reservations);
+        Assert.Equal(2, world.Resources.Total(ResourceType.Wood));
         Assert.Equal(1, world.Resources.Available(ResourceType.Stone));
     }
 

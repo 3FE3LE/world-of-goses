@@ -75,6 +75,33 @@ public class WorldEventLogTests
         Assert.Equal("Quarry produced +4", WorldEventTextFormatter.Format(evt));
     }
 
+    /// <summary>
+    /// A party that went unfed on the road is not the city going unfed. The two used to
+    /// share one kind, so a hungry expedition read as "N residents went unfed" — false
+    /// about the residents, who were at home and eating, and false about the party,
+    /// which was two days out.
+    /// </summary>
+    [Fact]
+    public void WorldEventLog_Record_TellsAHungryPartyApartFromAHungryCity()
+    {
+        var log = new WorldEventLog();
+
+        Assert.Equal(
+            "Food ran short: 3 residents went unfed",
+            WorldEventTextFormatter.Format(log.Record(
+                1,
+                WorldEventKind.FoodRationShortfall,
+                WorldEventSubject.World("City"),
+                3)));
+        Assert.Equal(
+            "Fallen Wood Search had no food for the day: 1 rations short",
+            WorldEventTextFormatter.Format(log.Record(
+                2,
+                WorldEventKind.ExpeditionRationShortfall,
+                WorldEventSubject.Expedition(4, "Fallen Wood Search"),
+                1)));
+    }
+
     [Fact]
     public void WorldEventLog_Record_DayNightSummaries()
     {

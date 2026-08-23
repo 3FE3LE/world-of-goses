@@ -212,6 +212,22 @@ public static class Tr
         /// <summary>Label of the main-dialogue "sleep" button at the <c>Sleeping</c> stage.</summary>
         public const string SleepButton = "firstnight.strip.sleep";
 
+        /// <summary>
+        /// The build directive's sentence keys. They were string literals in the
+        /// scene that composed them; the composition moved to the catalogue, and a
+        /// key that names a beat belongs with the other beat keys.
+        /// </summary>
+        public const string DirectiveCampfire = "firstnight.directive.campfire";
+
+        /// <inheritdoc cref="DirectiveCampfire"/>
+        public const string DirectiveBedroll = "firstnight.directive.bedroll";
+
+        /// <summary>One required input: how many, and of what.</summary>
+        public const string DirectiveAmount = "firstnight.directive.amount";
+
+        /// <summary>Joins the last two required inputs.</summary>
+        public const string DirectiveJoin = "firstnight.directive.join";
+
         /// <summary>Contextual commentary when gathering Branches near the campfire.</summary>
         public const string ContextBranchesForFire = "firstnight.context.branches_for_fire";
 

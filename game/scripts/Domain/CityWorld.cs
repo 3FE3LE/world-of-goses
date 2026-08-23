@@ -98,6 +98,15 @@ public sealed class CityWorld
     public IReadOnlyDictionary<CitizenId, Citizen> Citizens => _citizens;
     public CitizenProspect? PendingProspect { get; private set; }
     internal void SetPendingProspectForRestore(CitizenProspect? prospect) => PendingProspect = prospect;
+
+    /// <summary>
+    /// When this city met its first neighbour on the road, or null while it still has not.
+    /// A milestone and not a counter: the directed meeting happens once (DEC-0036), and
+    /// whether the player took them in afterwards is their own answer.
+    /// </summary>
+    public int? FirstCitizenMetAtTick { get; private set; }
+
+    internal void SetFirstCitizenMetAtTickForRestore(int? tick) => FirstCitizenMetAtTick = tick;
     public IReadOnlyDictionary<BuildingId, Building> Buildings => _buildings;
     public IReadOnlyDictionary<BuildingId, ConstructionProject> Projects => _projects;
     public IReadOnlyDictionary<BuildingId, CultivationSite> CultivationSites =>
@@ -131,6 +140,13 @@ public sealed class CityWorld
     /// hold the calendar or keep the spirit present reads this one predicate.
     /// </summary>
     public bool IsFirstNightActive => _firstNight?.IsActive == true;
+
+    /// <summary>
+    /// Every decision this city's story has taken. City-level on purpose: an
+    /// answer that shapes what the settlement becomes is not the property of
+    /// whoever happened to be asked (#97).
+    /// </summary>
+    public DecisionLedger Decisions { get; } = new();
     // Territory expansion is intentionally suspended while the finite visual
     // boundary is redesigned. Persisted frontier parcels remain valid save
     // data, but no expedition may target or expose them in this increment.
@@ -215,6 +231,58 @@ public sealed class CityWorld
             retreatPosture));
     }
 
+    /// <summary>
+    /// Sends a party out with an objective the player wrote: come back with
+    /// <paramref name="amount"/> of <paramref name="resource"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One action, and the objective is a field of it. The player names <em>what</em>
+    /// the party is going for; the world answers <em>where</em> that is. Choosing a
+    /// destination was never the decision it looked like: every field of the request
+    /// but the kind was validated against <see cref="ResourceExpeditionRules"/>, so
+    /// the amount belonged to the table and the depth belonged to the source. The
+    /// amount is the player's sentence now, and finding the road is a consequence
+    /// rather than a choice.
+    /// </para>
+    /// <para>
+    /// Nearest workable first, because a party sent for wood walks to the wood the
+    /// city knows about, and the near country is where the city already stands. The
+    /// source keeps its identity, its distance, its reservation and its exhaustion
+    /// (DEC-0029): what stopped being a list the player reads is the list, not the
+    /// model. Its distance is still what the objective is found beyond, which is the
+    /// one thing that makes depth observable (DEC-0035, #81) -- an errand whose source
+    /// sits at the gate would fill its bag at the gate.
+    /// </para>
+    /// </remarks>
+    public ExpeditionStartResult StartExploration(
+        IReadOnlyList<CitizenId> memberIds,
+        ResourceType resource,
+        int amount,
+        ExpeditionRetreatPosture retreatPosture = ExpeditionRetreatPosture.ContinueAfterSetback)
+    {
+        if (amount <= 0)
+        {
+            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
+        }
+        ResourceOpportunity? source = NearestWorkableSource(resource);
+        if (source is null)
+        {
+            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.NoKnownSource);
+        }
+        return StartExpedition(
+            ExpeditionRequest.ResourceSortie(source, memberIds, amount, retreatPosture));
+    }
+
+    /// <summary>
+    /// The closest source of <paramref name="resource"/> the city can still work, or
+    /// null when it knows of none. The criterion itself is
+    /// <see cref="ResourceExpeditionRules.NearestWorkable"/> so that it can be proved
+    /// against hand-built sources instead of only against a road that has to be walked.
+    /// </summary>
+    private ResourceOpportunity? NearestWorkableSource(ResourceType resource) =>
+        ResourceExpeditionRules.NearestWorkable(_resourceOpportunities.Values, resource);
+
     public ExpeditionStartResult StartExpedition(ExpeditionRequest request)
     {
         if (Hero is null) return ExpeditionStartResult.Fail(ExpeditionStartOutcome.NoHero);
@@ -242,10 +310,9 @@ public sealed class CityWorld
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MemberNotFound);
             }
-            if (!member.IsHero)
-            {
-                return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MemberNotHero);
-            }
+            // No hero check. Membership is availability, not identity (DEC-0037):
+            // requiring RoleId.Hero to walk made the founder privileged by birth and
+            // everyone else a grant, which is the coupling that issue #90 unwinds.
             if (!member.CanJoinExpedition)
             {
                 return ExpeditionStartResult.Fail(
@@ -290,13 +357,27 @@ public sealed class CityWorld
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
             }
+            // The request no longer echoes the table's amount. Every other field still
+            // has to match the definition -- a caller cannot invent a duration or a
+            // consolation return -- but *how much* the party is going for is the player's
+            // sentence, anywhere from one unit up to what the source holds. It used to be
+            // `RewardAmount != definition.FullReturn`, and that single comparison was the
+            // whole reason the panel had a menu: the only expedition the city could
+            // dispatch was an entire table row, so picking a row was the entire decision.
+            int wanted = request.RewardAmount;
+            bool rewardMatches = request.Reward.Kind == definition.Reward.Kind
+                && request.RewardResource == definition.RewardResource
+                && (definition.Reward.IsMaterial
+                    ? wanted >= 1
+                        && wanted <= definition.FullReturn
+                        && request.SetbackReturn == Math.Min(definition.SetbackReturn, wanted)
+                        && request.PartialReturn == Math.Min(definition.PartialReturn, wanted)
+                    : wanted == definition.Reward.Amount
+                        && request.SetbackReturn == definition.SetbackReturn
+                        && request.PartialReturn == definition.PartialReturn);
             if (request.ResourceOpportunityKind != resourceOpportunity.Kind
                 || request.DurationTicks != definition.DurationTicks
-                || request.SupplyRequirement != definition.SupplyRequirement
-                || request.Reward != definition.Reward
-                || request.SetbackReturn != definition.SetbackReturn
-                || request.PartialReturn != definition.PartialReturn
-                || request.RewardAmount != definition.FullReturn)
+                || !rewardMatches)
             {
                 return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
             }
@@ -314,8 +395,10 @@ public sealed class CityWorld
                 return ExpeditionStartResult.Fail(
                     ExpeditionStartOutcome.InsufficientReturnCapacity);
             }
+            // The bag is never bigger than the errand. It used to be the table row,
+            // which was the same number back when the row *was* the errand.
             carryCapacity = definition.Reward.IsMaterial
-                ? Math.Min(definition.FullReturn, returnHeadroom)
+                ? Math.Min(wanted, returnHeadroom)
                 : 0;
         }
         else if (request.ResourceOpportunityKind.HasValue
@@ -324,27 +407,41 @@ public sealed class CityWorld
         {
             return ExpeditionStartResult.Fail(ExpeditionStartOutcome.InvalidRequest);
         }
-        foreach (Expedition existing in _expeditions.Values)
-        {
-            if (existing.Status == ExpeditionStatus.Active)
-            {
-                return ExpeditionStartResult.Fail(ExpeditionStartOutcome.AlreadyActive);
-            }
-        }
-
+        // No "one at a time" guard. There is one expedition system and it holds as many
+        // journeys as the city has people to send (#84): what bounds it is the
+        // commitment model — a citizen away is an exclusive commitment, so nobody can be
+        // in two parties — and the opportunity reservation, so two parties cannot work
+        // one source. A city-wide lock added nothing to either, and once a deep sortie
+        // could be out for several jornadas (DEC-0034, DEC-0035) it meant the outer half
+        // of the game switched off for days at a time.
         var id = new ExpeditionId(_nextExpeditionId++);
+        ExpeditionObjective objective = ObjectiveFor(
+            request,
+            carryCapacity,
+            resourceOpportunity?.DistancePx ?? 0);
+        // Provisions, never a requirement. A party shoulders the share of the larder
+        // it can carry, and a city with an empty store still sends its people out —
+        // whether someone can walk through the gate is a fact about them, not about
+        // the shelf. What an empty store decides is how long they can stay out, and
+        // that question is answered on the road. The authored route carries none by
+        // contract (DEC-0022): its beat happens at a fixed place, so food would only
+        // lock a unit it can never spend.
+        ExpeditionProvisions provisions = ExpeditionProvisions.None;
         ResourceReservation? reservation = null;
-        if (!request.SupplyRequirement.IsNone
-            && (!_resources.TryReserve(
-                    request.SupplyRequirement.Resource!.Value,
-                    request.SupplyRequirement.Amount,
-                    new ResourceReservationOwner(
-                        ResourceReservationOwnerKind.Expedition,
-                        id.Value),
-                    out reservation)
-                || reservation is null))
+        int rations = objective.Kind == ExpeditionObjectiveKind.Gather
+            ? Math.Min(
+                ExpeditionSupplyRules.RationsToCarry(memberIds.Count),
+                _resources.Available(ResourceType.Food))
+            : 0;
+        if (rations > 0
+            && _resources.TryReserve(
+                ResourceType.Food,
+                rations,
+                new ResourceReservationOwner(ResourceReservationOwnerKind.Expedition, id.Value),
+                out reservation)
+            && reservation is not null)
         {
-            return ExpeditionStartResult.Fail(ExpeditionStartOutcome.MissingSupplies);
+            provisions = ExpeditionProvisions.Carried(ResourceType.Food, rations);
         }
         if (resourceOpportunity is not null && !resourceOpportunity.TryReserve(id))
         {
@@ -358,7 +455,7 @@ public sealed class CityWorld
             memberIds,
             _tick,
             checked(_tick + request.DurationTicks),
-            request.SupplyRequirement,
+            provisions,
             request.Reward,
             reservation?.Id,
             retreatPosture: request.RetreatPosture,
@@ -371,7 +468,7 @@ public sealed class CityWorld
             setbackReturn: request.SetbackReturn,
             partialReturn: request.PartialReturn,
             carryCapacity: carryCapacity,
-            objective: ObjectiveFor(request, carryCapacity));
+            objective: objective);
 
         // Dispatch is all-or-nothing: if any member becomes unavailable
         // between validation above and here (there is no reentrancy in this
@@ -402,7 +499,7 @@ public sealed class CityWorld
             _tick,
             WorldEventKind.ExpeditionDispatched,
             WorldEventSubject.Expedition(id.Value, expedition.DisplayName),
-            request.SupplyAmount);
+            provisions.Rations);
         expedition.SetDispatchEventId(dispatchEvent.Id);
         ExpeditionChanged?.Invoke(
             this,
@@ -535,18 +632,91 @@ public sealed class CityWorld
     private void ApplyExpeditionConsequences(Expedition expedition)
     {
         _combatSessions.TryGetValue(expedition.Id, out CombatSession? session);
+        // The journey only. Every fight the party had on the way was charged when it
+        // ended, by the encounter that held it: charging the road's absence here and the
+        // fighting there is what makes a sortie with three meetings cost three fights
+        // instead of one, and a sortie with none cost nothing but the walking.
         IReadOnlyList<ExpeditionMemberResult> members =
-            ExpeditionConsequences.For(expedition, session, _citizens);
-        if (members.Count > 0)
-        {
-            var party = new List<Citizen>(expedition.MemberIds.Count);
-            foreach (CitizenId memberId in expedition.MemberIds)
-            {
-                if (_citizens.TryGetValue(memberId, out Citizen? member)) party.Add(member);
-            }
-            _consequences.ApplyResult(party, members);
-        }
+            ExpeditionConsequences.ForJourney(expedition, _citizens);
+        ApplyMemberResults(expedition, members);
         RecordExpeditionResult(expedition, session, members);
+    }
+
+    /// <summary>
+    /// What the fight that just ended did to the people in it, written back through the
+    /// single writer while the party is still out there.
+    /// </summary>
+    private void ApplyEncounterConsequences(Expedition expedition)
+    {
+        if (!_combatSessions.TryGetValue(expedition.Id, out CombatSession? session)) return;
+        ApplyMemberResults(expedition, ExpeditionConsequences.ForEncounter(session));
+    }
+
+    private void ApplyMemberResults(
+        Expedition expedition,
+        IReadOnlyList<ExpeditionMemberResult> members)
+    {
+        if (members.Count == 0) return;
+        var party = new List<Citizen>(expedition.MemberIds.Count);
+        foreach (CitizenId memberId in expedition.MemberIds)
+        {
+            if (_citizens.TryGetValue(memberId, out Citizen? member)) party.Add(member);
+        }
+        _consequences.ApplyResult(party, members);
+    }
+
+    /// <summary>
+    /// The first neighbour, met at the far end of an ordinary errand.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The second layer of the population contract (DEC-0036), and the only one that is
+    /// both deterministic and inside a diced journey. The road decided where the party went
+    /// and how long it took; what this decides is that at the furthest point of that
+    /// particular sortie there was someone — walking back with them, standing in the camp,
+    /// waiting for an answer the player still owns.
+    /// </para>
+    /// <para>
+    /// It needs no Town Hall, which is the whole point: a camp cannot send for people, but
+    /// it can meet one. And it needs the fire to be lit, because nobody walks towards a tent
+    /// in the middle of nowhere — they walk towards a signal.
+    /// </para>
+    /// </remarks>
+    private void TryMeetFirstCitizenOnTheRoad(Expedition expedition)
+    {
+        if (Hero is null) return;
+        if (!PopulationArrivalRules.FirstCitizenIsDue(
+                expedition.Objective.Kind,
+                _metrics.SortiesMeasured,
+                HasFoundingSiteModule(FoundingSiteModule.Campfire),
+                IsFirstNightActive,
+                FirstCitizenMetAtTick.HasValue,
+                PendingProspect is not null,
+                AvailableHousing > 0))
+        {
+            return;
+        }
+
+        int seed = NextCitizenId();
+        int citySeed = MigrantGenerator.CitySeed(Hero);
+        CitizenProfile profile = MigrantGenerator.Profile(citySeed, _tick, seed);
+        string name = MigrantGenerator.Name(citySeed, _tick, seed);
+        if (TryHostExpeditionProspect(profile, name, seed, wentLookingForThem: false)
+            != MigrantOutcome.Success)
+        {
+            return;
+        }
+
+        FirstCitizenMetAtTick = _tick;
+        // Where they were met, in the unit every other distance is shown in. It is the
+        // sortie's own furthest point, because that is where the party turned.
+        double metPx = expedition.TurnaroundPositionX ?? expedition.PositionX;
+        _log.Record(
+            _tick,
+            WorldEventKind.CitizenMetOnTheRoad,
+            WorldEventSubject.Citizen(new CitizenId(seed), name),
+            (int)Math.Round(metPx / CityTravel.WalkPixelsPerTick),
+            expedition.DispatchEventId);
     }
 
     /// <summary>
@@ -727,6 +897,28 @@ public sealed class CityWorld
     /// when <paramref name="name"/> is null/empty so test fixtures
     /// do not need a separate name source.
     /// </summary>
+    /// <summary>
+    /// Says no. The person walks on, and the camp is free to meet another.
+    /// </summary>
+    /// <remarks>
+    /// Staying is not owed to anyone and neither is taking someone in (DEC-0036), but until
+    /// this existed there was only a yes: a prospect nobody answered sat in
+    /// <see cref="PendingProspect"/> for ever, and because a waiting prospect blocks the
+    /// next one, ignoring one froze the city's population permanently. A refusal is a
+    /// decision; a decision that cannot be made is a bug.
+    /// </remarks>
+    public bool TryDeclinePendingProspect()
+    {
+        if (PendingProspect is null) return false;
+        CitizenProspect leaving = PendingProspect;
+        PendingProspect = null;
+        _log.Record(
+            _tick,
+            WorldEventKind.ProspectMovedOn,
+            WorldEventSubject.Citizen(new CitizenId(leaving.Seed), leaving.Name));
+        return true;
+    }
+
     public MigrantResult TryAcceptPendingProspect()
     {
         if (Hero is null)
@@ -820,10 +1012,38 @@ public sealed class CityWorld
         return TryHostExpeditionProspect(profile, name, NextCitizenId());
     }
 
-    private MigrantOutcome TryHostExpeditionProspect(CitizenProfile profile, string name, int seed)
+    /// <summary>
+    /// Someone met on the road is now standing in the camp waiting for an answer.
+    /// </summary>
+    /// <remarks>
+    /// The other door, and the one that needs no Town Hall: a camp cannot send for people
+    /// but it can meet one (DEC-0036). Named after the fiction rather than after the flag it
+    /// passes, because "hosted without the institution" is not what happened — what happened
+    /// is that they walked back with the party.
+    /// </remarks>
+    public MigrantOutcome TryHostProspectMetOnTheRoad(CitizenProfile profile, string name)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return TryHostExpeditionProspect(
+            profile,
+            name,
+            NextCitizenId(),
+            wentLookingForThem: false);
+    }
+
+    private MigrantOutcome TryHostExpeditionProspect(
+        CitizenProfile profile,
+        string name,
+        int seed,
+        bool wentLookingForThem = true)
     {
         if (Hero is null) return MigrantOutcome.InvalidProfile;
-        if (!_buildings.Values.Any(building => building.Kind == BuildingKind.TownHall))
+        // Sending *for* someone needs a Town Hall: a city cannot go and fetch a person
+        // with nowhere to receive them. **Meeting** someone on a road walked for stone is
+        // not a search, and gating it would make the first neighbour wait for an
+        // institution the camp cannot build yet (DEC-0036).
+        if (wentLookingForThem
+            && !_buildings.Values.Any(building => building.Kind == BuildingKind.TownHall))
         {
             return MigrantOutcome.TownHallRequired;
         }
@@ -938,6 +1158,43 @@ public sealed class CityWorld
     /// separately so test fixtures can opt out of the empty-field
     /// gathering target.
     /// </summary>
+
+    /// <summary>
+    /// Records what the player answered, once. Returns false when that decision
+    /// was already answered — the first answer stands.
+    /// </summary>
+    /// <remarks>
+    /// Refusing the overwrite is a domain rule rather than a courtesy the UI does
+    /// for us: a surface that forgets to hide a resolved branch must not be able
+    /// to rewrite the story behind it.
+    /// </remarks>
+    public bool RecordDecision(string conversationId, string decisionId, string answerId) =>
+        Decisions.TryRecord(new DecisionRecord(conversationId, decisionId, answerId, _tick));
+
+    /// <summary>
+    /// Seeds the ledger with the answers a founder already gave during
+    /// onboarding, which the game has been collecting and persisting — inside the
+    /// citizen's profile — with nothing able to read them.
+    /// </summary>
+    /// <remarks>
+    /// The stored form is <c>"question:choice"</c>
+    /// (<see cref="FounderNarrativeScorer"/>), so both halves survive and become
+    /// a decision id and an answer id. A malformed entry is skipped rather than
+    /// throwing: a hand-edited or truncated save must not stop a city from
+    /// loading over a diary entry.
+    /// </remarks>
+    private void SeedFounderDecisions(FounderNarrativeMemory memory)
+    {
+        foreach (string entry in memory.AnswerIds)
+        {
+            int separator = entry.IndexOf(':');
+            if (separator <= 0 || separator == entry.Length - 1) continue;
+            RecordDecision(
+                FounderNarrativeCatalog.ConversationId,
+                entry.Substring(0, separator),
+                entry.Substring(separator + 1));
+        }
+    }
     public HeroCreationResult TryCreateHero(HeroCreationRequest request)
     {
         if (Hero is not null)
@@ -985,6 +1242,10 @@ public sealed class CityWorld
         // The authored first night begins where the manifestation ends, with no
         // extra scene and no clock change: a fresh world is already at Day 1
         // 00:00, which is night.
+        if (founderProfile.FounderOnboardingResult is { } answered)
+        {
+            SeedFounderDecisions(answered.NarrativeMemory);
+        }
         _firstNight = new FirstNightState(startedAtTick: _tick);
         return HeroCreationResult.Success(hero.Id, founderProfile.FounderOnboardingResult);
     }
@@ -2321,6 +2582,27 @@ public sealed class CityWorld
         return gathered;
     }
 
+
+    /// <summary>
+    /// Who is doing this piece of work — gathering it, sowing it, harvesting it. A named
+    /// citizen wins; with nobody named the
+    /// founder answers.
+    /// </summary>
+    /// <remarks>
+    /// The fallback is a convenience a city of one is entitled to — when there is only
+    /// one pair of hands, asking which pair is noise — and it is deliberately not a
+    /// privilege: DEC-0037 settles that the founder is authorial, not special. Once the
+    /// city holds more than one person, selection is meant to come before the action
+    /// rather than the founder being assumed (issue #90), and this parameter is what
+    /// lets the caller say so. A citizen who is not in this city resolves to nothing
+    /// rather than silently falling back to the founder: acting as somebody else
+    /// because the person asked for was unknown is worse than refusing.
+    /// </remarks>
+    private Citizen? ResolveWorker(CitizenId? worker) =>
+        worker is CitizenId requested
+            ? (_citizens.TryGetValue(requested, out Citizen? named) ? named : null)
+            : Hero;
+
     /// <summary>
     /// EG-1 generalised gather. Drains up to <paramref name="amount"/>
     /// units from the named <see cref="NaturalResourcePatch"/> and
@@ -2336,13 +2618,14 @@ public sealed class CityWorld
     /// </summary>
     public NaturalResourceGatherResult NaturalResourceGatherAvailability(
         int patchId,
-        int? unitId)
+        int? unitId,
+        CitizenId? gatherer = null)
     {
-        Citizen? hero = Hero;
+        Citizen? hero = ResolveWorker(gatherer);
         if (hero is null || !hero.IsAvailable)
         {
             return new NaturalResourceGatherResult(
-                NaturalResourceGatherOutcome.HeroUnavailable);
+                NaturalResourceGatherOutcome.WorkerUnavailable);
         }
         if (!_naturalResourcePatches.TryGetValue(patchId, out NaturalResourcePatch? patch))
         {
@@ -2408,13 +2691,17 @@ public sealed class CityWorld
     /// they work. That case is reported when it happens, and the work is not silently
     /// discarded: the unit keeps what was never taken.
     /// </remarks>
-    public GatheringStartResult TryStartGathering(int patchId, int unitId, int amount)
+    public GatheringStartResult TryStartGathering(
+        int patchId,
+        int unitId,
+        int amount,
+        CitizenId? gatherer = null)
     {
         if (amount <= 0 || amount > GatheringRules.MaximumAmountPerOrder)
         {
             return new GatheringStartResult(GatheringStartOutcome.AmountRefused);
         }
-        if (Hero is not Citizen hero || !_citizens.ContainsKey(hero.Id))
+        if (ResolveWorker(gatherer) is not Citizen hero)
         {
             return new GatheringStartResult(GatheringStartOutcome.CitizenUnavailable);
         }
@@ -2423,7 +2710,7 @@ public sealed class CityWorld
             return new GatheringStartResult(GatheringStartOutcome.CitizenCommitted);
         }
         NaturalResourceGatherResult availability =
-            NaturalResourceGatherAvailability(patchId, unitId);
+            NaturalResourceGatherAvailability(patchId, unitId, gatherer);
         if (!availability.CanGather)
         {
             // The refusal keeps its reason. Collapsing every one of them into "that node
@@ -2436,7 +2723,7 @@ public sealed class CityWorld
                         GatheringStartOutcome.StorageFull,
                     NaturalResourceGatherOutcome.MissingRequiredTool =>
                         GatheringStartOutcome.MissingTool,
-                    NaturalResourceGatherOutcome.HeroUnavailable =>
+                    NaturalResourceGatherOutcome.WorkerUnavailable =>
                         GatheringStartOutcome.CitizenUnavailable,
                     _ => GatheringStartOutcome.NodeUnavailable,
                 },
@@ -2517,7 +2804,8 @@ public sealed class CityWorld
     public NaturalResourceGatherResult TryGatherFromPatch(
         int patchId,
         int? unitId,
-        int amount)
+        int amount,
+        CitizenId? gatherer = null)
     {
         if (amount <= 0)
         {
@@ -2525,10 +2813,10 @@ public sealed class CityWorld
                 NaturalResourceGatherOutcome.NodeUnavailable);
         }
         NaturalResourceGatherResult availability =
-            NaturalResourceGatherAvailability(patchId, unitId);
+            NaturalResourceGatherAvailability(patchId, unitId, gatherer);
         if (!availability.CanGather) return availability;
         NaturalResourcePatch patch = _naturalResourcePatches[patchId];
-        Citizen hero = Hero!;
+        Citizen hero = ResolveWorker(gatherer)!;
 
         int requested = amount;
         if (IsCarriedGroundResource(patch.ResourceType))
@@ -3177,62 +3465,47 @@ public sealed class CityWorld
             }
             ExpeditionEncounterOutcome outcome =
                 expedition.EncounterOutcome ?? ExpeditionEncounterOutcome.Setback;
-            bool committed = expedition.ReservationId is not ResourceReservationId reservationId
-                || _resources.Commit(reservationId);
-            if (committed)
+            // What the party did not eat comes home by never having left: the meals it
+            // took were drained at each jornada boundary, and releasing the rest hands
+            // the hold back to the store. Committing the whole reservation here is what
+            // used to make a sortie cost the same whether it was out one jornada or
+            // five, and it wasted food that was only ever a precaution.
+            // Releasing cannot fail: a hold either exists and is handed back, or was
+            // already spent to the last ration. That is why there is no longer a
+            // completion that fails on bookkeeping — the old branch marked a party
+            // `Failed` when committing the whole reservation found the stock gone,
+            // and nothing can find it gone when the meals were drained as they were
+            // eaten.
+            if (expedition.ReservationId is ResourceReservationId reservationId)
             {
-                // The encounter always resolves before completion (see
-                // AdvanceExpeditionPhases), but a defensively-missing
-                // outcome (e.g. a DurationTicks=0 edge no validation should
-                // allow) must not silently grant the full reward.
-                if (expedition.RetreatTriggered)
+                _resources.Release(reservationId);
+            }
+            TryMeetFirstCitizenOnTheRoad(expedition);
+            // The encounter always resolves before completion (see
+            // AdvanceExpeditionPhases), but a defensively-missing
+            // outcome (e.g. a DurationTicks=0 edge no validation should
+            // allow) must not silently grant the full reward.
+            if (expedition.RetreatTriggered)
+            {
+                ReleaseResourceOpportunity(expedition);
+                expedition.MarkRetreated();
+                ReturnMembersFromExpedition(expedition, outcome);
+                _log.Record(
+                    _tick,
+                    WorldEventKind.ExpeditionRetreated,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    causeEventId: expedition.DispatchEventId);
+            }
+            else if (expedition.RewardKind == ExpeditionRewardKind.Migrant)
+            {
+                MigrantOutcome prospect = outcome == ExpeditionEncounterOutcome.Setback
+                    ? MigrantOutcome.NoProspect
+                    : TryHostExpeditionProspect();
+                if (prospect == MigrantOutcome.Success)
                 {
-                    ReleaseResourceOpportunity(expedition);
-                    expedition.MarkRetreated();
-                    ReturnMembersFromExpedition(expedition, outcome);
-                    _log.Record(
-                        _tick,
-                        WorldEventKind.ExpeditionRetreated,
-                        WorldEventSubject.Expedition(
-                            expedition.Id.Value,
-                            expedition.DisplayName),
-                        causeEventId: expedition.DispatchEventId);
-                }
-                else if (expedition.RewardKind == ExpeditionRewardKind.Migrant)
-                {
-                    MigrantOutcome prospect = outcome == ExpeditionEncounterOutcome.Setback
-                        ? MigrantOutcome.NoProspect
-                        : TryHostExpeditionProspect();
-                    if (prospect == MigrantOutcome.Success)
-                    {
-                        expedition.MarkReturnedProspect();
-                        ReturnMembersFromExpedition(expedition, outcome);
-                        _log.Record(
-                            _tick,
-                            WorldEventKind.ExpeditionReturned,
-                            WorldEventSubject.Expedition(
-                                expedition.Id.Value,
-                                expedition.DisplayName),
-                            0,
-                            expedition.DispatchEventId);
-                    }
-                    else
-                    {
-                        expedition.MarkFailed();
-                        ReturnMembersFromExpedition(expedition, outcome);
-                        _log.Record(
-                            _tick,
-                            WorldEventKind.ExpeditionFailed,
-                            WorldEventSubject.Expedition(
-                                expedition.Id.Value,
-                                expedition.DisplayName),
-                            causeEventId: expedition.DispatchEventId);
-                    }
-                }
-                else if (expedition.RewardKind == ExpeditionRewardKind.Discovery)
-                {
-                    DepleteResourceOpportunity(expedition);
-                    expedition.MarkReturnedDiscovery();
+                    expedition.MarkReturnedProspect();
                     ReturnMembersFromExpedition(expedition, outcome);
                     _log.Record(
                         _tick,
@@ -3245,44 +3518,57 @@ public sealed class CityWorld
                 }
                 else
                 {
-                    int reward = expedition.ReturnFor(outcome);
-                    if (reward > 0)
-                    {
-                        reward = expedition.ResourceOpportunityId.HasValue
-                            ? DepositToFoundingStorage(
-                                expedition.RewardResource!.Value,
-                                reward,
-                                expedition.Id)
-                            : _resources.DepositToCityInventory(
-                                expedition.RewardResource!.Value,
-                                reward);
-                    }
-                    DepleteResourceOpportunity(expedition);
-                    expedition.MarkReturnedSupplies(reward);
-                    AdvanceTerritoryFromExpedition(expedition, outcome);
+                    expedition.MarkFailed();
                     ReturnMembersFromExpedition(expedition, outcome);
                     _log.Record(
                         _tick,
-                        WorldEventKind.ExpeditionReturned,
+                        WorldEventKind.ExpeditionFailed,
                         WorldEventSubject.Expedition(
                             expedition.Id.Value,
                             expedition.DisplayName),
-                        reward,
-                        expedition.DispatchEventId);
+                        causeEventId: expedition.DispatchEventId);
                 }
             }
-            else
+            else if (expedition.RewardKind == ExpeditionRewardKind.Discovery)
             {
-                if (expedition.ReservationId is ResourceReservationId failedReservationId)
-                    _resources.Release(failedReservationId);
-                ReleaseResourceOpportunity(expedition);
-                expedition.MarkFailed();
+                DepleteResourceOpportunity(expedition);
+                expedition.MarkReturnedDiscovery();
                 ReturnMembersFromExpedition(expedition, outcome);
                 _log.Record(
                     _tick,
-                    WorldEventKind.ExpeditionFailed,
-                    WorldEventSubject.Expedition(expedition.Id.Value, expedition.DisplayName),
-                    causeEventId: expedition.DispatchEventId);
+                    WorldEventKind.ExpeditionReturned,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    0,
+                    expedition.DispatchEventId);
+            }
+            else
+            {
+                int reward = expedition.ReturnFor(outcome);
+                if (reward > 0)
+                {
+                    reward = expedition.ResourceOpportunityId.HasValue
+                        ? DepositToFoundingStorage(
+                            expedition.RewardResource!.Value,
+                            reward,
+                            expedition.Id)
+                        : _resources.DepositToCityInventory(
+                            expedition.RewardResource!.Value,
+                            reward);
+                }
+                DepleteResourceOpportunity(expedition);
+                expedition.MarkReturnedSupplies(reward);
+                AdvanceTerritoryFromExpedition(expedition, outcome);
+                ReturnMembersFromExpedition(expedition, outcome);
+                _log.Record(
+                    _tick,
+                    WorldEventKind.ExpeditionReturned,
+                    WorldEventSubject.Expedition(
+                        expedition.Id.Value,
+                        expedition.DisplayName),
+                    reward,
+                    expedition.DispatchEventId);
             }
             ExpeditionChanged?.Invoke(
                 this,
@@ -3291,10 +3577,16 @@ public sealed class CityWorld
         }
     }
 
+    /// <summary>
+    /// A sortie is over when the journey is over and nobody is still fighting. The second
+    /// clause used to name the one route whose fight was real; every fight is real now, so
+    /// it names the state instead of the route.
+    /// </summary>
     private bool CanCompleteExpedition(Expedition expedition) =>
         expedition.Status == ExpeditionStatus.Active
         && expedition.IsComplete(_tick)
-        && (!UsesObservableCombat(expedition) || expedition.EncounterOutcome.HasValue);
+        && (expedition.Phase != ExpeditionPhase.Encounter
+            || expedition.EncounterOutcome.HasValue);
 
     private void ReleaseResourceOpportunity(Expedition expedition)
     {
@@ -3415,7 +3707,9 @@ public sealed class CityWorld
     /// in a single call still cascades through all of them in order rather
     /// than getting stuck one phase behind.
     /// </summary>
-    private void AdvanceExpeditionPhases(int tickCount = 1)
+    private void AdvanceExpeditionPhases(
+        int tickCount = 1,
+        IReadOnlyDictionary<ExpeditionId, int>? ticksSpentFighting = null)
     {
         if (_expeditions.Count == 0) return;
         foreach (Expedition expedition in _expeditions.Values)
@@ -3433,11 +3727,25 @@ public sealed class CityWorld
             // session: the session outlives the fight (it is kept for replay until
             // the expedition resolves), so keying on it left the party standing at
             // the encounter site for the rest of the game.
+            // The fight goes first, because it is what the party is doing. A batch of
+            // ticks is spent standing for as long as the fight lasts and walking with
+            // whatever is left: a fight that ends four ticks into a hundred-tick batch
+            // does not cost the party the other ninety-six. This is the whole reason the
+            // batcher may now skip through a fight at all — the model is advanced for
+            // real, one step per tick, rather than approximated.
+            int fightTicks = AdvanceExpeditionFight(
+                expedition,
+                tickCount,
+                ticksSpentFighting is not null
+                    && ticksSpentFighting.TryGetValue(expedition.Id, out int preAdvanced)
+                        ? preAdvanced
+                        : null);
+            int walkTicks = tickCount - fightTicks;
             bool standingStill = expedition.Phase == ExpeditionPhase.Encounter
                 && !expedition.EncounterOutcome.HasValue;
-            if (!standingStill)
+            if (!standingStill && walkTicks > 0)
             {
-                expedition.AdvanceWalk(tickCount * CityTravel.WalkPixelsPerTick);
+                expedition.AdvanceWalk(walkTicks * CityTravel.WalkPixelsPerTick);
             }
             // Being away costs food whether the party walks, fights or waits, so the
             // ration is charged before anything else asks how it is doing.
@@ -3457,7 +3765,7 @@ public sealed class CityWorld
             // *why* it turned back is persisted on the expedition
             // (`TurnaroundReason`) for the summary that reads it — #59. Inventing a
             // second "retreated" event here would double-log the same journey.
-            if (!expedition.HasTurnedAround && !expedition.CanStillReturnFed)
+            if (!expedition.HasTurnedAround && !expedition.CanStillReturnFed(_tick))
             {
                 expedition.ReachObjectiveAndBeginReturn(
                     _tick,
@@ -3478,44 +3786,11 @@ public sealed class CityWorld
                 && expedition.Phase == ExpeditionPhase.Outbound
                 && expedition.PositionX >= ExpeditionTiming.EncounterDistancePx(expedition))
             {
-                expedition.BeginEncounter(_tick);
-                if (UsesObservableCombat(expedition))
-                {
-                    _combatSessions[expedition.Id] =
-                        ExpeditionCombatSessionFactory.Create(expedition, _citizens);
-                }
-                // An abstract fight is not resolved here any more. It used to close in
-                // the same tick it opened, which meant the authored waypoint route
-                // charged nothing for meeting something: the party stopped and started
-                // walking again inside one tick. It now stands in the fight like every
-                // other party and the road is charged for the ticks that pass.
-                ExpeditionChanged?.Invoke(
-                    this,
-                    new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
-            }
-            if (expedition.Phase == ExpeditionPhase.Encounter
-                && !expedition.EncounterOutcome.HasValue
-                && _combatSessions.TryGetValue(expedition.Id, out CombatSession? session))
-            {
-                CombatAdvanceResult advance = session.Advance();
-                if (advance.Outcome != CombatOutcome.InProgress)
-                {
-                    CompleteExpeditionEncounter(
-                        expedition,
-                        ToExpeditionOutcome(advance.Outcome));
-                }
-            }
-            // A fight nobody watches still takes time. It is resolved once the party
-            // has stood in it long enough, and `CompleteEncounter` charges the road
-            // for exactly the ticks that passed — the same rule the observable fight
-            // already lived by, rather than a second one for the abstract case.
-            if (expedition.Phase == ExpeditionPhase.Encounter
-                && !expedition.EncounterOutcome.HasValue
-                && !_combatSessions.ContainsKey(expedition.Id)
-                && _tick - (expedition.EncounterStartedAtTick ?? _tick)
-                    >= ExpeditionExplorationConfig.Default.AbstractEncounterTicks)
-            {
-                CompleteExpeditionEncounter(expedition, ResolveEncounterOutcome(expedition));
+                // The authored route's meeting is a meeting like any other now: it opens
+                // a fight and the fight decides how long the party stands there. What is
+                // authored about it is where it happens and what it means, not that it
+                // resolves by a different rule (DEC-0037).
+                BeginExpeditionFight(expedition);
             }
             if (expedition.Phase == ExpeditionPhase.Encounter
                 && expedition.RetreatTriggered)
@@ -3569,23 +3844,33 @@ public sealed class CityWorld
                 index * ExpeditionExplorationConfig.Default.StretchPx);
             switch (held)
             {
-                case ExpeditionStretchOutcome.Find:
+                case ExpeditionStretchOutcome.Find
+                    when expedition.Objective.CountsAsFindAt(
+                        index * ExpeditionExplorationConfig.Default.StretchPx):
                     // Picked up in passing: a find costs no time, because walking
                     // past something and bending down for it is the same walk.
                     expedition.RecordFind(1);
+                    break;
+                case ExpeditionStretchOutcome.Find:
+                    // Something, but not this. The source is further out, so the road
+                    // up to it holds nothing for this errand — which is what makes the
+                    // party keep walking into the deep end of the curves instead of
+                    // filling its bag by the gate.
                     break;
                 case ExpeditionStretchOutcome.Discovery:
                     TryRevealResourceOpportunity(expedition, index);
                     break;
                 case ExpeditionStretchOutcome.Encounter:
-                    // Begun here, resolved later: the party stands and fights for as
-                    // long as the fight takes, and the standing still is what the
-                    // encounter costs. Resolving it in the same tick would have made
-                    // a dangerous road exactly as fast as an empty one.
-                    if (!expedition.BeginEncounter(_tick)) break;
-                    ExpeditionChanged?.Invoke(
-                        this,
-                        new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
+                    // Begun here, resolved by the fight: the party stands for as long as
+                    // the fight takes, and the standing still is what the encounter costs.
+                    // Resolving it in the same tick would have made a dangerous road
+                    // exactly as fast as an empty one.
+                    if (expedition.Phase is not (ExpeditionPhase.Outbound
+                        or ExpeditionPhase.Objective))
+                    {
+                        break;
+                    }
+                    BeginExpeditionFight(expedition);
                     return;
             }
             // Stop diving into the road once the party has what it came for: the
@@ -3625,6 +3910,11 @@ public sealed class CityWorld
         int available = AvailableMaterialOpportunityCount();
         if (available >= ExpeditionExplorationConfig.Default.MaximumAvailableOpportunities)
         {
+            // Counted, not swallowed. Now that a deep sortie walks the far end of the
+            // discovery curve it can meet more sources in one road than the city may
+            // hold, and a bound that drops them silently reads as a rate that never
+            // rose. The report says how many the road offered and nobody could take.
+            _metrics.RecordOpportunityMissedForLackOfRoom();
             return;
         }
 
@@ -3640,7 +3930,16 @@ public sealed class CityWorld
             if (existing.Value >= nextId) nextId = existing.Value + 1;
         }
         var id = new ResourceOpportunityId(nextId);
-        if (!_resourceOpportunities.TryAdd(id, new ResourceOpportunity(id, kind))) return;
+        // The source keeps the place it was found in. A sortie sent against it walks
+        // out here before it can work it, so recognition pushes the frontier outward
+        // instead of handing out another errand next door.
+        double distancePx = stretchIndex * ExpeditionExplorationConfig.Default.StretchPx;
+        if (!_resourceOpportunities.TryAdd(
+                id,
+                new ResourceOpportunity(id, kind, distancePx: distancePx)))
+        {
+            return;
+        }
 
         _metrics.RecordOpportunityDiscovered();
         _log.Record(
@@ -3673,7 +3972,10 @@ public sealed class CityWorld
     /// (DEC-0022): its purpose is a story beat at a known place.
     /// </para>
     /// </remarks>
-    private static ExpeditionObjective ObjectiveFor(ExpeditionRequest request, int carryCapacity)
+    private static ExpeditionObjective ObjectiveFor(
+        ExpeditionRequest request,
+        int carryCapacity,
+        double sourceDistancePx)
     {
         double outboundLengthPx =
             Math.Max(1, request.DurationTicks / 2.0) * CityTravel.WalkPixelsPerTick;
@@ -3688,21 +3990,166 @@ public sealed class CityWorld
                     // for two would keep walking outward for six it can never deliver.
                     carryCapacity > 0
                         ? Math.Min(request.Reward.Amount, carryCapacity)
-                        : request.Reward.Amount)
+                        : request.Reward.Amount,
+                    // Where the source is. Still not a ceiling: the party walks until
+                    // it has its amount, and what this says is only that the near
+                    // country does not hold it.
+                    sourceDistancePx)
                 : ExpeditionObjective.Waypoint(outboundLengthPx);
     }
 
-    private bool UsesObservableCombat(Expedition expedition) =>
-        expedition.ResourceOpportunityKind == ResourceOpportunityKind.SpiritTrailSearch
-        && expedition.MemberIds.Count == 1
-        && Hero is Citizen founder
-        && expedition.MemberIds[0] == founder.Id;
+    /// <summary>
+    /// Stops the party and opens the fight it stopped for. One entry point, whatever the
+    /// road: an authored waypoint and a diced stretch both arrive here.
+    /// </summary>
+    /// <remarks>
+    /// There used to be two kinds of meeting. One built a <see cref="CombatSession"/> and
+    /// was fought; the other stood still for a flat count of ticks and was settled by a
+    /// dice roll over team competency. `DEC-0037` says a fight is one fight whether or not
+    /// anybody is watching, so the session is built here for every party — and the session
+    /// is built <em>after</em> `BeginEncounter`, because the fight's dice are seeded from
+    /// the tick the party stopped, which is what makes two meetings on one road two
+    /// different fights.
+    /// </remarks>
+    private void BeginExpeditionFight(Expedition expedition)
+    {
+        if (!expedition.BeginEncounter(_tick)) return;
+        _combatSessions[expedition.Id] =
+            ExpeditionCombatSessionFactory.Create(expedition, _citizens);
+        ExpeditionChanged?.Invoke(
+            this,
+            new ExpeditionChangedEventArgs(expedition.Id, expedition.Status));
+    }
+
+    /// <summary>
+    /// Advances an open fight by up to <paramref name="tickCount"/> steps and answers how
+    /// many of them the fight actually took. Zero when the party is not fighting.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One step per world tick, live and offline alike. The session's own loop stops at the
+    /// terminal outcome, so asking for a hundred steps of a fight that ends in nine
+    /// advances nine — and the difference is what the caller then spends on walking.
+    /// </para>
+    /// <para>
+    /// This is what lets offline catch-up batch through a fight without approximating it.
+    /// `DEC-0036` refused an approximation for the migrant roll and the same refusal
+    /// applies here: a batched fight is the same fight, resolved by the same engine over
+    /// the same steps, not an estimate of one.
+    /// </para>
+    /// </remarks>
+    private int AdvanceExpeditionFight(
+        Expedition expedition,
+        int tickCount,
+        int? stepsAlreadyTaken = null)
+    {
+        if (tickCount <= 0
+            || expedition.Phase != ExpeditionPhase.Encounter
+            || expedition.EncounterOutcome.HasValue
+            || !_combatSessions.TryGetValue(expedition.Id, out CombatSession? session))
+        {
+            return 0;
+        }
+        int stepsTaken;
+        if (stepsAlreadyTaken is int preAdvanced)
+        {
+            // A batch settles its fights before it moves the clock, so the steps are
+            // already spent by the time this runs. Advancing again here would fight the
+            // same ticks twice.
+            stepsTaken = preAdvanced;
+        }
+        else
+        {
+            int stepsBefore = session.Step;
+            session.Advance(tickCount);
+            stepsTaken = session.Step - stepsBefore;
+        }
+        if (session.IsActive) return stepsTaken;
+        // The road is charged for the ticks the fight took, not for the batch it was
+        // resolved inside: the encounter closes on the tick the last step landed on.
+        CompleteExpeditionEncounter(
+            expedition,
+            ToExpeditionOutcome(session.Outcome),
+            fightEndedAtTick: _tick - (tickCount - stepsTaken));
+        return stepsTaken;
+    }
+
+    /// <summary>
+    /// Spends a batch's ticks on the fights that are open, one step per tick, and answers
+    /// how many ticks the batch may now cover: the whole budget when no fight ended inside
+    /// it, and otherwise the tick the first one ended on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The fights are advanced for real — the same engine, the same steps, in the same
+    /// order — so a week caught up offline meets the same fights a played week would, and
+    /// the rest of the world is still batched around them. `DEC-0036` refused an
+    /// approximation for the migrant roll and the same refusal holds here.
+    /// </para>
+    /// <para>
+    /// The batch is <strong>truncated</strong> at the tick a fight ends, and that is not a
+    /// detail: a fight's end can turn the party around, so ticks spent walking after it
+    /// have to be walked in the direction the fight left them facing. Spending the
+    /// leftover inside the same batch walked a retreating party further out — measured, a
+    /// live session retreated where the same catch-up was still marching.
+    /// </para>
+    /// <para>
+    /// Lockstep, one step at a time, because two parties can be fighting at once and a
+    /// session cannot be rewound: advancing each fight by the whole budget would
+    /// over-advance the one that was still going when the other ended.
+    /// </para>
+    /// </remarks>
+    private int SettleOpenFightsWithinBatch(
+        int maxTicks,
+        out Dictionary<ExpeditionId, int>? ticksSpentFighting)
+    {
+        ticksSpentFighting = null;
+        if (maxTicks <= 0 || _combatSessions.Count == 0) return maxTicks;
+        List<(Expedition Expedition, CombatSession Session)>? fighting = null;
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active
+                || expedition.Phase != ExpeditionPhase.Encounter
+                || expedition.EncounterOutcome.HasValue
+                || !_combatSessions.TryGetValue(expedition.Id, out CombatSession? session)
+                || !session.IsActive)
+            {
+                continue;
+            }
+            (fighting ??= new List<(Expedition, CombatSession)>()).Add((expedition, session));
+        }
+        if (fighting is null) return maxTicks;
+
+        var spent = new Dictionary<ExpeditionId, int>(fighting.Count);
+        for (int tick = 1; tick <= maxTicks; tick++)
+        {
+            bool oneEnded = false;
+            foreach ((Expedition expedition, CombatSession session) in fighting)
+            {
+                if (!session.IsActive) continue;
+                session.Advance();
+                spent[expedition.Id] = tick;
+                if (!session.IsActive) oneEnded = true;
+            }
+            if (!oneEnded) continue;
+            ticksSpentFighting = spent;
+            return tick;
+        }
+        ticksSpentFighting = spent;
+        return maxTicks;
+    }
 
     private void CompleteExpeditionEncounter(
         Expedition expedition,
-        ExpeditionEncounterOutcome outcome)
+        ExpeditionEncounterOutcome outcome,
+        int? fightEndedAtTick = null)
     {
-        if (!expedition.CompleteEncounter(outcome, _tick)) return;
+        if (!expedition.CompleteEncounter(outcome, fightEndedAtTick ?? _tick)) return;
+        // What the fight did to the people in it, written back now rather than at the end
+        // of the sortie. A road that holds three meetings used to report one: the session
+        // of the last fight was the only one still around when the party came home, so the
+        // first two cost nobody anything and the third started against an untouched party.
+        ApplyEncounterConsequences(expedition);
         _log.Record(
             _tick,
             WorldEventKind.ExpeditionEncounterResolved,
@@ -3737,40 +4184,6 @@ public sealed class CityWorld
     /// can. This keeps the very first expedition from being able to punish
     /// a new player outright while still making team condition matter.
     /// </summary>
-    private ExpeditionEncounterOutcome ResolveEncounterOutcome(Expedition expedition)
-    {
-        int teamCompetency = 0;
-        int staminaPercentSum = 0;
-        int memberCount = 0;
-        foreach (CitizenId memberId in expedition.MemberIds)
-        {
-            if (!_citizens.TryGetValue(memberId, out Citizen? member)) continue;
-            memberCount++;
-            int bestCompetency = 0;
-            foreach (CompetencyEntry entry in member.Competencies.Values)
-            {
-                if (entry.Experience > bestCompetency) bestCompetency = entry.Experience;
-            }
-            teamCompetency += bestCompetency;
-            staminaPercentSum += member.MaxStamina > 0
-                ? member.CurrentStamina * 100 / member.MaxStamina
-                : 0;
-        }
-        int averageStaminaPercent = memberCount > 0 ? staminaPercentSum / memberCount : 0;
-
-        int seed = StableExpeditionSeed(expedition.Id.Value, expedition.StartTick);
-        int roll = new Random(seed).Next(0, 30);
-
-        int score = teamCompetency
-            + averageStaminaPercent / 4
-            + expedition.SupplyAmount * 5
-            + roll;
-
-        if (score >= 50) return ExpeditionEncounterOutcome.FullSuccess;
-        if (score >= 30) return ExpeditionEncounterOutcome.PartialSuccess;
-        return ExpeditionEncounterOutcome.Setback;
-    }
-
     internal static int StableExpeditionSeed(int expeditionId, int startTick)
     {
         unchecked
@@ -3832,14 +4245,87 @@ public sealed class CityWorld
     {
         SampleEarlyGameDawn();
         RegrowNaturalResources();
-        int ration = Upkeep.FoodPerResidentPerDay(_citizens.Count);
+        ApplyExpeditionJornadaRations();
+        // Only the mouths that are here. A citizen away eats what their party
+        // carried, at this same boundary, so counting them again would feed one
+        // person twice for one appetite — the double consumption the unified model
+        // exists to prevent. Location decides which rule feeds them; there is still
+        // one eater, one meal, one jornada.
+        int ration = Upkeep.FoodPerResidentPerDay(CitizensInTheCity());
         if (ration <= 0) return;
         if (TryConsumeFood(ration)) return;
         _log.Record(
             _tick,
             WorldEventKind.FoodRationShortfall,
             WorldEventSubject.World("City"),
-            amount: _citizens.Count);
+            amount: CitizensInTheCity());
+    }
+
+    /// <summary>How many citizens are here to be fed by the store.</summary>
+    private int CitizensInTheCity()
+    {
+        int present = 0;
+        foreach (Citizen citizen in _citizens.Values)
+        {
+            if (citizen.Commitment.Kind != CitizenCommitmentKind.Expedition) present++;
+        }
+        return present;
+    }
+
+    /// <summary>
+    /// The jornada's meal for everyone who is not here to eat it. One ration per
+    /// member, out of what their party shouldered at the gate.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Charged at the city's own daybreak and nowhere else: food is a need that
+    /// arrives with the day, not a toll on the road, so a party home before the day
+    /// turns over eats nothing and what it did not eat was never taken out of the
+    /// store. The offline catch-up needs no rule of its own — a batch never crosses
+    /// this boundary (see the workday clamp in the batch advance), so every jornada is
+    /// charged by a stepped tick whether the player was watching or not.
+    /// </para>
+    /// <para>
+    /// A jornada nobody could pay for is recorded and turns the party for home. That
+    /// is the order losing priority to survival, and it is the case the squadron's own
+    /// judgement is meant to prevent: reaching it means something unforeseen — a fight,
+    /// most likely — spent the margin the posture was keeping.
+    /// </para>
+    /// </remarks>
+    private void ApplyExpeditionJornadaRations()
+    {
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active) continue;
+            if (expedition.Objective.Kind != ExpeditionObjectiveKind.Gather) continue;
+            int owed = expedition.RationsOwedPerJornada;
+            int eaten = Math.Min(owed, expedition.RationsRemaining);
+            if (eaten > 0
+                && expedition.ReservationId is ResourceReservationId reservationId
+                && _resources.ConsumeReserved(reservationId, eaten))
+            {
+                expedition.RecordJornadaMeal(eaten);
+            }
+            else
+            {
+                eaten = 0;
+            }
+            if (eaten >= owed) continue;
+            _log.Record(
+                _tick,
+                WorldEventKind.ExpeditionRationShortfall,
+                WorldEventSubject.Expedition(
+                    expedition.Id.Value,
+                    expedition.DisplayName),
+                amount: owed - eaten);
+            if (!expedition.HasTurnedAround)
+            {
+                expedition.ReachObjectiveAndBeginReturn(
+                    _tick,
+                    ExpeditionTiming.WaypointDistancePx(expedition),
+                    ExpeditionTurnaroundReason.SuppliesLow);
+            }
+        }
     }
 
     /// <summary>
@@ -4104,7 +4590,7 @@ public sealed class CityWorld
     /// and Cache left every contributor committed to a worksite that had no
     /// active work, which made <see cref="Citizen.IsAvailable"/> false and
     /// therefore made <see cref="NaturalResourceGatherAvailability"/> answer
-    /// <see cref="NaturalResourceGatherOutcome.HeroUnavailable"/>. A lone
+    /// <see cref="NaturalResourceGatherOutcome.WorkerUnavailable"/>. A lone
     /// founder could finish the Campfire and then find the gather action
     /// disabled with no way to reach the next module's materials short of
     /// unassigning themselves through the construction panel.
@@ -4166,15 +4652,17 @@ public sealed class CityWorld
         RaiseCultivationSiteChanged(projectId);
     }
 
-    public CultivationActionResult TrySowCultivationSite(BuildingId siteId)
+    public CultivationActionResult TrySowCultivationSite(
+        BuildingId siteId,
+        CitizenId? worker = null)
     {
         if (!_cultivationSites.TryGetValue(siteId, out CultivationSite? site))
         {
             return CultivationActionResult.Fail(CultivationActionOutcome.SiteNotFound);
         }
-        if (Hero is not Citizen hero || !hero.IsAvailable)
+        if (ResolveWorker(worker) is not Citizen hand || !hand.IsAvailable)
         {
-            return CultivationActionResult.Fail(CultivationActionOutcome.FounderUnavailable);
+            return CultivationActionResult.Fail(CultivationActionOutcome.WorkerUnavailable);
         }
         if (site.State != CultivationPlotState.Prepared)
         {
@@ -4192,15 +4680,17 @@ public sealed class CityWorld
         return CultivationActionResult.Success(-CultivationRules.SeedFoodCost);
     }
 
-    public CultivationActionResult TryHarvestCultivationSite(BuildingId siteId)
+    public CultivationActionResult TryHarvestCultivationSite(
+        BuildingId siteId,
+        CitizenId? worker = null)
     {
         if (!_cultivationSites.TryGetValue(siteId, out CultivationSite? site))
         {
             return CultivationActionResult.Fail(CultivationActionOutcome.SiteNotFound);
         }
-        if (Hero is not Citizen hero || !hero.IsAvailable)
+        if (ResolveWorker(worker) is not Citizen hand || !hand.IsAvailable)
         {
-            return CultivationActionResult.Fail(CultivationActionOutcome.FounderUnavailable);
+            return CultivationActionResult.Fail(CultivationActionOutcome.WorkerUnavailable);
         }
         if (!site.TryHarvest())
         {
@@ -4989,9 +5479,13 @@ public sealed class CityWorld
     /// </summary>
     internal int TryAdvanceQuiescentTicks(int maxTickCount)
     {
+        // No combat clause any more. An open fight used to stop the batcher outright,
+        // which was affordable while one game held about one real fight; with every
+        // encounter fought there are several per sortie, and refusing to batch through
+        // them would turn an offline week into a week of stepped ticks. The fight is
+        // advanced for real inside the batch instead — see AdvanceExpeditionFight.
         if (maxTickCount <= 0
             || HasAnyWorkAssignment()
-            || _combatSessions.Values.Any(session => session.IsActive)
             || _citizens.Values.Any(citizen =>
                 citizen.Commitment.Kind == CitizenCommitmentKind.Recovery
                 && citizen.CurrentLocation != CitizenLocation.AtHome))
@@ -5038,12 +5532,22 @@ public sealed class CityWorld
             .DefaultIfEmpty(int.MaxValue)
             .Min();
         tickCount = Math.Min(tickCount, recoveryBoundary);
-        int expeditionBoundary = _expeditions.Values
-            .Where(expedition => expedition.Status == ExpeditionStatus.Active)
-            .Select(ExpeditionTicksUntilNextBoundary)
-            .Where(remaining => remaining > 0)
-            .DefaultIfEmpty(int.MaxValue)
-            .Min();
+        // Zero means "stop here", not "no boundary", so it cannot be filtered out like a
+        // quiescent subsystem's. A party standing on the stretch edge it has just crossed,
+        // or in an abstract fight due to resolve on this very tick, is asking for a
+        // stepped tick — and dropping that answer let the batch swallow the whole
+        // remaining span: measured with two parties in flight, a live session walked one
+        // of them 512 px while the catch-up walked it 7,680, because every stretch after
+        // the first edge was jumped instead of rolled. The travel boundary below already
+        // had this shape; the expeditions did not.
+        int expeditionBoundary = int.MaxValue;
+        foreach (Expedition expedition in _expeditions.Values)
+        {
+            if (expedition.Status != ExpeditionStatus.Active) continue;
+            int untilBoundary = ExpeditionTicksUntilNextBoundary(expedition);
+            if (untilBoundary <= 0) return 0;
+            expeditionBoundary = Math.Min(expeditionBoundary, untilBoundary);
+        }
         tickCount = Math.Min(tickCount, expeditionBoundary);
         int cropBoundary = _cultivationSites.Values
             .Where(site => site.State is CultivationPlotState.Sown
@@ -5084,6 +5588,13 @@ public sealed class CityWorld
         if (travelBoundary <= 0) return 0;
         tickCount = Math.Min(tickCount, travelBoundary);
         if (tickCount <= 0) return 0;
+        // The fights come first and may shorten the batch: a fight that ends inside it is
+        // where the batch has to stop, because what the party does with the ticks after it
+        // depends on how the fight went.
+        tickCount = SettleOpenFightsWithinBatch(
+            tickCount,
+            out Dictionary<ExpeditionId, int>? ticksSpentFighting);
+        if (tickCount <= 0) return 0;
 
         ApplyUpkeepBatch(tickCount);
         bool isDaytime = GameClock.IsDaytime(_tick);
@@ -5121,7 +5632,7 @@ public sealed class CityWorld
         AdvanceCultivationSites();
         AdvanceWoundRecoveries(tickCount);
         AdvanceGathering(tickCount);
-        AdvanceExpeditionPhases(tickCount);
+        AdvanceExpeditionPhases(tickCount, ticksSpentFighting);
         CompleteFinishedExpeditions();
         return tickCount;
     }
@@ -5146,22 +5657,6 @@ public sealed class CityWorld
     /// </remarks>
     private int ExpeditionTicksUntilNextBoundary(Expedition expedition)
     {
-        // A fight nobody watches ends on a tick, not at a place, and it is the one
-        // boundary in this model that is measured in time — because standing still is
-        // what it costs. Batching past it would resolve it late and the return would
-        // slide by the overshoot.
-        if (expedition.Phase == ExpeditionPhase.Encounter
-            && !expedition.EncounterOutcome.HasValue
-            && !_combatSessions.ContainsKey(expedition.Id)
-            && expedition.EncounterStartedAtTick is int fightStartedAt)
-        {
-            return Math.Max(
-                0,
-                fightStartedAt
-                    + ExpeditionExplorationConfig.Default.AbstractEncounterTicks
-                    - _tick);
-        }
-
         // A diced road makes every stretch edge a boundary. Batching past one would
         // roll it late: the find would land at the end of the jump instead of where
         // the party met it, and a fight would start after the party had already
@@ -5185,10 +5680,14 @@ public sealed class CityWorld
                 ExpeditionTiming.WaypointDistancePx(expedition) - expedition.PositionX,
             // Both homeward phases end at the city gate.
             ExpeditionPhase.Returning or ExpeditionPhase.Retreating => expedition.PositionX,
-            // An open encounter is resolved by the session, not by arriving
-            // anywhere, so the batcher must not skip past this tick.
-            _ => 0,
+            // A fight is not a place, and a party standing in one is not getting closer
+            // to anything: it asks for no boundary of its own. The batch is bounded by
+            // everything else the world has scheduled, and the fight takes as many of
+            // those ticks as it needs — the rest are walked. Returning zero here, as this
+            // did, meant every fight was resolved one stepped tick at a time.
+            _ => double.PositiveInfinity,
         };
+        if (double.IsPositiveInfinity(distanceToBoundary)) return int.MaxValue;
         return CityTravel.WalkTicksFor(distanceToBoundary);
     }
 

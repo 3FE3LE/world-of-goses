@@ -89,27 +89,17 @@ function Write-Result {
     exit 0
 }
 
-# Resolution order: explicit argument, the $GODOT variable CI's Godot setup
-# action defines, the repository's documented local install path, then PATH.
-# A boot check that silently does nothing because it could not find the
-# engine is worse than no boot check, so an unresolvable engine is a failure,
-# never a skip.
-$candidates = @(
-    $GodotPath,
-    $env:GODOT,
-    "C:\Tools\Godot\Godot_v4.7.1-stable_mono_win64.exe"
-) | Where-Object { $_ }
-
-$resolvedGodot = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $resolvedGodot) {
-    $onPath = Get-Command "godot" -ErrorAction SilentlyContinue
-    if ($onPath) { $resolvedGodot = $onPath.Source }
+# Godot resolution lives in tools/Get-GodotPath.ps1 for the whole
+# repository, so upgrading the editor cannot silently invalidate a path
+# baked in here. A boot check that silently does nothing because it could
+# not find the engine is worse than no boot check, so an unresolvable
+# engine is a failure, never a skip.
+try {
+    $GodotPath = & (Join-Path $PSScriptRoot "Get-GodotPath.ps1") -GodotPath $GodotPath
 }
-if (-not $resolvedGodot) {
-    Write-Result ("FAILED: no Godot binary found. Tried: " +
-        (($candidates + "godot (PATH)") -join ", ")) $false
+catch {
+    Write-Result "FAILED: $($_.Exception.Message)" $false
 }
-$GodotPath = $resolvedGodot
 if (-not (Test-Path -LiteralPath $projectFile)) {
     Write-Result "FAILED: project.godot not found at $projectFile" $false
 }

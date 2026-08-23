@@ -69,6 +69,21 @@ public partial class ExpeditionCompactCard : PanelContainer
         content.AddChild(new HudStateBadge(
             HudStateBadge.IconFor(item.Phase),
             PhaseText(item.Phase)));
+        // "Walking home" is not the whole fact. Coming back with what you were sent for
+        // and coming back because the food would not have lasted another jornada are
+        // different outcomes, and the phase reads identically for both. The planning
+        // panel said so already; the rail card, which is where a player watches a
+        // journey, did not — and `TurnedOnSupplies` sat on the snapshot with nobody
+        // reading it.
+        if (item.TurnedOnSupplies)
+        {
+            content.AddChild(new Label
+            {
+                Text = UiText.Get("ui.expedition.active_turned_on_supplies"),
+                ThemeTypeVariation = "HudCaption",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            });
+        }
         content.AddChild(new HudProgressBar(item.Progress(currentTick), showPercent: true));
 
         if (item.CanCancel)
@@ -143,8 +158,8 @@ public partial class ExpeditionCompactCard : PanelContainer
         depth.TooltipText = UiText.Get("ui.expedition_rail.depth_tooltip");
         facts.AddChild(depth);
 
-        if (item.SupplyResource is ResourceType supplyResource)
-            facts.AddChild(StatChip.HudIconValue(supplyResource, item.SupplyAmount.ToString()));
+        if (item.ProvisionResource is ResourceType provisionResource)
+            facts.AddChild(StatChip.HudIconValue(provisionResource, item.RationsRemaining.ToString()));
 
         // The tilde is the whole point: this is an estimate that moves with the
         // road, not the hour the party is due. Nothing waits for it — an

@@ -69,7 +69,11 @@ public partial class PrimaryNavDock : PanelContainer
             button.ThemeTypeVariation = "HudButton";
             button.FocusMode = FocusModeEnum.All;
             button.ClipText = false;
-            button.CustomMinimumSize = new Vector2(PerButtonWidth, Tokens.ControlHeight);
+            // The HUD's own control metric, not the full-screen menu one. This dock
+            // is read while playing, and Tokens.ControlHeight (40) is the size a
+            // modal's button gets; the HudButton stylebox adds its 3 px above and
+            // below, so the drawn button lands at 30 and the dock follows.
+            button.CustomMinimumSize = new Vector2(PerButtonWidth, Tokens.HudControlHeight);
             button.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         }
 

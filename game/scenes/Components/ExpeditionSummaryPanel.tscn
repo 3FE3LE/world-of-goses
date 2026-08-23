@@ -1,0 +1,88 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/Ui/ExpeditionSummaryPanel.cs" id="1_summary"]
+
+[node name="ExpeditionSummaryPanel" type="Control"]
+visible = false
+custom_minimum_size = Vector2(560, 480)
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -240.0
+offset_right = 280.0
+offset_bottom = 240.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+script = ExtResource("1_summary")
+
+[node name="Surface" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = "HudSurface"
+
+[node name="Margin" type="MarginContainer" parent="Surface"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Layout" type="VBoxContainer" parent="Surface/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Surface/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = "HudHeader"
+text = "Expedition"
+horizontal_alignment = 1
+
+[node name="Outcome" type="Label" parent="Surface/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = "HudBody"
+text = "Came home"
+autowrap_mode = 3
+
+[node name="Facts" type="MarginContainer" parent="Surface/Margin/Layout"]
+layout_mode = 2
+
+[node name="BodyScroll" type="ScrollContainer" parent="Surface/Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Body" type="VBoxContainer" parent="Surface/Margin/Layout/BodyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="RoadHeader" type="Label" parent="Surface/Margin/Layout/BodyScroll/Body"]
+layout_mode = 2
+theme_type_variation = "HudCaption"
+text = "Time"
+
+[node name="Road" type="VBoxContainer" parent="Surface/Margin/Layout/BodyScroll/Body"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="PartyHeader" type="Label" parent="Surface/Margin/Layout/BodyScroll/Body"]
+layout_mode = 2
+theme_type_variation = "HudCaption"
+text = "Party"
+
+[node name="Party" type="VBoxContainer" parent="Surface/Margin/Layout/BodyScroll/Body"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CloseButton" type="Button" parent="Surface/Margin/Layout"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_type_variation = "HudButtonSelected"
+text = "Close"

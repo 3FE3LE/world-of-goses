@@ -109,6 +109,13 @@ public sealed class EarlyGameMetrics
     /// </summary>
     public int OpportunitiesExhausted { get; private set; }
 
+    /// <summary>
+    /// Sources the road offered while the city already held its cap of undepleted ones.
+    /// The bound biting, made countable so it cannot be mistaken for a discovery rate
+    /// that never rose.
+    /// </summary>
+    public int OpportunitiesMissedForRoom { get; private set; }
+
     /// <summary>Cumulative units of each resource that entered the city.</summary>
     public IReadOnlyDictionary<ResourceType, int> Gathered => _gathered;
 
@@ -194,6 +201,13 @@ public sealed class EarlyGameMetrics
     /// <summary>The road opened a source the city did not know about.</summary>
     public void RecordOpportunityDiscovered() => OpportunitiesDiscovered++;
 
+    /// <summary>
+    /// The road offered a source and the city had nowhere to put it. Not a discovery
+    /// and not nothing: it is the bound biting, and a bound that bites in silence looks
+    /// exactly like a rate that never rose.
+    /// </summary>
+    public void RecordOpportunityMissedForLackOfRoom() => OpportunitiesMissedForRoom++;
+
     /// <summary>A source was spent, and nothing brings it back.</summary>
     public void RecordOpportunityExhausted() => OpportunitiesExhausted++;
 
@@ -253,7 +267,8 @@ public sealed class EarlyGameMetrics
         int opportunitiesDiscovered,
         int opportunitiesExhausted,
         IReadOnlyDictionary<ResourceType, int>? gathered,
-        IReadOnlyDictionary<ResourceType, int>? consumed)
+        IReadOnlyDictionary<ResourceType, int>? consumed,
+        int opportunitiesMissedForRoom = 0)
     {
         FirstShelterCompletedAtTick = firstShelterCompletedAtTick;
         FirstExpeditionDispatchedAtTick = firstExpeditionDispatchedAtTick;
@@ -272,6 +287,7 @@ public sealed class EarlyGameMetrics
         DeliveredTotal = deliveredTotal;
         OpportunitiesDiscovered = opportunitiesDiscovered;
         OpportunitiesExhausted = opportunitiesExhausted;
+        OpportunitiesMissedForRoom = opportunitiesMissedForRoom;
 
         _gathered.Clear();
         if (gathered is not null)

@@ -14,7 +14,7 @@ public sealed record ExpeditionPanelState(
     int CurrentTick,
     bool HasTownHall,
     bool HasPendingProspect,
-    ExpeditionPanelState.ActiveExpeditionItem? ActiveExpedition,
+    IReadOnlyList<ExpeditionPanelState.ActiveExpeditionItem> ActiveExpeditions,
     IReadOnlyList<ExpeditionPanelState.TerritoryParcelItem> TerritoryTargets,
     IReadOnlyList<ExpeditionPanelState.ExpeditionMemberItem> Members,
     IReadOnlyDictionary<BuildingId, string> BuildingDisplayNames,
@@ -73,18 +73,18 @@ public sealed record ExpeditionPanelState(
             }
         }
 
-        ActiveExpeditionItem? active = null;
+        // Every party out, not the first one found. A city holds as many journeys as it
+        // has people to send (#84), and a surface that reported one of three would be
+        // wrong about the two it did not mention.
+        var active = new List<ActiveExpeditionItem>();
         foreach (Expedition expedition in world.Expeditions.Values)
         {
-            if (expedition.Status == ExpeditionStatus.Active)
-            {
-                active = new ActiveExpeditionItem(
-                    ExpeditionRailSnapshot.ItemFor(world, expedition),
-                    expedition.RetreatPosture,
-                    expedition.EncounterOutcome,
-                    expedition.MemberIds.ToArray());
-                break;
-            }
+            if (expedition.Status != ExpeditionStatus.Active) continue;
+            active.Add(new ActiveExpeditionItem(
+                ExpeditionRailSnapshot.ItemFor(world, expedition),
+                expedition.RetreatPosture,
+                expedition.EncounterOutcome,
+                expedition.MemberIds.ToArray()));
         }
 
         var territory = new List<TerritoryParcelItem>();

@@ -76,15 +76,28 @@ public sealed class VerticalLoopPersistenceTests
         Assert.True(
             phasesSeen.Distinct().Count() > 1,
             $"The journey never changed phase across four reloads: {string.Join(", ", phasesSeen)}.");
-        while (reloaded.Expeditions[expeditionId].Status == ExpeditionStatus.Active)
+        // Up to the tick the control stopped on, and no further: the last block is clamped
+        // so both branches stand on the same tick when they are compared. Running this to
+        // "no longer active" instead overshot the arrival by up to a block, and then the
+        // two cities were compared at two different clocks — which held only while the
+        // journey's length happened to be a multiple of the block.
+        while (reloaded.CurrentTick < uninterrupted.CurrentTick)
         {
-            totalBatched += AdvanceOffline(reloaded, 10);
+            totalBatched += AdvanceOffline(
+                reloaded,
+                Math.Min(10, uninterrupted.CurrentTick - reloaded.CurrentTick));
             reloaded = Reload(reloaded);
         }
         Assert.Equal(ExpeditionPhase.Resolved, reloaded.Expeditions[expeditionId].Phase);
-        // Both worlds walked the same road, so both took the same time to walk it —
-        // reloading is not allowed to buy or cost a single tick.
-        Assert.Equal(uninterrupted.CurrentTick, reloaded.CurrentTick);
+        // Both worlds walked the same road, so both came home on the same tick — reloading
+        // is not allowed to buy or cost a single tick. Read off the arrival rather than off
+        // the world clock: this branch advances in blocks of ten and can only notice the
+        // arrival at the end of a block, so comparing clocks measured the block size. It
+        // agreed only as long as the journey's length happened to be a multiple of ten,
+        // which stopped being true the moment a fight's length came from the fight.
+        Assert.Equal(
+            ReturnedAtTick(uninterrupted, expeditionId),
+            ReturnedAtTick(reloaded, expeditionId));
         _ = liveTicks;
 
         // The proof that the offline branch was the offline branch. A world
@@ -336,6 +349,14 @@ public sealed class VerticalLoopPersistenceTests
         evt.Subject.EntityId?.ToString() ?? "-",
         evt.Subject.DisplayName,
         evt.Amount);
+
+    /// <summary>The tick the party actually came home, from the event that says so.</summary>
+    private static int ReturnedAtTick(CityWorld world, ExpeditionId expeditionId) =>
+        world.Log.Events
+            .Where(evt => evt.Kind == WorldEventKind.ExpeditionReturned
+                && evt.Subject.EntityId == expeditionId.Value)
+            .Select(evt => evt.Tick)
+            .Single();
 
     private static CityWorld Reload(CityWorld world) => WorldPersistence.FromSave(
         WorldPersistence.DeserializeFromJson(Snapshot(world)));

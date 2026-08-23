@@ -116,27 +116,6 @@ surface and is deliberately **not** an entry in the per-lineage dictionary — i
 is not a lineage, and the available-lineages list must keep returning exactly
 eight.
 
-## DEC-0016 — The fire spirit speaks from a balloon in the world
-
-**Accepted** 2026-08-06 · presentation, narrative
-
-The first night's dialogue is a speech balloon anchored over the spirit, not a
-band at the bottom of the screen. The whole balloon is the confirm affordance.
-It renders on the diegetic world-dialogue layer: above the ambient tint, below
-the persistent HUD and below modals, and clicks outside it still reach the
-world.
-
-*Why the earlier design did not survive contact:* the bottom strip was
-specified before anything rendered it — the whole sequence was inert behind a
-mis-resolved `NodePath`, so it was never observed running. When it finally
-rendered it inherited the yellow panel fallback, sat on the viewport's bottom
-edge, and gave the words no visible speaker: the player read a caption bar
-while the character teaching them stood elsewhere on screen.
-
-Consequence: the balloon follows the spirit every frame, and the anchor is
-re-derived per frame because the macro view projects its streets by hand rather
-than through a camera transform. Re-parenting would not help.
-
 ## DEC-0017 — The biome is where the founder fell, not what the lineage is
 
 **Accepted** 2026-08-06 · presentation
@@ -304,7 +283,11 @@ than retrofitted mid-journey.
 
 ## DEC-0027 — Supplies are survival capacity, and the squadron does the arithmetic
 
-**Accepted** 2026-08-18 · expeditions, citizens, city
+**Accepted** 2026-08-18 · expeditions, citizens, city · **refined by DEC-0034**
+
+> The principle held and the unit did not. Supplies are still survival capacity and
+> the squadron still does the arithmetic, but food is charged by the jornada rather
+> than per member-tick, and nothing is required to leave. See DEC-0034.
 
 Being away eats the city's own ration — one unit per person per in-game day
 (`Upkeep.FoodPerResidentPerDay`) — whether the party walks, fights or waits. Every
@@ -393,9 +376,182 @@ would be beaten once and never again. A roll on the road is the same mechanism t
 rest of exploration already uses, it never stalls, and it is deterministic from the
 expedition seed and the stretch index like everything else.
 
+## DEC-0036 — Population arrives in four layers, and none of them rolls per tick
+
+**Accepted** 2026-08-21 · citizens, expeditions, city, narrative
+
+How a city gains people is decided, and it is deliberately **not** one probabilistic
+system. There are four layers, and each one exists because the previous one cannot do its
+job:
+
+| Stage | How | Nature |
+| --- | --- | --- |
+| First expedition | The opening's own milestone — the authored trail (DEC-0022) | Deterministic |
+| First citizen | A directed event inside an ordinary sortie, after its requirements are met | Deterministic |
+| Later citizens | Met on the road, during expeditions that are otherwise organic | Probabilistic |
+| Spontaneous arrival at the city | Nobody went looking; someone came | Exceptionally improbable |
+
+The first expedition happens before any migrant can arrive, and it keeps the role its
+narration gave it — following the trail is the territory's first discovery — even if the
+concept it follows changes. After the opening's requirements are met (the first night, the
+fire, the spirit's full account), a later sortie can carry a **directed event**: a beat
+placed inside a journey that is otherwise diced. Directed events do not contradict the
+procedural road; they are the story taking a turn it needs, in a place the road provided.
+The first citizen is one of those. From then on, meeting someone is a chance the road
+holds, and the player may decline them: staying is not owed to anyone.
+
+*Why the narrative works at all, and it is the part that was already written.* The founder
+does not build a house first, he builds **a fire, which is a signal and not progress**
+(`onboarding-and-founder.md`), and the arc puts *receiving another person* **before**
+forming a settlement. Nobody arrives for the accommodation — a tent in the middle of
+nowhere is not an offer, it is the price. What draws people is that the anomaly was seen
+from the whole continent: every civilization recorded a distinct effect the same night, so
+there are already people whose instrument, ceremony or record points here. And what makes
+them stay scales with the city: food, a shelter, and other people in the same situation
+beat continuing alone through hostile country.
+
+**The hard rule: no roll per tick.** A chance small enough to look harmless becomes an
+event machine in a session left running, and this game's sessions are meant to be left
+running. Two more reasons make it a rule rather than a preference:
+
+- **It would kill the offline batching.** `CityWorld.TryAdvanceQuiescentTicks` collapses
+  quiescent stretches, and a per-tick roll makes every tick non-quiescent — a catch-up over
+  days would become millions of stepped ticks, or the roll would have to be batched into a
+  different distribution than the live one, which is the same divergence in a costume.
+- **It could not be deterministic.** Encounters are reproducible from persisted state, so a
+  roll has to be seeded from something the save holds. A boundary has a number; a tick in a
+  batch does not have an identity of its own.
+
+So an arrival is asked **at a boundary the batcher already stops at** — daybreak is the one
+that exists (`ApplyResidentFoodRation`) — or at the outer world's own cycle when that lands
+(#65, where "what the outside knows about you" belongs). Small city: extremely improbable.
+Developed city: more probable. The loop is the point — more people, a steadier settlement,
+more reason to stay, more arrivals.
+
+*What keeps its gate and what does not.* Going **looking** for people is a deliberate
+sortie and keeps needing a Town Hall (`ExpeditionStartOutcome.TownHallUnavailable`): a city
+cannot send for someone before it has anywhere to receive them. **Meeting** someone on a
+road walked for stone or branches is not a search and has no such gate, which is what lets
+the first citizen arrive long before a Town Hall exists.
+
+*Numbers are shapes here, not values.* "After two to four gathering sorties" and
+"exceptionally improbable" are the intended feel; the tuned figures belong to a measured
+report and not to this prose, like every other balance number in this repository.
+
+*What the only door open today does, measured.* `PopulationReachTests` walks it: finish the
+founding site, build a quarry, work six Stone out of it, build the Town Hall, send a contact
+sortie, accept. It works end to end and the housing is not the limit — the founding site
+houses five. What it also shows is that this door has **no rarity at all**: a contact sortie
+brings someone back unless the encounter ends in a setback, and a rested party never rolls
+one, so a city with a Town Hall gains a citizen per sortie for the price of the walk. The
+four layers therefore do not only add doors; they have to **replace a free one**, or the
+rarity the fourth layer is built around will sit next to something that hands out people on
+demand.
+
+*Deliberately unresolved.* Whether a newcomer stays only while they recover, leaves again,
+is convinced by a settlement that turned out safe, or is held by a circumstance of their
+own — none of that is decided, and none of it has to be for the four layers to stand.
+
+## DEC-0035 — A source has a place, and that is what makes depth observable
+
+**Accepted** 2026-08-20 · expeditions, city
+
+A resource opportunity records the distance it was found at
+(`ResourceOpportunity.DistancePx`), and a gathering objective demands it
+(`ExpeditionObjective.FoundBeyondPx`): closer in than the source, the road holds nothing
+for that errand. It is not a ceiling and not a waypoint — the party still walks until it
+has its amount, and there is still no maximum distance (DEC-0028). What the distance says
+is that the near country does not hold this.
+
+*Why the shape and not the numbers.* Measured, an objective bounded only by an amount
+ends at about a tenth of the depth axis **whatever the axis is**: near the city finds are
+likelier, the bag fills sooner, and the two cancel. Shortening the axis from six times the
+authored route to one moved sources opened per sortie from 0.675 to 0.692 — nothing. So
+`FindChanceWhenDeep`, `EncounterChanceWhenDeep` and `DiscoveryChanceWhenDeep` were
+unreachable in practice and *«danger and reward grow with depth»* was built and could not
+be seen. Moving a far value that nothing reaches does nothing; moving a near one flattens
+the design instead of fixing it.
+
+*Why the source's own place, rather than a depth per resource type.* Recognition already
+opens sources by walking (DEC-0029), so the depth is a fact the world already produces:
+where the party was standing when it found it. A table of "wood is near, stone is far"
+would have been a second authority to keep in step with the biome the game does not have
+yet, and it would have made every instance of a resource equally far. This way the frontier
+walks itself outward — the sortie sent to a source found at a tenth of the axis spends its
+road out there, where the discovery curve is steeper, and what it finds sits deeper still.
+The city's two starting sources are at zero, which is the truth about them, so the opening
+is untouched.
+
+*Measured, over twenty seeds.* Mean depth per sortie 10% → **20.3%** of the axis. Sources
+opened per sortie 0.675 → **1.014**: the city now replaces what it spends. Available
+choices at dispatch 1.49 → **2.88** against a cap of four, which is the one number that
+moved further than the pillar's prose describes ("usually one place to go, sometimes two").
+The loop still runs sixty sorties on every seed, so nothing starves; whether 2.88 is too
+much choice is a balance decision and the far-end chances are, for the first time,
+reachable enough for tuning them to mean something. The cap that bounds it no longer bites
+in silence: `OpportunitiesMissedForRoom` counts the sources a full list had to refuse.
+
+*What it does not do.* It does not touch the chances, the cap, or the objective's amount.
+The amount is still `min(FullReturn, free store room)` — the store still has a say in how
+deep a sortie goes, which is its own defect and its own issue.
+
 A discovery reveals another instance of a resource the city already works, not a new
 kind: no invented content, and the finite-source rule holds because the new one is
 finite too.
+
+## DEC-0034 — Food is eaten by the jornada, and leaving costs the store nothing
+
+**Accepted** 2026-08-20 · expeditions, city, citizens · refines DEC-0027
+
+A ration is one person's food for one jornada. What a party eats is decided by the
+**calendar**, never by the road: at the same daybreak crossing that charges every
+resident their Food (`Upkeep.FoodPerResidentPerDay`,
+`CityWorld.ApplyResidentFoodRation`), a party still away eats one ration per member
+out of what it carried. Distance decides displacement; time decides when the jornada
+turns; the jornada decides when food is eaten. Events and rest will decide stamina.
+
+Three consequences, and each one closes a defect that only became visible once the
+rule was stated this way:
+
+1. **One eater.** The city's ration counts only the mouths that are here. Before
+   this, a citizen on the road was charged at home *and* held a reservation of their
+   own: one appetite, two consumptions.
+2. **No requirement to leave.** `ExpeditionSupplyRequirement` is gone, and with it
+   the absurdity that a **food** forage demanded a unit of **Branches** which the
+   consumption code then ate as a ration. A party shoulders what the larder can spare
+   up to what it can carry (`ExpeditionSupplyRules.JornadasCarriedPerMember`), and an
+   empty larder is not a refusal — whether someone can walk out of the gate is a fact
+   about them. The risk appears on the road.
+3. **Nothing is wasted.** Meals are drained from the hold one at a time
+   (`CityResourceLedger.ConsumeReserved`) and the remainder is released, so a sortie
+   home inside its jornada costs the city nothing. The old lifecycle could only commit
+   the whole reservation or release it, which is why a sortie cost the same whether it
+   was out one jornada or five.
+
+*Why the judgement moved into time.* It has to be asked in the unit the food is
+charged in: *can I be home before the first jornada I cannot pay?* The retreat
+posture stays the policy of that judgement, now as clock slack, and the cushion buys
+the unforeseen — a fight is the usual one, and a fight is exactly what spends it. A
+party the road delayed past daybreak eats, whatever its orders said, because being
+away is what costs. The player defines what to go and get; the player does not define
+how long a person survives.
+
+*Why the numbers did not move.* Measured, a party carrying nothing reaches 90% of the
+deep axis under orders to press on and 60% under orders to return — the same reach one
+ration bought under the per-tick rule, because the base margin stayed 0.2 and only its
+unit changed. Beyond that, **each ration buys about one deep axis of outbound reach**
+(0 → 90%, 1 → 190%, 2 → 290%, 3 → 390%): `DeepDistancePx` is half a jornada of walking,
+so out and back to the deep end is exactly one jornada of food. The axis was already
+calibrated for this rule and not for the one it replaced.
+`ExpeditionDepthCalibrationTests` is the artifact; the figures live there, not here.
+
+*What it deliberately does not do.* The night is not a systemic event yet — no extra
+encounters, no penalty for not sleeping — and hunger leaves no state on the Citizen.
+That chain is #72 and touches DEC-0011, so it stays a product decision. The abstract
+encounter score also lost its supply term: provisions are now whatever the pantry
+could spare, so keeping it would have made a fight easier because the shelf was full.
+The thresholds came down by the five a one-unit route used to add, so every party kept
+the odds it already had.
 
 ## DEC-0033 — The ConditionFactor is derived, never stored
 
@@ -617,3 +773,184 @@ is `false` in this environment and the tracked mirror entries are regular
 files, so copies are the committed, portable form. Symlinks in a working tree
 are a local convenience a fresh clone would not reproduce. Mirrors are
 committed, and `Validate-AgentContext.ps1` fails if they drift.
+
+
+## DEC-0037 — One combat, observed or not; watching only adds the player's hand
+
+**Accepted** 2026-08-21 · combat, expeditions, citizens, presentation
+
+Two rules, and they are not preferences:
+
+> **There is no "20 ticks per fight".**
+
+> **The observed fight and the unobserved fight are the same fight. Observing it only
+> adds the possibility of intervening through active abilities.**
+
+**Duration is derived, never assigned.** A fight lasts as long as what happens in it takes
+— health, damage, attacks, cooldowns, states, regeneration, events. `AbstractEncounterTicks`
+is the opposite of that: a flat toll that stands in for a fight nobody modelled, and it
+goes. DPT stays useful as an *estimate of combat capacity*; it must never become a way to
+decide how long a fight lasted. A hundred DPT against a hundred HP does not mean "dies in
+one tick and the encounter ends", because the tick is not the unit the fight is made of.
+
+**One model, including the authored one.** The opening's encounter with the fire spirit uses
+the same model every later fight uses. Today `CityWorld.UsesObservableCombat` admits the
+built model only when the founder walks the Spirit Trail alone, and charges everything else
+the flat toll — measured across twenty seeds and 1200 sorties, that is 4114 fights of which
+none reach the model (`ObservableCombatReachTests`). The gate goes; the authored encounter
+keeps its narrative role and loses its mechanical privilege.
+
+**The fight does not wait.** Basic attacks and automatic behaviour continue, cooldowns
+advance, damage and events land, whether or not anyone is looking. A player who opens the
+view does not switch the system on; they gain the ability to fire **active abilities** in
+real time, whenever a cooldown allows it. Activating one plays its animation immediately,
+and the animation shows the action that actually happened — not a flourish over a resolved
+number. An ability may lengthen or shorten the fight.
+
+**Targeting is a rule, not a click.** Active abilities have no manual target selection.
+The target comes from configurable automatic rules — frontmost enemy, rearmost, melee,
+ranged, and whatever priorities later need — the way a unit's engagement pattern is
+configured, without this becoming a tower defense. What the player does during an expedition
+is fire what is available; what the party attacks is what it was told to prefer.
+
+**Offline and manual are one system with one difference.** Offline the fight runs on the
+normal rules with no player abilities, so it performs worse; that gap is a legitimate
+consequence of nobody being there, not a second combat system. The engineering consequence
+has to be stated, because it is the trap DEC-0036 refused in another costume:
+`CityWorld.TryAdvanceQuiescentTicks` already declines to batch while any session is active,
+so once every encounter opens a session the batcher must be able to *step the real model*
+rather than approximate it. And for a save to replay to the same place, an ability
+activation is an input and has to be recorded as one — same fight plus same inputs, same
+outcome. A fight that resolved one way live and another way on catch-up would be the same
+divergence, however the numbers were reached.
+
+**The founder is authorial, not privileged.** Its only difference is that it was constructed
+deliberately rather than generated. In combat the player sees and directs every citizen the
+same way. Heroism already lives as an accumulated role on `Citizen` and not as a parallel
+person type (DEC-0002's shape), and expedition membership requiring that role is a
+privilege by another name; unwinding it is its own work, tracked as an issue, and must land
+before more gameplay is built on the assumption.
+
+## DEC-0038 — Being fit for the road is computed, never granted
+
+**Accepted** 2026-08-22 · citizens, expeditions, presentation
+
+> **"Hero" is not a profession, a class, or an intrinsic property of a Citizen. Fitness
+> for an expedition is a condition derived from capabilities, statistics, equipment and
+> current state. The player defines how demanding the criterion is, and the system
+> determines which Citizens meet it.**
+
+**Two questions, not one, and they must not merge.** *Structural aptitude* asks whether
+this person is built to be exposed to the outside at all. *Current availability* asks
+whether they can leave now. A capable citizen who is wounded, exhausted or already
+committed is temporarily out; an unfit citizen is not a candidate at any hour of any day.
+Collapsing them is how a flag gets reinvented: one boolean that means both "able" and
+"free" has to be set by hand, because nothing can compute it.
+
+The second half already exists and is already separate: `Citizen.CanJoinExpedition` and
+`Citizen.AvailabilityReason` answer "now", and `CityWorld` consults them at dispatch. What
+is missing is the first half.
+
+**The founder is not the yardstick.** Every arrival already gets a cube of their own —
+`MigrantGenerator.Profile` builds it through `CubeScoring.GenerateOrdinaryProfile`, seeded
+by the city, the arrival tick and the citizen id, so two migrants are two different people
+with different capabilities. Aptitude therefore needs no second person type and no
+"explorer" category: it reads what the Cube already wrote. The Cube says who someone is;
+the expedition system interprets those capabilities and decides how prepared they are to
+face the world.
+
+**The flag stops being the authority.** `Citizen.IsHero` is `RoleId.Hero`, granted by hand
+through `CityWorld.TryIncorporateHero`. Dispatch already stopped consulting it — membership
+is availability, not identity (DEC-0037) — but the expedition panel did not, so the panel
+still offers "incorporate as hero" instead of a row, and still tells the player to pick
+"incorporated heroes". At most the role survives as derived or compatibility data. It may
+never again decide who is allowed to leave.
+
+**How demanding to be is the player's decision.** The criterion is configurable — from
+"anyone who clears a floor" to "only the best available" — which turns squad selection into
+a wager instead of a lookup: how much risk am I willing to take, and what quality of
+squadron do I want out there. The consequence is that the number of expeditions a city can
+run at once follows from how many citizens meet the standard the player set, not from how
+many people someone remembered to flag.
+
+**A refusal owes a reason.** "Not fit" is useless; "Body below the floor", "maximum stamina
+too low", "currently wounded" is a decision the player can act on. The machinery for that
+predates the verdict: `StatisticsBreakdown` already carries the base cube value, gear
+support, the condition factor, the per-face calculations and any applied cap.
+
+*Why it is restated here:* this is DEC-0002 in another costume. Lineage is the most natural
+place in this design to accidentally put a bonus; a hero flag is the most natural place to
+accidentally put a class. The thresholds themselves are deliberately not decided here — a
+floor is balance, and balance is measured, not asserted.
+
+## DEC-0039 — A conversation is a framed box that shows who is talking
+
+**Accepted** 2026-08-22 · presentation, narrative
+
+> **Dialogue is presented in a framed box with the speaker's identity beside the text — a
+> portrait frame and a name — and the camera, not the surface, is what puts the words on
+> the character.**
+
+This retires the world balloon anchored over the speaker (the rule this entry replaces,
+`DEC-0016`, kept in `git log`). The balloon obstructs, and inside a persistent HUD it is
+expensive to place: it is a `Control` the night repositions by hand every time the
+projection moves, clamped between the city panel and the expedition rail, dodging the
+status bar above and the action dock below. Proximity to the speaker was bought by making
+the surface compete with the HUD for space, and the hand-measurement that placement
+requires is what let a sizing defect hide the entire opening scene behind a 380×900 black
+column.
+
+**What must not come back.** The balloon replaced a bottom band, and the band's failure was
+not its position: it *gave the words no visible speaker*, so the player read a caption bar
+while the character teaching them stood elsewhere on screen. A box that ships without a
+visible speaker is that band under a new name. Identity is the box's first element, not a
+later improvement — and the camera closes the rest of the distance by stepping toward
+whoever is talking, in the discrete steps the project already uses to enter a building,
+never a continuous glide.
+
+**Art is not the gate.** Fonts are the only assets this design treats as settled. The
+portrait frame renders a deliberate empty state until per-speaker art exists; the lineage
+splashes that exist today are usable but not final — they carry backgrounds, and the
+intent is character-only. A missing portrait must read as a frame waiting, never as a
+surface that failed to load.
+
+**Who is speaking is data.** The speaker and whether a line is speech or narration are
+fields of the node, resolved by whoever renders it. They are not a hand-maintained set of
+ids: that is what the first night does today, with one id in the set and a second render
+path that draws a speech tail without consulting it — which presents narration *about* the
+spirit as the spirit narrating itself.
+
+## DEC-0040 — What you can build, and what you can do with what you built
+
+**Accepted** 2026-08-22 · city, presentation
+
+> **The construction surface answers one question — *what can I build?* A building
+> that already exists answers a different one, on its own surface — *what can I do
+> with this?* Phases, upgrades and every later improvement belong to the second.**
+
+**A thing that exists is not an option to make it.** The Founding Site already
+obeys half of this: `_authorizeButton.Visible = !hasHome`, so the site stops being
+offered once it stands. Its *modules* do not — Bedroll, Cache and Canopy are the
+shelter's own phases and they are chosen from the construction panel, which is the
+menu of things the city does not have yet. That is the shape this decision
+forbids, and forbids generally rather than for the shelter: whatever evolves after
+it is built evolves on its own surface.
+
+**The split is by question, not by widget.** Construction holds candidates,
+prices and the act of starting one. A building holds its state, its stock, its
+workers, and the phases or upgrades still open to it. A surface that lists an
+existing building among things to build is answering the wrong question, and the
+player pays for it twice: the menu grows with things they already own, and the
+building they are looking at cannot tell them what it could become.
+
+**The responsibility outlives its shell.** `BuildingDetailView` was retired in
+issue #20 and replaced by the contextual `BuildingInspector`; `ui-patterns.md` and
+`architecture.md` §10 both record that. This decision is about the *responsibility*
+and not the shell: whatever surface a building speaks through — inspector, panel,
+zoomed view — it is the one that owns upgrades. Retiring a shell must never be
+read as retiring the question it answered.
+
+**Why it is written before the surfaces are rebuilt.** The alternative is
+designing an upgrade control inside the construction panel because that is where
+the module buttons happen to live today, and moving it later. A pattern decided
+after the components are placed is a pattern nobody follows.

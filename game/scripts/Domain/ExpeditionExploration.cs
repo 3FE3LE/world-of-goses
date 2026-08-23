@@ -99,19 +99,6 @@ public sealed record ExpeditionExplorationConfig
     /// </remarks>
     public int MaximumAvailableOpportunities { get; init; } = 4;
 
-    /// <summary>
-    /// What a fight the player does not watch costs in time. PROVISIONAL.
-    /// </summary>
-    /// <remarks>
-    /// It cannot be zero. An observable encounter charges the road for however long
-    /// it actually ran, tick by tick, so it needs no number; an abstract one resolves
-    /// within a single tick and would otherwise cost <em>nothing</em> — leaving
-    /// danger-rises-with-depth with no consequence at all, which is the same as not
-    /// having rolled for it. Twenty ticks is eight in-game minutes: enough that a
-    /// dangerous road reads as a slower road on the way home.
-    /// </remarks>
-    public int AbstractEncounterTicks { get; init; } = 20;
-
     public void Validate()
     {
         if (StretchPx <= 0) throw new InvalidOperationException("StretchPx must be positive.");
@@ -143,11 +130,6 @@ public sealed record ExpeditionExplorationConfig
         {
             throw new InvalidOperationException(
                 "A city that may hold no opportunities can never expedition again.");
-        }
-        if (AbstractEncounterTicks <= 0)
-        {
-            throw new InvalidOperationException(
-                "A fight that costs nothing is a fight that did not happen.");
         }
     }
 }

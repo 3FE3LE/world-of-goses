@@ -86,8 +86,8 @@ touched — regardless of which domain owns the feature.
 - **Required skills:** `narrative-lore`, `core-game-vision`, `presentation-experience`
 - **Conditional skills:** `city-simulation` (Founding Site modules and recipes), `lineages-and-cultures` (per-lineage reactions), `technical-foundation` (persistence seam, schema version)
 - **Canonical docs:** `docs/systems/first-night.md`, `docs/history/decisions.md` → DEC-0014, `docs/ai/CROSS_DOMAIN_INVARIANTS.md` → First night
-- **Code:** `game/scripts/Domain/FirstNightState.cs`, `FirstNightStage.cs`, `FirstNightRules.cs`, `FoundingSiteRules.cs`, `FireSpiritDialogueCatalog.cs`, `game/scripts/FirstNightSpeechBubble.cs`, `FirstNightScene.cs`, `FireSpiritVisual.cs`, `FirstNightEmbers.cs`, `FirstNightContextCommentary.cs`, `CityWorldController.cs` (`FirstNightStageChanged` signal), `ExpeditionPanel.cs` (`SpiritTrailObjectiveButtonPath`), `ExpeditionPlanningSnapshot.cs` (`SpiritTrailUnlocked`), `game/locale/en.po` + `es.po` (`firstnight.*` keys)
-- **Hard rule:** the route is strictly linear; variations per `LineageId` are textual reactions only, never route branches. `DialogueRunner.RunAsync` is **not** used here — `FirstNightState.CurrentDialogueNodeId` is the persistence seam. Quantities come from `FoundingSiteRules.InputsFor`, never from a hardcoded msgid. The night advances on a closed dialogue node or a completed module, never on the clock.
+- **Code:** `game/scripts/Domain/FirstNightState.cs`, `FirstNightStage.cs`, `FirstNightRules.cs`, `FoundingSiteRules.cs`, `FireSpiritDialogueCatalog.cs`, `game/scenes/Components/DialogueBox.tscn`, `game/scripts/Ui/DialogueBox.cs`, `game/scripts/Ui/DialogueSpeakerNames.cs`, `FirstNightScene.cs`, `FireSpiritVisual.cs`, `FirstNightEmbers.cs`, `FirstNightContextCommentary.cs`, `CityWorldController.cs` (`FirstNightStageChanged` signal), `ExpeditionPanel.cs` (`RefreshObjectives`, the authored-objective branch), `ExpeditionPlanningSnapshot.cs` (`SpiritTrailUnlocked`), `game/locale/en.po` + `es.po` (`firstnight.*` keys)
+- **Hard rule:** the route is strictly linear; variations per `LineageId` are textual reactions only, never route branches. `FirstNightState.CurrentDialogueNodeId` is the persistence seam; the async runner that could never honour it was removed (#94). Quantities come from `FoundingSiteRules.InputsFor`, never from a hardcoded msgid. The night advances on a closed dialogue node or a completed module, never on the clock.
 - **Consult `city-simulation` when:** the campfire, bedroll, cache, or canopy recipes change — the night's quantities must follow.
 - **Consult `lineages-and-cultures` when:** the per-lineage reaction copy changes or a new lineage is added.
 - **Consult `technical-foundation` when:** the schema bump question returns, or the `SpiritDeparted` event needs to persist a new field.
@@ -206,7 +206,7 @@ touched — regardless of which domain owns the feature.
 - **Primary agent:** `presentation-experience`
 - **Required skills:** `presentation-experience`, `city-simulation`
 - **Conditional skills:** `citizens-rpg`, `technical-foundation`
-- **Canonical docs:** `docs/engineering/architecture.md` §10 "Spatial grammar" (BuildingDetailView retirement), `docs/presentation/ui-patterns.md` §5
+- **Canonical docs:** `docs/engineering/architecture.md` §10 "Spatial grammar" (BuildingDetailView retirement), `docs/presentation/ui-patterns.md` §5, `docs/history/decisions.md` DEC-0040 (construction asks what can be built; a building that exists owns its own upgrades)
 - **Code:** `game/scripts/Application/BuildingDetailSnapshot.cs`, `game/scripts/BuildingInspector.cs` (the contextual inspector that replaced the fullscreen `BuildingDetailView` in #20), `game/scripts/Ui/ContextInspector.cs`, `AssignmentPanel.cs`, `ProductionPanel.cs`, `ResourceInventoryPanel.cs`
 - **Hard rule:** the inspector is a contextual overlay over the macro; it must not replace the macro with a fullscreen top-level scene. Reuse the canonical `BuildingDetailSnapshot`; do not fork it into a second read model.
 
@@ -285,7 +285,7 @@ touched — regardless of which domain owns the feature.
 - **Required skills:** `narrative-lore`, `core-game-vision`
 - **Conditional skills:** `lineages-and-cultures`, `citizens-rpg`, `presentation-experience`
 - **Canonical docs:** `docs/world/vision-and-pillars.md`, `06_LINEAGES.md`, `07_ONBOARDING_AND_FOUNDER.md`, `13_KOVARI_CUBE.md`, `14-21_LINEAGES_*.md`
-- **Code:** `game/scripts/Domain/Dialogue.cs`, `DialogueRunner.cs`, `FounderNarrativeCatalog.cs`, `game/scripts/Ui/WorldEventTextFormatter.cs`
+- **Code:** `game/scripts/Domain/DialogueNode.cs`, `DialogueVoice.cs`, `DialogueText.cs`, `DialogueSpeakerId.cs`, `FireSpiritDialogueCatalog.cs`, `FounderNarrativeCatalog.cs`, `DecisionLedger.cs`, `DecisionRecord.cs`, `game/scripts/Ui/DialogueTextResolver.cs`, `game/scripts/Prototypes/MacroDialogueFocus.cs`, `game/scripts/Ui/DialogueReveal.cs`, `WorldEventTextFormatter.cs`
 - **Hard rule:** `narrative-lore` may not invent mechanics or bonuses. It proposes; the mechanical domain decides.
 
 ### Chronicle

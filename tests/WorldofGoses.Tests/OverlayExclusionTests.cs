@@ -123,20 +123,29 @@ public sealed class OverlayExclusionTests
     {
         Assert.True(OverlayLayers.WorldDialogue > OverlayLayers.AmbientTint);
         Assert.True(OverlayLayers.WorldDialogue < OverlayLayers.Hud);
-
         string root = TestHelpers.FindRepositoryRoot();
         string firstNight = File.ReadAllText(Path.Combine(
             root, "game", "scripts", "FirstNightScene.cs"));
-        string speechBubble = File.ReadAllText(Path.Combine(
-            root, "game", "scripts", "FirstNightSpeechBubble.cs"));
+        string dialogueBox = File.ReadAllText(Path.Combine(
+            root, "game", "scripts", "Ui", "DialogueBox.cs"));
         string statusBubble = File.ReadAllText(Path.Combine(
             root, "game", "scripts", "Ui", "WorldStatusBubble.cs"));
 
         Assert.Contains("OverlayLayers.WorldDialogue", firstNight, StringComparison.Ordinal);
         Assert.DoesNotContain("OverlayLayers.Tutorial", firstNight, StringComparison.Ordinal);
-        Assert.Contains("OverlayLayers.WorldDialogue", speechBubble, StringComparison.Ordinal);
-        Assert.Contains("CitySummaryPanel.PanelWidth", speechBubble, StringComparison.Ordinal);
-        Assert.Contains("ExpeditionRail.PanelWidth", speechBubble, StringComparison.Ordinal);
+        Assert.True(OverlayLayers.DialogueSurface > OverlayLayers.WorldDialogue);
+        Assert.True(OverlayLayers.DialogueSurface < OverlayLayers.Hud);
+        Assert.Contains("OverlayLayers.DialogueSurface", dialogueBox, StringComparison.Ordinal);
+        // The inverse of what this asserted about the balloon it replaces, and
+        // deliberately so: that surface earned its place beside the speaker by
+        // clamping itself between the HUD panels in code, and the hand-placement
+        // that required is what DEC-0039 retired. A box the layout owns must not
+        // know a panel's width — if these names come back, the arithmetic did.
+        Assert.DoesNotContain("CitySummaryPanel.PanelWidth", dialogueBox, StringComparison.Ordinal);
+        Assert.DoesNotContain("ExpeditionRail.PanelWidth", dialogueBox, StringComparison.Ordinal);
+        // WorldStatusBubble is still a world-anchored bubble and still clamps:
+        // it points at a building, not at a speaker, and DEC-0039 is about
+        // conversation. Left alone on purpose.
         Assert.Contains("ZAsRelative = false", statusBubble, StringComparison.Ordinal);
         Assert.Contains("OverlayLayers.WorldDialogue", statusBubble, StringComparison.Ordinal);
         Assert.Contains("CitySummaryPanel.PanelWidth", statusBubble, StringComparison.Ordinal);

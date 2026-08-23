@@ -14,7 +14,7 @@ public sealed class Expedition
         IReadOnlyList<CitizenId> memberIds,
         int startTick,
         int estimatedArrivalTick,
-        ExpeditionSupplyRequirement supplyRequirement,
+        ExpeditionProvisions provisions,
         ExpeditionReward reward,
         ResourceReservationId? reservationId,
         ExpeditionStatus status = ExpeditionStatus.Active,
@@ -41,6 +41,7 @@ public sealed class Expedition
         int collectedAmount = 0,
         int lastRolledStretchIndex = -1,
         int memberTicksAway = 0,
+        int rationsEaten = 0,
         ExpeditionTurnaroundReason turnaroundReason = ExpeditionTurnaroundReason.None)
     {
         if (id.Value <= 0) throw new ArgumentOutOfRangeException(nameof(id));
@@ -58,8 +59,8 @@ public sealed class Expedition
             throw new ArgumentException("An expedition cannot list the same citizen twice.", nameof(memberIds));
         }
         if (startTick < 0 || estimatedArrivalTick < startTick) throw new ArgumentOutOfRangeException(nameof(estimatedArrivalTick));
-        if (supplyRequirement.IsNone != !reservationId.HasValue)
-            throw new ArgumentException("Only a material supply requirement owns a reservation.");
+        if (provisions.IsNone != !reservationId.HasValue)
+            throw new ArgumentException("Only provisions carried own a reservation.");
         if (objectiveReachedAtTick is int objectiveTick
             && (objectiveTick < startTick || objectiveTick > estimatedArrivalTick))
             throw new ArgumentOutOfRangeException(nameof(objectiveReachedAtTick));
@@ -124,7 +125,8 @@ public sealed class Expedition
         LastRolledStretchIndex = Math.Max(-1, lastRolledStretchIndex);
         MemberTicksAway = Math.Max(0, memberTicksAway);
         TurnaroundReason = turnaroundReason;
-        SupplyRequirement = supplyRequirement;
+        Provisions = provisions;
+        RationsEaten = Math.Clamp(rationsEaten, 0, provisions.Rations);
         Reward = reward;
         ReservationId = reservationId;
         Status = status;
@@ -261,24 +263,21 @@ public sealed class Expedition
     public int CollectedAmount { get; private set; }
 
     /// <summary>
-    /// Member-ticks spent away: one member for one tick is one. The stored unit is
-    /// an integer for a reason — rations are fractional (a four-hour route eats a
-    /// sixth of a day's food) and accumulating that as a double made a live session
-    /// and a batched offline catch-up disagree in the sixteenth decimal, which is a
-    /// divergence however small it is.
+    /// Member-ticks spent away: one member for one tick is one. What the road cost
+    /// the city in person-days, and no longer what the party ate — food is charged by
+    /// the jornada, not by the tick. The stored unit is an integer so a live session
+    /// and a batched offline catch-up cannot disagree in the sixteenth decimal.
     /// </summary>
     public int MemberTicksAway { get; private set; }
 
     /// <summary>
-    /// Rations eaten so far, derived from <see cref="MemberTicksAway"/> and the
-    /// city's own appetite. Fractional on purpose: rounding a partial ration would
-    /// either feed the party for free or starve it for arithmetic.
+    /// Rations eaten so far: one per member for every jornada boundary the party has
+    /// crossed while away. A whole number, because a meal is.
     /// </summary>
-    public double SuppliesConsumed =>
-        MemberTicksAway / (double)GameClock.TicksPerInGameDay;
+    public int RationsEaten { get; private set; }
 
     /// <summary>What the party still has to eat, in rations.</summary>
-    public double SuppliesRemaining => Math.Max(0, SupplyAmount - SuppliesConsumed);
+    public int RationsRemaining => Math.Max(0, RationsCarried - RationsEaten);
 
     /// <summary>Why the party turned for home, or <c>None</c> while still heading out.</summary>
     public ExpeditionTurnaroundReason TurnaroundReason { get; private set; }
@@ -292,19 +291,36 @@ public sealed class Expedition
         MemberTicksAway = checked(MemberTicksAway + (tickCount * MemberIds.Count));
     }
 
+    /// <summary>What a crossed jornada owes the party: one ration per member.</summary>
+    public int RationsOwedPerJornada =>
+        ExpeditionSupplyRules.RationsPerJornada(MemberIds.Count);
+
     /// <summary>
-    /// Whether the party can still walk home fed from where it stands.
+    /// Books a meal already taken out of the packs. The ledger drains first, so this
+    /// records what happened rather than deciding it.
+    /// </summary>
+    internal void RecordJornadaMeal(int rations)
+    {
+        if (rations <= 0) return;
+        RationsEaten = Math.Min(RationsCarried, RationsEaten + rations);
+    }
+
+    /// <summary>
+    /// Whether the party can still be home before it reaches a jornada it cannot
+    /// feed.
     /// </summary>
     /// <remarks>
-    /// A route with no material supply requirement is not answering this question
-    /// at all — the authored trail carries none by contract (DEC-0022) — so it is
-    /// never turned back for food it was never given.
+    /// Asked in time, because that is the unit food is charged in. An authored
+    /// waypoint route does not answer this question at all: it carries no provisions
+    /// by contract (DEC-0022) and its beat happens at a fixed place, so turning it
+    /// back for food would break the story it exists to tell.
     /// </remarks>
-    public bool CanStillReturnFed =>
-        SupplyAmount <= 0
+    public bool CanStillReturnFed(int tick) =>
+        Objective.Kind == ExpeditionObjectiveKind.ReachWaypoint
         || ExpeditionSupplyRules.CanStillReturn(
-            SuppliesRemaining,
+            tick,
             PositionX,
+            RationsRemaining,
             MemberIds.Count,
             RetreatPosture);
 
@@ -359,9 +375,11 @@ public sealed class Expedition
         _timeEvents.Add(new ExpeditionTimeEvent(kind, ticks, atTick));
         EstimateDeltaTicks += ticks;
     }
-    public ExpeditionSupplyRequirement SupplyRequirement { get; }
-    public ResourceType? SupplyResource => SupplyRequirement.Resource;
-    public int SupplyAmount => SupplyRequirement.Amount;
+    public ExpeditionProvisions Provisions { get; }
+    public ResourceType? ProvisionResource => Provisions.Resource;
+
+    /// <summary>Rations the party set out with, one jornada of food each.</summary>
+    public int RationsCarried => Provisions.Rations;
     public ExpeditionReward Reward { get; }
     public ResourceType? RewardResource => Reward.Resource;
     public int RewardAmount => Reward.Amount;

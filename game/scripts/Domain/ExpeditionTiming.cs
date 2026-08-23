@@ -129,11 +129,21 @@ public static class ExpeditionTiming
         if (expedition.HasTurnedAround) return Math.Max(0, expedition.PositionX);
         if (expedition.Objective.Kind == ExpeditionObjectiveKind.Gather)
         {
+            // The road up to the source holds nothing for this errand, so the walk out
+            // to it is part of the projection rather than road that might pay. Without
+            // this the estimate promised a party sent to a deep source that it would be
+            // home about when a near errand would — and then slid the whole way there.
+            double barrenLeft = Math.Max(
+                0,
+                expedition.Objective.FoundBeyondPx - expedition.PositionX);
+            double searchFrom = Math.Max(
+                expedition.PositionX,
+                expedition.Objective.FoundBeyondPx);
             double stretchesLeft = ExpeditionExploration.ExpectedStretchesToFind(
                 expedition.Objective.Amount - expedition.CollectedAmount,
-                expedition.PositionX);
-            double outboundLeft =
-                stretchesLeft * ExpeditionExplorationConfig.Default.StretchPx;
+                searchFrom);
+            double outboundLeft = barrenLeft
+                + (stretchesLeft * ExpeditionExplorationConfig.Default.StretchPx);
             return outboundLeft + expedition.PositionX + outboundLeft;
         }
         double waypoint = WaypointDistancePx(expedition);

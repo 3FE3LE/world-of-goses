@@ -66,8 +66,14 @@ public sealed class MigrateV32ToV33Tests
         Assert.Equal(ExpeditionStatus.Returned, restored.Expeditions[expeditionId].Status);
     }
 
+    /// <summary>
+    /// A migrated two-member trail keeps walking and its meeting resolves. It used to keep
+    /// the aggregate resolver — the dice roll that stood in for a fight nobody watched —
+    /// and #91 removed it, so what this pins now is that the migration still produces a
+    /// party that fights and an outcome that arrives.
+    /// </summary>
     [Fact]
-    public void LegacyTwoMemberSpiritTrail_KeepsAggregateResolverAfterMigration()
+    public void LegacyTwoMemberSpiritTrail_StillResolvesItsEncounterAfterMigration()
     {
         (CityWorld world, ResourceOpportunity opportunity) =
             global::WorldofGoses.Tests.Combat.ExpeditionCombatSessionIntegrationTests.PrepareSpiritTrailWorld();
@@ -93,8 +99,8 @@ public sealed class MigrateV32ToV33Tests
         WorldTimeAdvance.Advance(restored, encounterTicks);
 
         Expedition expedition = restored.Expeditions[started.ExpeditionId!.Value];
-        Assert.Null(restored.GetCombatSessionSnapshot(expedition.Id));
         Assert.NotNull(expedition.EncounterOutcome);
+        Assert.NotNull(restored.GetCombatSessionSnapshot(expedition.Id));
     }
 
     [Fact]

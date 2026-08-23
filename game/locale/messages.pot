@@ -196,6 +196,9 @@ msgstr ""
 msgid "Build the Basic Shelter first to unlock the Quarry."
 msgstr ""
 
+msgid "Build the Basic Shelter first to unlock the Town Hall."
+msgstr ""
+
 msgid "Build the Basic Shelter first."
 msgstr ""
 
@@ -403,6 +406,12 @@ msgstr ""
 msgid "Devout"
 msgstr ""
 
+msgid "dialogue.portrait.pending"
+msgstr ""
+
+msgid "dialogue.speaker.fire_spirit"
+msgstr ""
+
 msgid "Diplomatic"
 msgstr ""
 
@@ -469,6 +478,9 @@ msgstr ""
 msgid "event.building_created"
 msgstr ""
 
+msgid "event.citizen_met_on_the_road"
+msgstr ""
+
 msgid "event.crop_harvested"
 msgstr ""
 
@@ -497,6 +509,9 @@ msgid "event.expedition_encounter_resolved"
 msgstr ""
 
 msgid "event.expedition_failed"
+msgstr ""
+
+msgid "event.expedition_ration_shortfall"
 msgstr ""
 
 msgid "event.expedition_retreated"
@@ -530,6 +545,9 @@ msgid "event.project_progressed"
 msgstr ""
 
 msgid "event.project_resumed"
+msgstr ""
+
+msgid "event.prospect_moved_on"
 msgstr ""
 
 msgid "event.resource_opportunity_discovered"
@@ -763,10 +781,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
 msgid "Forest"
@@ -1666,6 +1684,9 @@ msgstr ""
 msgid "The Basic Shelter is ready. Open the building to assign it as resting site."
 msgstr ""
 
+msgid "The city already has a Town Hall."
+msgstr ""
+
 msgid "The city begins with one person"
 msgstr ""
 
@@ -1912,6 +1933,21 @@ msgstr ""
 msgid "ui.citizens.housing_full"
 msgstr ""
 
+msgid "ui.citizens.let_them_move_on"
+msgstr ""
+
+msgid "ui.citizens.let_them_move_on_tooltip"
+msgstr ""
+
+msgid "ui.citizens.nobody_waiting"
+msgstr ""
+
+msgid "ui.citizens.pick_hint"
+msgstr ""
+
+msgid "ui.citizens.prospect_waiting"
+msgstr ""
+
 msgid "ui.citizens.recruit_available"
 msgstr ""
 
@@ -2125,9 +2161,6 @@ msgstr ""
 msgid "ui.cultivation.action_unavailable"
 msgstr ""
 
-msgid "ui.cultivation.founder_unavailable"
-msgstr ""
-
 msgid "ui.cultivation.growing"
 msgstr ""
 
@@ -2159,6 +2192,9 @@ msgid "ui.cultivation.sown_notice"
 msgstr ""
 
 msgid "ui.cultivation.spent"
+msgstr ""
+
+msgid "ui.cultivation.worker_unavailable"
 msgstr ""
 
 msgid "ui.duration.day.many"
@@ -2404,6 +2440,60 @@ msgstr ""
 msgid "ui.expedition_rail.view_tooltip"
 msgstr ""
 
+msgid "ui.expedition_summary.came_home"
+msgstr ""
+
+msgid "ui.expedition_summary.came_home_short"
+msgstr ""
+
+msgid "ui.expedition_summary.close"
+msgstr ""
+
+msgid "ui.expedition_summary.estimated"
+msgstr ""
+
+msgid "ui.expedition_summary.event.clear_road"
+msgstr ""
+
+msgid "ui.expedition_summary.event.encounter"
+msgstr ""
+
+msgid "ui.expedition_summary.event.forced_march"
+msgstr ""
+
+msgid "ui.expedition_summary.event.search"
+msgstr ""
+
+msgid "ui.expedition_summary.final"
+msgstr ""
+
+msgid "ui.expedition_summary.haul"
+msgstr ""
+
+msgid "ui.expedition_summary.member_unhurt"
+msgstr ""
+
+msgid "ui.expedition_summary.member_wounded"
+msgstr ""
+
+msgid "ui.expedition_summary.moved_by"
+msgstr ""
+
+msgid "ui.expedition_summary.objective_met"
+msgstr ""
+
+msgid "ui.expedition_summary.party"
+msgstr ""
+
+msgid "ui.expedition_summary.road"
+msgstr ""
+
+msgid "ui.expedition_summary.turned_on_supplies"
+msgstr ""
+
+msgid "ui.expedition_summary.walked"
+msgstr ""
+
 msgid "ui.expedition.active_objective_gather"
 msgstr ""
 
@@ -2414,6 +2504,12 @@ msgid "ui.expedition.active_posture"
 msgstr ""
 
 msgid "ui.expedition.active_turned_on_supplies"
+msgstr ""
+
+msgid "ui.expedition.also_out"
+msgstr ""
+
+msgid "ui.expedition.amount_at_ceiling"
 msgstr ""
 
 msgid "ui.expedition.begin_treatment"
@@ -2443,19 +2539,22 @@ msgstr ""
 msgid "ui.expedition.dispatch_no_member_hint"
 msgstr ""
 
-msgid "ui.expedition.incorporate_hero_action"
+msgid "ui.expedition.explore"
 msgstr ""
 
-msgid "ui.expedition.incorporate_hero_hint"
-msgstr ""
-
-msgid "ui.expedition.incorporation_failed"
+msgid "ui.expedition.no_known_source"
 msgstr ""
 
 msgid "ui.expedition.objective_label"
 msgstr ""
 
+msgid "ui.expedition.objective_story"
+msgstr ""
+
 msgid "ui.expedition.objective_summary"
+msgstr ""
+
+msgid "ui.expedition.objective_summary_distant"
 msgstr ""
 
 msgid "ui.expedition.objective.food"
@@ -2492,6 +2591,9 @@ msgid "ui.expedition.phase.retreating"
 msgstr ""
 
 msgid "ui.expedition.phase.returning"
+msgstr ""
+
+msgid "ui.expedition.policies_label"
 msgstr ""
 
 msgid "ui.expedition.posture_hint"
@@ -2531,6 +2633,9 @@ msgid "ui.expedition.spirit_trail_locked"
 msgstr ""
 
 msgid "ui.expedition.spirit_trail_summary"
+msgstr ""
+
+msgid "ui.expedition.supply_shouldered"
 msgstr ""
 
 msgid "ui.expedition.team_hint"
@@ -2596,7 +2701,7 @@ msgstr ""
 msgid "ui.gather.axe_required"
 msgstr ""
 
-msgid "ui.gather.founder_unavailable"
+msgid "ui.gather.citizen_unavailable"
 msgstr ""
 
 msgid "ui.gather.gathered_resource"
@@ -2609,6 +2714,9 @@ msgid "ui.gather.resource_action"
 msgstr ""
 
 msgid "ui.gather.storage_full"
+msgstr ""
+
+msgid "ui.gather.worker_unavailable"
 msgstr ""
 
 msgid "ui.hero_profile.affinities_heading"
@@ -2633,6 +2741,12 @@ msgid "ui.hero_profile.common_paths"
 msgstr ""
 
 msgid "ui.hero_profile.condition_heading"
+msgstr ""
+
+msgid "ui.hero_profile.decision_line"
+msgstr ""
+
+msgid "ui.hero_profile.decisions"
 msgstr ""
 
 msgid "ui.hero_profile.elemental_affinity"
@@ -2897,6 +3011,9 @@ msgid "ui.selection.building_home"
 msgstr ""
 
 msgid "ui.selection.building_workers"
+msgstr ""
+
+msgid "ui.selection.party_count"
 msgstr ""
 
 msgid "ui.selection.tree_title"

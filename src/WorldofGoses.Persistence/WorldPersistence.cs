@@ -76,6 +76,7 @@ public static class WorldPersistence
             PendingProspectSeed = world.PendingProspect?.Seed,
             PendingProspectName = world.PendingProspect?.Name,
             PendingProspectArrivalTick = world.PendingProspect?.ArrivalTick,
+            FirstCitizenMetAtTick = world.FirstCitizenMetAtTick,
         };
         foreach ((ResourceType resource, int amount) in world.Resources.Entries()
             .Where(entry => entry.Location.Kind == ResourceLocationKind.CityInventory)
@@ -362,6 +363,18 @@ public static class WorldPersistence
                 Kind = ResourceOpportunityKindSaveIds.ToId(opportunity.Kind),
                 State = ResourceOpportunityStateSaveIds.ToId(opportunity.State),
                 ReservedByExpeditionId = opportunity.ReservedByExpeditionId?.Value,
+                DistancePx = opportunity.DistancePx,
+            });
+        }
+
+        foreach (DecisionRecord decision in world.Decisions.Records)
+        {
+            save.Decisions.Add(new DecisionRecordSave
+            {
+                ConversationId = decision.ConversationId,
+                DecisionId = decision.DecisionId,
+                AnswerId = decision.AnswerId,
+                Tick = decision.Tick,
             });
         }
 
@@ -381,6 +394,8 @@ public static class WorldPersistence
         foreach (Expedition expedition in world.Expeditions.Values)
         {
             CombatSession? combatSession = world.GetCombatSession(expedition.Id);
+            CombatSession? persistedCombatSession =
+                combatSession is not null && combatSession.IsActive ? combatSession : null;
             save.Expeditions.Add(new ExpeditionSave
             {
                 Id = expedition.Id.Value,
@@ -400,6 +415,7 @@ public static class WorldPersistence
                     ? ResourceTypeSaveIds.ToId(objectiveResource)
                     : null,
                 ObjectiveAmount = expedition.Objective.Amount,
+                ObjectiveFoundBeyondPx = expedition.Objective.FoundBeyondPx,
                 CollectedAmount = expedition.CollectedAmount,
                 LastRolledStretchIndex = expedition.LastRolledStretchIndex,
                 MemberTicksAway = expedition.MemberTicksAway,
@@ -412,10 +428,11 @@ public static class WorldPersistence
                         AtTick = entry.AtTick,
                     })
                     .ToList(),
-                SupplyResource = expedition.SupplyResource is { } sr
+                SupplyResource = expedition.ProvisionResource is { } sr
                     ? ResourceTypeSaveIds.ToId(sr)
                     : null,
-                SupplyAmount = expedition.SupplyAmount,
+                SupplyAmount = expedition.RationsCarried,
+                RationsEaten = expedition.RationsEaten,
                 RewardResource = expedition.RewardResource is { } rr
                     ? ResourceTypeSaveIds.ToId(rr)
                     : null,
@@ -444,9 +461,17 @@ public static class WorldPersistence
                 CarryCapacity = expedition.CarryCapacity,
                 ObjectiveReachedAtTick = expedition.ObjectiveReachedAtTick,
                 CombatRulesVersion = expedition.CombatRulesVersion,
-                HasCombatSession = combatSession is not null,
-                CombatStepsAdvanced = combatSession?.Step ?? 0,
-                CombatCommands = combatSession?.Commands
+                // Only a fight still going gets written. A resolved one is already fully
+                // described by its outcome and by the ticks it charged the road, and
+                // writing it down was actively harmful once a fight's damage reached the
+                // party the moment it ended: the replay rebuilds its combatants from the
+                // citizens, so a session saved after its own consequences had landed
+                // replayed as a weaker party and ended sooner than the steps recorded
+                // beside it. The in-memory session outlives the fight for the view; the
+                // save does not need it to.
+                HasCombatSession = persistedCombatSession is not null,
+                CombatStepsAdvanced = persistedCombatSession?.Step ?? 0,
+                CombatCommands = persistedCombatSession?.Commands
                     .Select(command => new CombatSessionCommandSave
                     {
                         BeforeStep = command.BeforeStep,
@@ -481,6 +506,7 @@ public static class WorldPersistence
             DeliveredTotal = metrics.DeliveredTotal,
             OpportunitiesDiscovered = metrics.OpportunitiesDiscovered,
             OpportunitiesExhausted = metrics.OpportunitiesExhausted,
+            OpportunitiesMissedForRoom = metrics.OpportunitiesMissedForRoom,
         };
         foreach (KeyValuePair<ResourceType, int> entry in metrics.Gathered)
         {
@@ -538,7 +564,8 @@ public static class WorldPersistence
             save.OpportunitiesDiscovered,
             save.OpportunitiesExhausted,
             gathered,
-            consumed);
+            consumed,
+            save.OpportunitiesMissedForRoom);
     }
 
     internal static CitizenProfileSave CaptureProfile(CitizenProfile profile)
@@ -1169,16 +1196,22 @@ public static class WorldPersistence
                     ? ExpeditionRewardKindSaveIds.SuppliesId
                     : expedition.RewardKind,
                 out ExpeditionRewardKind savedRewardKind);
-            bool supplyValid = expedition.SupplyAmount switch
-            {
-                0 => string.IsNullOrEmpty(expedition.SupplyResource)
-                    && !expedition.ReservationId.HasValue,
-                > 0 => expedition.ReservationId is > 0
-                    && ResourceTypeSaveIds.TryParse(
-                        expedition.SupplyResource,
-                        out ResourceType _),
-                _ => false,
-            };
+            // A party cannot have eaten what it never carried, and a hold that no
+            // longer exists in the ledger is not an error: a party that ate its last
+            // ration spent the reservation to nothing, which is exactly what the
+            // reservation was for.
+            bool supplyValid = expedition.RationsEaten >= 0
+                && expedition.RationsEaten <= expedition.SupplyAmount
+                && expedition.SupplyAmount switch
+                {
+                    0 => string.IsNullOrEmpty(expedition.SupplyResource)
+                        && !expedition.ReservationId.HasValue,
+                    > 0 => expedition.ReservationId is > 0
+                        && ResourceTypeSaveIds.TryParse(
+                            expedition.SupplyResource,
+                            out ResourceType _),
+                    _ => false,
+                };
             bool rewardValid = rewardKindParsed && savedRewardKind switch
             {
                 ExpeditionRewardKind.Supplies => expedition.RewardAmount > 0
@@ -1326,20 +1359,29 @@ public static class WorldPersistence
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} cannot have an encounter outcome before Encounter.");
             }
-            bool unresolvedObservableEncounter =
+            // Any party standing in an unresolved fight owns a session, whatever route it
+            // walks. These two invariants used to name the founder alone on the Spirit
+            // Trail, which is how the save file came to encode the privilege `DEC-0037`
+            // removed: a gathering party's fight was, by contract, not allowed to exist.
+            // A session that was saved by rules older than this one is exempt from the
+            // first: those saves genuinely had no session to write.
+            bool unresolvedEncounter =
                 status == ExpeditionStatus.Active
                 && phase == ExpeditionPhase.Encounter
-                && encounterOutcome is null
-                && isFounderOnlySpiritTrail;
-            if (unresolvedObservableEncounter && !expedition.HasCombatSession)
+                && encounterOutcome is null;
+            if (unresolvedEncounter
+                && !expedition.HasCombatSession
+                && expedition.CombatRulesVersion
+                    >= ExpeditionCombatSessionFactory.RouteScopedEnemyRulesVersion)
             {
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} is missing its active combat session.");
             }
-            if (expedition.HasCombatSession
-                && (!isFounderOnlySpiritTrail
-                    || status != ExpeditionStatus.Active
-                    || phase is ExpeditionPhase.Outbound or ExpeditionPhase.Resolved))
+            // A written-down session means a fight still going. A resolved fight keeps its
+            // session in memory for the view, and the save carries its outcome instead —
+            // see the capture, which stopped writing resolved sessions because replaying
+            // one after its damage had reached the party ends it early.
+            if (expedition.HasCombatSession && !unresolvedEncounter)
             {
                 throw new InvalidOperationException(
                     $"Expedition {expedition.Id} has a combat session outside an active encounter lifecycle.");
@@ -2052,11 +2094,12 @@ public static class WorldPersistence
                     throw new InvalidOperationException(
                         $"Expedition {expedition.Id} references unknown member citizen {memberId}.");
                 }
-                if (!member.Roles.Any(role => role.Id == RoleId.Hero.Value))
-                {
-                    throw new InvalidOperationException(
-                        $"Expedition {expedition.Id} member citizen {memberId} is not an incorporated hero.");
-                }
+                // No role check. Until DEC-0038 this demanded RoleId.Hero of every
+                // member, which is the same privilege the domain had already dropped at
+                // dispatch — and it sat in the one layer where a leftover is not
+                // cosmetic: the first legitimately dispatched non-hero would have
+                // written a save that refuses to load. What the save owes is that the
+                // person exists; whether they were fit to go was decided when they went.
             }
         }
     }
@@ -2239,6 +2282,10 @@ public static class WorldPersistence
                 38 => MigrateV38ToV39(save),
                 39 => MigrateV39ToV40(save),
                 40 => MigrateV40ToV41(save),
+                41 => MigrateV41ToV42(save),
+                42 => MigrateV42ToV43(save),
+                43 => MigrateV43ToV44(save),
+                44 => MigrateV44ToV45(save),
                 _ => throw new IncompatibleSaveVersionException(
                     save.Version,
                     WorldSave.CurrentVersion),
@@ -3380,6 +3427,142 @@ public static class WorldPersistence
     /// happened once (<c>DEC-0018</c>). An older save that still carries the property on
     /// disk simply has it ignored on read.
     /// </remarks>
+    /// <summary>
+    /// v42 → v43. A source has a place, and a gathering objective demands it.
+    /// </summary>
+    /// <remarks>
+    /// Every source a v42 city knew about is near country, and that is not a compromise:
+    /// the two it starts with are the ground by the gate, and a discovered one had no
+    /// place to record because nothing recorded one. Zero is therefore the truth for all
+    /// of them, and an in-flight party keeps gathering exactly where it already was.
+    /// Back-filling a plausible depth would move sources the player has already seen.
+    /// </remarks>
+    /// <summary>
+    /// v43 → v44. The city remembers whether it has already met its first neighbour.
+    /// </summary>
+    /// <remarks>
+    /// A city that already has more than one citizen is plainly past the milestone, so it is
+    /// stamped as met at the tick the save was written — not back-dated to a journey nobody
+    /// recorded. A city still alone has not met anyone, and null is the truth. Writing null
+    /// for everyone would have handed an established city a free neighbour on its next
+    /// sortie.
+    /// </remarks>
+    /// <summary>
+    /// v45 — decisions become city state. The founder's onboarding answers were
+    /// already being collected and persisted inside
+    /// <c>CitizenProfileSave.NarrativeMemory</c>, where nothing could read them,
+    /// so the step inherits them instead of starting empty: the data exists, and
+    /// a migration moving where it lives is exactly the right place to say so.
+    /// A city that never answered anything migrates to an empty ledger, which is
+    /// a valid city and not a lossy one.
+    /// </summary>
+    public static WorldSave MigrateV44ToV45(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 44)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV44ToV45 expects version 44 but found {save.Version}.");
+        }
+        save.Decisions ??= new List<DecisionRecordSave>();
+        if (save.Decisions.Count == 0)
+        {
+            foreach (CitizenSave citizen in save.Citizens)
+            {
+                List<string>? answers = citizen?.Profile?.NarrativeMemory?.AnswerIds;
+                if (answers is null) continue;
+                foreach (string entry in answers)
+                {
+                    if (string.IsNullOrWhiteSpace(entry)) continue;
+                    int separator = entry.IndexOf(':');
+                    if (separator <= 0 || separator == entry.Length - 1) continue;
+                    save.Decisions.Add(new DecisionRecordSave
+                    {
+                        ConversationId = "founder.onboarding",
+                        DecisionId = entry.Substring(0, separator),
+                        AnswerId = entry.Substring(separator + 1),
+                        // The answers were given before the city had a clock the
+                        // player could see, so tick 0 is the honest stamp rather
+                        // than the moment the save happened to be migrated.
+                        Tick = 0,
+                    });
+                }
+            }
+        }
+        save.Version = 45;
+        return save;
+    }
+
+    public static WorldSave MigrateV43ToV44(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 43)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV43ToV44 expects version 43 but found {save.Version}.");
+        }
+        save.FirstCitizenMetAtTick = save.Citizens.Count > 1 ? save.CurrentTick : null;
+        save.Version = 44;
+        return save;
+    }
+
+    public static WorldSave MigrateV42ToV43(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 42)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV42ToV43 expects version 42 but found {save.Version}.");
+        }
+        foreach (ResourceOpportunitySave opportunity in save.ResourceOpportunities)
+        {
+            opportunity.DistancePx = 0;
+        }
+        foreach (ExpeditionSave expedition in save.Expeditions)
+        {
+            expedition.ObjectiveFoundBeyondPx = 0;
+        }
+        save.Version = 43;
+        return save;
+    }
+
+    /// <summary>
+    /// v41 → v42. Food is charged by the jornada, so an expedition carries provisions
+    /// instead of meeting a supply requirement.
+    /// </summary>
+    /// <remarks>
+    /// A party in flight when the save was written was holding whatever its route
+    /// demanded to be dispatched — a unit of Branches for a food forage, which was
+    /// never food and was never going to be eaten. There is no honest way to turn that
+    /// into provisions, so the hold goes back to the store it came from and the party
+    /// keeps walking on the jornada it already ate at home. It will turn for home at
+    /// the next daybreak, which is what a party with empty packs does under the new
+    /// rule; inventing rations it was never given would be the only worse answer.
+    /// </remarks>
+    public static WorldSave MigrateV41ToV42(WorldSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (save.Version != 41)
+        {
+            throw new InvalidOperationException(
+                $"MigrateV41ToV42 expects version 41 but found {save.Version}.");
+        }
+        foreach (ExpeditionSave expedition in save.Expeditions)
+        {
+            if (expedition.ReservationId is int reservationId)
+            {
+                save.ResourceReservations.RemoveAll(
+                    reservation => reservation.Id == reservationId);
+            }
+            expedition.ReservationId = null;
+            expedition.SupplyResource = null;
+            expedition.SupplyAmount = 0;
+            expedition.RationsEaten = 0;
+        }
+        save.Version = 42;
+        return save;
+    }
+
     public static WorldSave MigrateV40ToV41(WorldSave save)
     {
         ArgumentNullException.ThrowIfNull(save);

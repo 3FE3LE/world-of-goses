@@ -196,6 +196,28 @@ public sealed class CityResourceLedger
         return true;
     }
 
+    /// <summary>
+    /// Spends part of a reservation: the stock leaves the store and the reservation
+    /// shrinks by what was taken, so what is left is still held for its owner.
+    /// </summary>
+    /// <remarks>
+    /// The lifecycle used to be all-or-nothing — commit the whole reservation or
+    /// release it — which is why an expedition's supply was charged in full whether
+    /// it ate it or not. A party eats one meal at a time, so the ledger has to be able
+    /// to spend one meal at a time; the remainder comes home by never having left.
+    /// </remarks>
+    internal bool ConsumeReserved(ResourceReservationId id, int amount)
+    {
+        if (amount <= 0) return false;
+        if (!_reservations.TryGetValue(id, out ResourceReservation? reservation)) return false;
+        if (reservation.Amount < amount) return false;
+        if (Total(reservation.Resource) < amount) return false;
+        Drain(reservation.Resource, amount);
+        if (reservation.Amount == amount) _reservations.Remove(id);
+        else _reservations[id] = reservation with { Amount = reservation.Amount - amount };
+        return true;
+    }
+
     internal bool Commit(ResourceReservationId id)
     {
         if (!_reservations.Remove(id, out ResourceReservation? reservation)) return false;

@@ -535,8 +535,10 @@ public sealed class UiSnapshotTests
         Assert.Equal("Reconnaissance", item.DisplayName);
         Assert.Equal(ExpeditionPhase.Outbound, item.Phase);
         Assert.Equal(new[] { "Aster" }, item.MemberNames);
-        Assert.Equal(ResourceType.Wood, item.SupplyResource);
-        Assert.Equal(1, item.SupplyAmount);
+        // Setting out costs the store nothing now, and this route gathers nothing:
+        // it carries no provisions at all (DEC-0022).
+        Assert.Null(item.ProvisionResource);
+        Assert.Equal(0, item.RationsCarried);
         Assert.True(item.CanCancel);
         Assert.InRange(item.Progress(snapshot.CurrentTick), 0d, 1d);
 

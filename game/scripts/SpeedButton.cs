@@ -59,7 +59,11 @@ public partial class SpeedButton : IconButton
         // cell.
         ShowLabel = false;
         ButtonText = string.Empty;
-        CustomMinimumSize = new Vector2(Tokens.ControlHeight, Tokens.ControlHeight);
+        // The cell is the HUD's control metric now, not the menu's: this cluster is
+        // read while playing. The reason above still holds and is the reason all
+        // three buttons move together — three cells of different sizes read as one
+        // off-centre button next to a pair, which is what GitHub #16 reported.
+        CustomMinimumSize = new Vector2(Tokens.HudControlHeight, Tokens.HudControlHeight);
         base._Ready();
 
         var controllerNode = GetNodeOrNull<CityWorldController>(ControllerPath);

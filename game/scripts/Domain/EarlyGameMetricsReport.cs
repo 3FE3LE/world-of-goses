@@ -172,6 +172,13 @@ public static class EarlyGameMetricsReport
             + " was picked up)"));
         text.AppendLine(Line("  Sources opened", metrics.OpportunitiesDiscovered));
         text.AppendLine(Line("  Sources spent", metrics.OpportunitiesExhausted));
+        // Printed even at zero, and especially when it is not: a road that offers more
+        // sources than the city may hold is the bound biting, and a bound that bites in
+        // silence is indistinguishable from a discovery rate that never rose.
+        text.AppendLine(Line(
+            "  Offered, no room",
+            $"{metrics.OpportunitiesMissedForRoom}"
+                + $" (cap {ExpeditionExplorationConfig.Default.MaximumAvailableOpportunities})"));
         text.AppendLine(Line(
             "  Net sources",
             (metrics.OpportunitiesDiscovered - metrics.OpportunitiesExhausted)

@@ -159,6 +159,54 @@ internal static class TestHelpers
         return world;
     }
 
+
+    /// <summary>
+    /// Finishes the founding site: pays for the modules the opening leaves unbuilt and works
+    /// them to completion with the founder.
+    /// </summary>
+    /// <remarks>
+    /// Two things depend on this and neither is obvious. A city may hold one construction
+    /// project at a time, and the site stays open waiting for its next module, so nothing
+    /// else can be authorised until it is done. And the site is the city's first Home: until
+    /// it is finished the camp houses nobody, which is why a neighbour met on the road could
+    /// not be taken in.
+    /// </remarks>
+    public static CityWorld FinishFoundingSite(CityWorld world)
+    {
+        foreach (FoundingSiteModule module in new[]
+        {
+            FoundingSiteModule.Campfire,
+            FoundingSiteModule.Bedroll,
+            FoundingSiteModule.Cache,
+            FoundingSiteModule.Canopy,
+        })
+        {
+            if (world.HasFoundingSiteModule(module)) continue;
+            foreach (RecipeInput input in FoundingSiteRules.InputsFor(module))
+            {
+                world.Resources.DepositToCityInventory(input.Resource, input.Amount);
+            }
+            ConstructionProject site = world.Projects.Values.Single(
+                project => project.Kind == ConstructionKind.FoundingSite);
+            ConstructionAuthorizationResult next =
+                world.TryAuthorizeFoundingSiteModule(site.Id, module);
+            if (!next.IsSuccess)
+            {
+                throw new InvalidOperationException(
+                    $"Fixture could not authorise {module}: {next.Outcome}.");
+            }
+            world.TryAssignToProject(site.Id, world.Hero!.Id);
+            for (int spent = 0; spent < 200_000 && !world.HasFoundingSiteModule(module); spent++)
+            {
+                world.AdvanceWorldTick();
+            }
+            if (!world.HasFoundingSiteModule(module))
+            {
+                throw new InvalidOperationException($"Fixture never finished {module}.");
+            }
+        }
+        return world;
+    }
     /// <summary>
     /// Ends the authored first night so the ordinary calendar runs again. Use it
     /// in any test whose subject is a post-opening rule — dawn rations,
@@ -457,6 +505,27 @@ internal static class TestHelpers
     /// because the fight opened and closed inside one tick.
     /// </remarks>
     /// <returns>Ticks spent.</returns>
+    /// <summary>
+    /// Leaves a citizen too hurt to win a fight, which is what a test needs when it is
+    /// about a setback and its consequences.
+    /// </summary>
+    /// <remarks>
+    /// Draining stamina used to be enough, because the outcome came from a dice roll over
+    /// team competency and condition. #91 made every encounter a real fight, and a tired
+    /// party still beats the road's enemies — so the lever a test has to pull is the one
+    /// the fight actually reads. A sliver of health, not zero: a party at zero health is
+    /// defeated before the first step, which tests nothing about fighting.
+    /// </remarks>
+    public static void LeaveCitizenTooHurtToWin(Citizen citizen)
+    {
+        ArgumentNullException.ThrowIfNull(citizen);
+        double current = citizen.CurrentHealthAndCondition.CurrentHealth
+            ?? StatisticsBalanceConfig.Default.BaseMaxHealth;
+        citizen.SetCurrentHealthAndCondition(new CurrentHealthAndCondition(
+            Math.Max(1, current * 0.04),
+            StatisticsBalanceConfig.Default));
+    }
+
     public static int AdvanceUntilEncounterResolves(
         CityWorld world,
         ExpeditionId expeditionId,

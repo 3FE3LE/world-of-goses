@@ -39,12 +39,18 @@ public partial class ExpeditionPanel : Control
         "Surface/Margin/Layout/ActiveBlock/ActiveNote";
     [Export] public NodePath ObjectiveHeaderPath { get; set; } =
         "Surface/Margin/Layout/ObjectiveHeader";
-    [Export] public NodePath FoodObjectiveButtonPath { get; set; } =
-        "Surface/Margin/Layout/ObjectiveButtons/FoodButton";
-    [Export] public NodePath WoodObjectiveButtonPath { get; set; } =
-        "Surface/Margin/Layout/ObjectiveButtons/WoodButton";
-    [Export] public NodePath SpiritTrailObjectiveButtonPath { get; set; } =
-        "Surface/Margin/Layout/ObjectiveButtons/SpiritButton";
+    [Export] public NodePath ObjectiveButtonsPath { get; set; } =
+        "Surface/Margin/Layout/ObjectiveRow/ObjectiveButtons";
+    [Export] public NodePath AmountRowPath { get; set; } =
+        "Surface/Margin/Layout/ObjectiveRow/AmountRow";
+    [Export] public NodePath AmountMinusButtonPath { get; set; } =
+        "Surface/Margin/Layout/ObjectiveRow/AmountRow/MinusButton";
+    [Export] public NodePath AmountValuePath { get; set; } =
+        "Surface/Margin/Layout/ObjectiveRow/AmountRow/AmountValue";
+    [Export] public NodePath AmountPlusButtonPath { get; set; } =
+        "Surface/Margin/Layout/ObjectiveRow/AmountRow/PlusButton";
+    [Export] public NodePath SupplyLinePath { get; set; } =
+        "Surface/Margin/Layout/SupplyLine";
     [Export] public NodePath ObjectiveSummaryPath { get; set; } =
         "Surface/Margin/Layout/ObjectiveSummary";
     [Export] public NodePath TeamHeaderPath { get; set; } = "Surface/Margin/Layout/TeamHeader";
@@ -73,9 +79,19 @@ public partial class ExpeditionPanel : Control
     private Label _activeNote = null!;
     private Label _title = null!;
     private Label _objectiveHeader = null!;
-    private Button _foodObjectiveButton = null!;
-    private Button _woodObjectiveButton = null!;
-    private Button _spiritTrailObjectiveButton = null!;
+    private HBoxContainer _objectiveButtons = null!;
+    private HBoxContainer _amountRow = null!;
+    private Button _amountMinusButton = null!;
+    private Label _amountValue = null!;
+    private Button _amountPlusButton = null!;
+    private Label _supplyLine = null!;
+
+    /// <summary>
+    /// One button per errand, keyed by what it asks for. Built at runtime because the
+    /// list grows by walking: a source found on the road must become askable without a
+    /// designer placing a node for it.
+    /// </summary>
+    private readonly Dictionary<ResourceType, Button> _errandButtons = new();
     private Label _objectiveSummary = null!;
     private Label _teamHeader = null!;
     private Control _teamScroll = null!;
@@ -93,7 +109,11 @@ public partial class ExpeditionPanel : Control
     private bool _showRecoveryFixture;
     private ExpeditionRetreatPosture _selectedRetreatPosture =
         ExpeditionRetreatPosture.RetreatAfterSetback;
-    private ResourceOpportunityId? _selectedOpportunityId;
+    /// <summary>What the player asked the party to bring, once the story stops writing it.</summary>
+    private ResourceType? _selectedResource;
+
+    /// <summary>How much of it. Clamped to what one sortie can bring home.</summary>
+    private int _requestedAmount = 1;
     // Last dispatch failure shown in the persistent status label so the
     // player does not miss the cause on a 3-second toast. Cleared on
     // the next successful dispatch or panel close.
@@ -122,9 +142,12 @@ public partial class ExpeditionPanel : Control
         _activeProgress = GetNode<MarginContainer>(ActiveProgressPath);
         _activeNote = GetNode<Label>(ActiveNotePath);
         _objectiveHeader = GetNode<Label>(ObjectiveHeaderPath);
-        _foodObjectiveButton = GetNode<Button>(FoodObjectiveButtonPath);
-        _woodObjectiveButton = GetNode<Button>(WoodObjectiveButtonPath);
-        _spiritTrailObjectiveButton = GetNode<Button>(SpiritTrailObjectiveButtonPath);
+        _objectiveButtons = GetNode<HBoxContainer>(ObjectiveButtonsPath);
+        _amountRow = GetNode<HBoxContainer>(AmountRowPath);
+        _amountMinusButton = GetNode<Button>(AmountMinusButtonPath);
+        _amountValue = GetNode<Label>(AmountValuePath);
+        _amountPlusButton = GetNode<Button>(AmountPlusButtonPath);
+        _supplyLine = GetNode<Label>(SupplyLinePath);
         _objectiveSummary = GetNode<Label>(ObjectiveSummaryPath);
         _teamHeader = GetNode<Label>(TeamHeaderPath);
         _teamScroll = GetNode<Control>(TeamScrollPath);
@@ -138,7 +161,9 @@ public partial class ExpeditionPanel : Control
         _closeButton = GetNode<Button>(CloseButtonPath);
 
         _title.Text = UiText.Get("ui.expedition.title");
-        _retreatHeader.Text = UiText.Get("ui.expedition.posture_label");
+        // "Policies", not "retreat posture": the posture is one policy among the ones
+        // this surface will hold, and the header names the block rather than its first row.
+        _retreatHeader.Text = UiText.Get("ui.expedition.policies_label");
         _objectiveHeader.Text = UiText.Get("ui.expedition.objective_label");
         // The scene shipped this one as the literal "Team", which is also its own msgid,
         // so it rendered in English next to three translated headers and nothing failed:
@@ -147,16 +172,16 @@ public partial class ExpeditionPanel : Control
         _teamHeader.Text = UiText.Get("ui.expedition.team_label");
         _continuePostureButton.TooltipText = UiText.Get("ui.expedition.posture_hint");
         _retreatPostureButton.TooltipText = UiText.Get("ui.expedition.posture_hint");
+        // Through UiText, not as a scene literal: an English literal that is also its
+        // own msgid renders in English and nothing fails, which is the trap the team
+        // header comment above records.
+        _dispatchButton.Text = UiText.Get("ui.expedition.explore");
         _cancelButton.Text = UiText.Get("ui.expedition.cancel_dispatch");
         _cancelButton.TooltipText = UiText.Get("ui.expedition.cancel_dispatch_hint");
 
         _dispatchButton.Pressed += OnDispatchPressed;
-        _foodObjectiveButton.Pressed += () => SelectResourceOpportunity(
-            ResourceOpportunityKind.NearbyFoodForage);
-        _woodObjectiveButton.Pressed += () => SelectResourceOpportunity(
-            ResourceOpportunityKind.FallenWoodSearch);
-        _spiritTrailObjectiveButton.Pressed += () => SelectResourceOpportunity(
-            ResourceOpportunityKind.SpiritTrailSearch);
+        _amountMinusButton.Pressed += () => StepAmount(-1);
+        _amountPlusButton.Pressed += () => StepAmount(1);
         _continuePostureButton.Pressed += () => SelectRetreatPosture(
             ExpeditionRetreatPosture.ContinueAfterSetback);
         _retreatPostureButton.Pressed += () => SelectRetreatPosture(
@@ -245,13 +270,28 @@ public partial class ExpeditionPanel : Control
     {
         if (_selectedMemberIds.Count == 0) return;
         ExpeditionPlanningSnapshot snapshot = _controller.GetExpeditionPlanningSnapshot();
-        ExpeditionPlanningSnapshot.OpportunityItem? selected = snapshot.Opportunities
-            .FirstOrDefault(item => item.Id == _selectedOpportunityId);
-        if (selected is null) return;
-        ExpeditionStartResult result = _controller.StartResourceExpedition(
-            selected.Id,
-            _selectedMemberIds.ToArray(),
-            SelectedRetreatPosture());
+        ExpeditionStartResult result;
+        if (snapshot.Story is ExpeditionPlanningSnapshot.StoryObjective story)
+        {
+            // The story wrote this one. Same dispatch, same panel, same walk: a
+            // separate button for it would make two systems out of one.
+            result = _controller.StartResourceExpedition(
+                story.Id,
+                _selectedMemberIds.ToArray(),
+                SelectedRetreatPosture());
+        }
+        else if (_selectedResource is ResourceType resource)
+        {
+            result = _controller.StartExploration(
+                _selectedMemberIds.ToArray(),
+                resource,
+                _requestedAmount,
+                SelectedRetreatPosture());
+        }
+        else
+        {
+            return;
+        }
         if (!result.IsSuccess)
         {
             // The Notifier toast only lives 3 seconds; the most common
@@ -260,9 +300,7 @@ public partial class ExpeditionPanel : Control
             // because the player conflates building stock with city
             // inventory. Surface the reason in the persistent status
             // label so it stays visible until the next attempt.
-            _lastDispatchFailure = DescribeDispatchFailure(
-                result,
-                selected.SupplyResource);
+            _lastDispatchFailure = DescribeDispatchFailure(result);
             Notifier.ShowError(UiText.Format("ui.expedition.dispatch_failed", result.Outcome));
         }
         else
@@ -274,27 +312,14 @@ public partial class ExpeditionPanel : Control
         Refresh();
     }
 
-    private static string DescribeDispatchFailure(
-        ExpeditionStartResult result,
-        ResourceType? supplyResource)
+    private static string DescribeDispatchFailure(ExpeditionStartResult result)
     {
-        // The dispatch outcome does not always carry the actionable
-        // context (e.g. MissingSupplies doesn't say WHICH supply is
-        // short). Build a sentence that maps the most common outcomes
-        // to concrete next steps so the player does not have to dig
-        // through code to understand what is missing.
+        // The dispatch outcome does not always carry the actionable context, so map
+        // the common ones to concrete next steps rather than making the player read
+        // an enum name. Short supplies is no longer among them: food stopped being a
+        // condition of leaving, so there is no dispatch left to refuse over it.
         return result.Outcome switch
         {
-            ExpeditionStartOutcome.MissingSupplies when supplyResource.HasValue =>
-                UiText.Format(
-                    "ui.expedition.dispatch_missing_supplies",
-                    // Was UiText.Get(supplyResource.Value.ToString()), which asked
-                    // the catalogs for "Wood"/"Iron"/"Branches". en.po has no such
-                    // msgids — only the lowercase ones — so the English build
-                    // rendered the raw enum name into the dispatch error.
-                    ResourceTypeLocalizer.Label(supplyResource.Value)),
-            ExpeditionStartOutcome.AlreadyActive =>
-                UiText.Get("ui.expedition.dispatch_active_hint"),
             ExpeditionStartOutcome.MemberUnavailable =>
                 UiText.Get("ui.expedition.dispatch_member_unavailable"),
             ExpeditionStartOutcome.TownHallUnavailable =>
@@ -305,6 +330,8 @@ public partial class ExpeditionPanel : Control
                 UiText.Get("ui.expedition.opportunity_unavailable"),
             ExpeditionStartOutcome.InsufficientReturnCapacity =>
                 UiText.Get("ui.expedition.return_capacity_missing"),
+            ExpeditionStartOutcome.NoKnownSource =>
+                UiText.Get("ui.expedition.no_known_source"),
             _ => UiText.Format(
                 "ui.expedition.dispatch_failed",
                 result.Outcome),
@@ -387,15 +414,17 @@ public partial class ExpeditionPanel : Control
     {
         ExpeditionPanelState panelState = _controller.GetExpeditionPanelState();
         ExpeditionPlanningSnapshot planning = _controller.GetExpeditionPlanningSnapshot();
-        ExpeditionPanelState.ActiveExpeditionItem? active = panelState.ActiveExpedition;
-        // Honour the requested expedition id even when the panel is in
-        // recovery-fixture mode — that mode suppresses the auto-pick but
-        // the request id is still authoritative when present.
-        if (_requestedExpeditionId is ExpeditionId requested
-            && requested == active?.Id)
+        // The party this panel is talking about: the one the player asked to see, or the
+        // first still out. The rest are named below it, because the panel is where a
+        // sortie is prepared and the rail is where every journey is watched.
+        ExpeditionPanelState.ActiveExpeditionItem? active = null;
+        foreach (ExpeditionPanelState.ActiveExpeditionItem candidate in panelState.ActiveExpeditions)
         {
-            // No-op: keep the active one we already picked.
+            if (_requestedExpeditionId is ExpeditionId wanted && candidate.Id != wanted) continue;
+            active = candidate;
+            break;
         }
+        active ??= panelState.ActiveExpeditions.Count > 0 ? panelState.ActiveExpeditions[0] : null;
         PresentedExpeditionId = active?.Id;
 
         // Selection only matters while there is no active expedition to
@@ -421,35 +450,35 @@ public partial class ExpeditionPanel : Control
             }
         }
 
-        bool showTeamPicker = active is null;
+        // Always. A party already out used to hide the whole preparation surface, so the
+        // city could not even look at a second sortie until the first came home — which
+        // once a deep journey lasted jornadas meant the outer half of the game went dark
+        // for days (#84). What stops a dispatch now is having nobody who can go.
+        const bool showTeamPicker = true;
         _teamHeader.Visible = showTeamPicker;
         _teamScroll.Visible = showTeamPicker;
         _retreatHeader.Visible = showTeamPicker;
         _continuePostureButton.GetParent<Control>().Visible = showTeamPicker;
         _objectiveHeader.Visible = showTeamPicker;
-        _foodObjectiveButton.GetParent<Control>().Visible = showTeamPicker;
+        _objectiveButtons.Visible = showTeamPicker;
         _objectiveSummary.Visible = showTeamPicker;
         if (showTeamPicker) RefreshObjectives(planning);
         _squadStrip.Visible = showTeamPicker;
         if (showTeamPicker) RefreshSquadStrip(panelState);
         if (showTeamPicker) PopulateTeamList(panelState);
 
-        ExpeditionPlanningSnapshot.OpportunityItem? selectedOpportunity =
-            planning.Opportunities.FirstOrDefault(item => item.Id == _selectedOpportunityId);
-        bool canChooseTeam = active is null && _selectedMemberIds.Count > 0;
-        bool canDispatch = canChooseTeam
-            && planning.ResourceSortiesUnlocked
-            && selectedOpportunity is { CanDispatch: true };
+        // A party already out no longer stops another leaving: the city can hold as many
+        // journeys as it has people to send (#84). What still stops a dispatch is having
+        // nobody selected who can go, or having no objective for them to walk.
+        bool canChooseTeam = _selectedMemberIds.Count > 0;
+        bool canDispatch = canChooseTeam && CanDispatchObjective(planning);
         _dispatchButton.Disabled = !canDispatch;
         // Without this tooltip the disabled button silently does nothing —
         // the player sees a click with no feedback and assumes the panel
         // is broken. The status label above already tells them about the
         // active expedition; this hint covers the most common silent
         // failure (no eligible member selected).
-        _dispatchButton.TooltipText = UiText.Get(
-            active is null
-                ? "ui.expedition.dispatch_no_member_hint"
-                : "ui.expedition.dispatch_active_hint");
+        _dispatchButton.TooltipText = UiText.Get("ui.expedition.dispatch_no_member_hint");
         _prospectButton.Disabled = !canChooseTeam
             || !panelState.HasTownHall
             || panelState.HasPendingProspect;
@@ -465,19 +494,45 @@ public partial class ExpeditionPanel : Control
         // posture, phase, and a sentence about territory the player could do nothing with
         // — and showed none of the model the rail card had been projecting for weeks: no
         // objective, no depth, no supply left, no reason for turning back.
-        _statusLabel.Visible = active is null;
-        _activeBlock.Visible = active is not null;
-        if (active is null)
+        // Two surfaces now compete for one modal, so which one gets the room is decided
+        // by what the player came for. Opening the panel *about* a party — the rail's
+        // details button — shows it in full. Opening the panel to prepare shows the
+        // preparation surface and says in one line who is already out, because the rail
+        // is where journeys are watched. Measured: with both blocks at full height the
+        // panel overflowed a 720p viewport at the top and the bottom, and a modal that
+        // runs off the screen hides the dispatch button it exists for.
+        bool detailed = active is not null && _requestedExpeditionId is not null;
+        _activeBlock.Visible = detailed;
+        _statusLabel.Visible = true;
+        _statusLabel.Text = ComposeStatusText(panelState);
+        _statusLabel.TooltipText = string.Empty;
+        if (detailed)
         {
-            _statusLabel.Text = _lastDispatchFailure.Length > 0
-                ? _lastDispatchFailure
-                : UiText.Get("ui.expedition.team_hint");
-            _statusLabel.TooltipText = string.Empty;
+            RefreshActiveBlock(active!, panelState.CurrentTick);
         }
-        else
+    }
+
+    /// <summary>
+    /// The status line: who is already out, then whatever the player needs to know about
+    /// the dispatch they are preparing.
+    /// </summary>
+    /// <remarks>
+    /// The names go through the catalogue exactly like the active block's title. A
+    /// route's display name is a msgid, and printing it raw put "Fallen Wood Search"
+    /// under an otherwise Spanish panel — caught in a capture, not in review.
+    /// </remarks>
+    private string ComposeStatusText(ExpeditionPanelState panelState)
+    {
+        string hint = _lastDispatchFailure.Length > 0
+            ? _lastDispatchFailure
+            : UiText.Get("ui.expedition.team_hint");
+        if (panelState.ActiveExpeditions.Count == 0) return hint;
+        var out_ = new List<string>();
+        foreach (ExpeditionPanelState.ActiveExpeditionItem item in panelState.ActiveExpeditions)
         {
-            RefreshActiveBlock(active, panelState.CurrentTick);
+            out_.Add(UiText.Get(item.DisplayName));
         }
+        return $"{UiText.Format("ui.expedition.also_out", string.Join(", ", out_))}\n{hint}";
     }
 
     /// <summary>
@@ -543,120 +598,172 @@ public partial class ExpeditionPanel : Control
         _activeNote.TooltipText = UiText.Get("ui.expedition_rail.estimated_remaining_tooltip");
     }
 
-    private void SelectResourceOpportunity(ResourceOpportunityKind kind)
+    private void SelectErrand(ResourceType resource)
     {
-        ExpeditionPlanningSnapshot snapshot = _controller.GetExpeditionPlanningSnapshot();
-        ExpeditionPlanningSnapshot.OpportunityItem? selected = snapshot.Opportunities
-            .FirstOrDefault(item => item.Kind == kind);
-        if (selected is null) return;
-        _selectedOpportunityId = selected.Id;
-        RefreshObjectives(snapshot);
+        _selectedResource = resource;
+        // The amount survives the change of errand, clamped to what this one can hold.
+        // Asking again for what was asked last time is the common case.
+        RefreshObjectives(_controller.GetExpeditionPlanningSnapshot());
     }
 
+    private void StepAmount(int delta)
+    {
+        _requestedAmount += delta;
+        RefreshObjectives(_controller.GetExpeditionPlanningSnapshot());
+    }
+
+    private ExpeditionPlanningSnapshot.ErrandOption? SelectedErrand(
+        ExpeditionPlanningSnapshot snapshot) =>
+        snapshot.Errands.FirstOrDefault(item => item.Resource == _selectedResource);
+
+    /// <summary>
+    /// Whether there is an objective to walk at all. A story beat is walkable the moment
+    /// it is offered; an ordinary errand needs a resource the city can still reach and an
+    /// amount one sortie can bring home.
+    /// </summary>
+    private bool CanDispatchObjective(ExpeditionPlanningSnapshot snapshot)
+    {
+        if (snapshot.Story is not null) return true;
+        if (!snapshot.ResourceSortiesUnlocked) return false;
+        return SelectedErrand(snapshot) is { CanDispatch: true } errand
+            && _requestedAmount >= 1
+            && _requestedAmount <= errand.MaxAmount;
+    }
+
+    /// <summary>
+    /// The objective surface. One dispatch, two authors: while the story owns the next
+    /// journey the objective is read rather than written, and afterwards the player
+    /// writes what the party goes for and how much of it.
+    /// </summary>
     private void RefreshObjectives(ExpeditionPlanningSnapshot snapshot)
     {
-        if (_selectedOpportunityId is null
-            || !snapshot.Opportunities.Any(item =>
-                item.Id == _selectedOpportunityId && item.CanDispatch))
+        bool authored = snapshot.Story is not null;
+        _amountRow.Visible = !authored;
+        _objectiveButtons.Visible = !authored;
+        if (authored)
         {
-            _selectedOpportunityId = snapshot.Opportunities
-                .FirstOrDefault(item => item.CanDispatch)?.Id
-                ?? snapshot.Opportunities.FirstOrDefault()?.Id;
-        }
-        ConfigureObjectiveButton(
-            _foodObjectiveButton,
-            snapshot,
-            ResourceOpportunityKind.NearbyFoodForage,
-            UiText.Get("ui.expedition.objective.food"));
-        ConfigureObjectiveButton(
-            _woodObjectiveButton,
-            snapshot,
-            ResourceOpportunityKind.FallenWoodSearch,
-            UiText.Get("ui.expedition.objective.wood"));
-
-        // The spirit trail button starts hidden — the trail is not
-        // readable until the dawn has carried the spirit away. Once
-        // SpiritDeparted lands in the log, the button surfaces and
-        // behaves like any other resource objective.
-        bool spiritTrailVisible = snapshot.SpiritTrailUnlocked;
-        _spiritTrailObjectiveButton.Visible = spiritTrailVisible;
-        if (spiritTrailVisible)
-        {
-            ConfigureObjectiveButton(
-                _spiritTrailObjectiveButton,
-                snapshot,
-                ResourceOpportunityKind.SpiritTrailSearch,
-                UiText.Get("ui.expedition.objective.spirit"));
+            // Nothing to configure, and the panel says so instead of showing a stepper
+            // that cannot move.
+            ClearErrandButtons();
+            _objectiveHeader.Text = UiText.Get("ui.expedition.objective_story");
+            _objectiveSummary.Text = UiText.Get("ui.expedition.spirit_trail_summary");
+            // Nothing here: the summary above already says the trail carries none, and
+            // two lines saying it is one line too many.
+            _supplyLine.Text = string.Empty;
+            return;
         }
 
-        ExpeditionPlanningSnapshot.OpportunityItem? selected = snapshot.Opportunities
-            .FirstOrDefault(item => item.Id == _selectedOpportunityId);
+        _objectiveHeader.Text = UiText.Get("ui.expedition.objective_label");
+        ExpeditionPlanningSnapshot.ErrandOption? selected = SelectedErrand(snapshot);
+        if (selected is null || !selected.CanDispatch)
+        {
+            selected = snapshot.Errands.FirstOrDefault(item => item.CanDispatch)
+                ?? snapshot.Errands.FirstOrDefault();
+            _selectedResource = selected?.Resource;
+        }
+        RebuildErrandButtons(snapshot);
+
+        int ceiling = selected?.MaxAmount ?? 0;
+        _requestedAmount = ceiling >= 1 ? Mathf.Clamp(_requestedAmount, 1, ceiling) : 0;
+        _amountValue.Text = _requestedAmount >= 1 ? $"{_requestedAmount}" : "-";
+        _amountMinusButton.Disabled = _requestedAmount <= 1;
+        _amountPlusButton.Disabled = _requestedAmount >= ceiling;
+        _amountPlusButton.TooltipText = _requestedAmount >= ceiling && ceiling >= 1
+            ? UiText.Get("ui.expedition.amount_at_ceiling")
+            : string.Empty;
+
         if (selected is null)
         {
             _objectiveSummary.Text = UiText.Get("ui.expedition.opportunity_unavailable");
+            _supplyLine.Text = string.Empty;
             return;
         }
         if (!selected.AccessUnlocked)
         {
-            _objectiveSummary.Text = UiText.Get(
-                selected.Kind == ResourceOpportunityKind.SpiritTrailSearch
-                    ? "ui.expedition.spirit_trail_locked"
-                    : "ui.expedition.resource_unlock_hint");
+            _objectiveSummary.Text = UiText.Get("ui.expedition.resource_unlock_hint");
+            _supplyLine.Text = string.Empty;
             return;
         }
-        // What the player can actually know before they commit: the amount the party is
-        // sent for, what the trip costs the store, and how much of it can come home.
-        //
-        // It used to read "cuesta X; retorna min/partial/max; capacidad Y", plus a
-        // declared duration. Two of those stopped being true: `DEC-0026` deleted the
-        // per-outcome return scale — what comes home is what was picked up — and there is
-        // no duration to promise before departure, because the party arrives when it
-        // finishes walking. Saying nothing about the time is more honest than a number
-        // that means nothing; the estimate exists once they are on the road, and the
-        // panel shows it there.
-        int objectiveAmount = selected.CarryCapacity > 0
-            ? System.Math.Min(selected.MaximumReturn, selected.CarryCapacity)
-            : selected.MaximumReturn;
-        _objectiveSummary.Text = selected.State == ResourceOpportunityState.Depleted
-            ? UiText.Get("ui.expedition.opportunity_depleted")
-            : selected.Reward.Kind == ExpeditionRewardKind.Discovery
-                ? UiText.Get("ui.expedition.spirit_trail_summary")
-                : UiText.Format(
-                    "ui.expedition.objective_summary",
-                    objectiveAmount,
-                    ResourceTypeLocalizer.Label(selected.RewardResource!.Value),
-                    selected.SupplyAmount,
-                    ResourceTypeLocalizer.Label(selected.SupplyResource!.Value),
-                    selected.CarryCapacity);
+        if (selected.AllSourcesExhausted)
+        {
+            _objectiveSummary.Text = UiText.Get("ui.expedition.opportunity_depleted");
+            _supplyLine.Text = string.Empty;
+            return;
+        }
+        // No duration and no cost clause. The party arrives when it finishes walking, and
+        // setting out costs the store nothing: it shoulders what food there is and brings
+        // home what it did not eat. A source out in the country says so, because that is
+        // the decision -- the road up to it holds nothing for this errand, and everything
+        // past the near country is more dangerous and more worth walking.
+        _objectiveSummary.Text = selected.DistanceMetres > 0
+            ? UiText.Format(
+                "ui.expedition.objective_summary_distant",
+                _requestedAmount,
+                ResourceTypeLocalizer.Label(selected.Resource),
+                selected.MaxAmount,
+                selected.DistanceMetres)
+            : UiText.Format(
+                "ui.expedition.objective_summary",
+                _requestedAmount,
+                ResourceTypeLocalizer.Label(selected.Resource),
+                selected.MaxAmount);
+        _supplyLine.Text = UiText.Format(
+            "ui.expedition.supply_shouldered",
+            ExpeditionSupplyRules.RationsToCarry(
+                System.Math.Max(1, _selectedMemberIds.Count)));
     }
 
-    private void ConfigureObjectiveButton(
-        Button button,
-        ExpeditionPlanningSnapshot snapshot,
-        ResourceOpportunityKind kind,
-        string label)
+    private void ClearErrandButtons()
     {
-        // The available one, not merely the first. A city can now hold several sources
-        // of the same kind — exploration reveals them — and taking whichever came
-        // first left the button showing a depleted source while a fresh one sat behind
-        // it, which reads as "there is nothing left" when there is.
-        ExpeditionPlanningSnapshot.OpportunityItem? item = snapshot.Opportunities
-            .FirstOrDefault(candidate => candidate.Kind == kind && candidate.CanDispatch)
-            ?? snapshot.Opportunities.FirstOrDefault(candidate => candidate.Kind == kind);
-        bool selected = item is not null && item.Id == _selectedOpportunityId;
-        button.Text = $"[{(selected ? "X" : " ")}] {label}";
-        button.ThemeTypeVariation = selected ? "HudButtonSelected" : "HudButton";
-        button.ButtonPressed = selected;
-        button.Disabled = item is not { CanDispatch: true };
-        button.TooltipText = item is { AccessUnlocked: false }
-            ? UiText.Get(kind == ResourceOpportunityKind.SpiritTrailSearch
-                ? "ui.expedition.spirit_trail_locked"
-                : "ui.expedition.resource_unlock_hint")
-            : item?.State == ResourceOpportunityState.Depleted
-                ? UiText.Get("ui.expedition.opportunity_depleted")
-                : item is { CanDispatch: false }
-                    ? UiText.Get("ui.expedition.return_capacity_missing")
-                    : string.Empty;
+        foreach (Button button in _errandButtons.Values) button.QueueFree();
+        _errandButtons.Clear();
+    }
+
+    /// <summary>
+    /// One button per errand the city knows of, built from the snapshot rather than
+    /// placed in the scene: what the city knows grows by walking, so a source found on
+    /// the road has to become askable without a designer adding a button for it.
+    /// </summary>
+    private void RebuildErrandButtons(ExpeditionPlanningSnapshot snapshot)
+    {
+        var present = new HashSet<ResourceType>();
+        foreach (ExpeditionPlanningSnapshot.ErrandOption errand in snapshot.Errands)
+        {
+            present.Add(errand.Resource);
+            if (!_errandButtons.TryGetValue(errand.Resource, out Button? button))
+            {
+                button = new Button
+                {
+                    ToggleMode = true,
+                    CustomMinimumSize = new Vector2(0, 36),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                };
+                ResourceType chosen = errand.Resource;
+                button.Pressed += () => SelectErrand(chosen);
+                _objectiveButtons.AddChild(button);
+                _errandButtons[errand.Resource] = button;
+            }
+            bool selected = errand.Resource == _selectedResource;
+            button.Text =
+                $"[{(selected ? "X" : " ")}] {ResourceTypeLocalizer.Label(errand.Resource)}";
+            button.ThemeTypeVariation = selected ? "HudButtonSelected" : "HudButton";
+            button.ButtonPressed = selected;
+            button.Disabled = !errand.CanDispatch;
+            button.TooltipText = !errand.AccessUnlocked
+                ? UiText.Get("ui.expedition.resource_unlock_hint")
+                : errand.AllSourcesExhausted
+                    ? UiText.Get("ui.expedition.opportunity_depleted")
+                    : errand.MaxAmount < 1
+                        ? UiText.Get("ui.expedition.return_capacity_missing")
+                        : string.Empty;
+        }
+        foreach (ResourceType stale in _errandButtons.Keys
+            .Where(key => !present.Contains(key))
+            .ToList())
+        {
+            _errandButtons[stale].QueueFree();
+            _errandButtons.Remove(stale);
+        }
     }
 
     private ExpeditionRetreatPosture SelectedRetreatPosture() => _selectedRetreatPosture;
@@ -754,6 +861,21 @@ public partial class ExpeditionPanel : Control
     /// <summary>How many slots the vanguard surface shows. The canon's ceiling, not today's.</summary>
     private const int VanguardSlots = 4;
 
+    /// <summary>
+    /// One row per citizen the city could send. Nobody is filtered out for who they are:
+    /// DEC-0038 settles that fitness for the road is derived from capabilities, statistics,
+    /// equipment and current condition, and never granted by hand.
+    /// </summary>
+    /// <remarks>
+    /// This loop used to open with <c>if (!member.IsHero)</c> and hand a non-hero an
+    /// "incorporate as hero" button instead of a row. <c>CityWorld</c> had already stopped
+    /// asking for the role at dispatch — membership is availability, not identity — so the
+    /// privilege survived in the one surface where the player actually dispatches, and this
+    /// panel's own hint still told them to pick "incorporated heroes". Until the aptitude
+    /// evaluation exists, the standard applied here is the lowest one: whoever is available
+    /// is a candidate, and why someone is not is said by
+    /// <see cref="DescribeExpeditionEligibility"/>.
+    /// </remarks>
     private void PopulateTeamList(ExpeditionPanelState panelState)
     {
         foreach (Node child in _teamList.GetChildren())
@@ -766,19 +888,6 @@ public partial class ExpeditionPanel : Control
         foreach (ExpeditionPanelState.ExpeditionMemberItem member in panelState.Members)
         {
             if (_showRecoveryFixture && !member.IsWounded) continue;
-
-            if (!member.IsHero)
-            {
-                Button incorporateButton = StandardButtons.TextAction(
-                    UiText.Format("ui.expedition.incorporate_hero_action", member.Name),
-                    UiText.Get("ui.expedition.incorporate_hero_hint"));
-                incorporateButton.Alignment = HorizontalAlignment.Left;
-                incorporateButton.CustomMinimumSize = new Vector2(0, 40);
-                CitizenId citizenId = member.Id;
-                incorporateButton.Pressed += () => OnIncorporateHeroPressed(citizenId);
-                _teamList.AddChild(incorporateButton);
-                continue;
-            }
 
             if (member.IsWounded && member.WoundSeverity is { } severity)
             {
@@ -840,17 +949,6 @@ public partial class ExpeditionPanel : Control
             };
             _teamList.AddChild(none);
         }
-    }
-
-    private void OnIncorporateHeroPressed(CitizenId citizenId)
-    {
-        HeroIncorporationResult result = _controller.TryIncorporateHero(citizenId);
-        if (!result.IsSuccess)
-        {
-            Notifier.ShowError(
-                UiText.Format("ui.expedition.incorporation_failed", result.Outcome));
-        }
-        Refresh();
     }
 
     private void OnBeginTreatmentPressed(CitizenId citizenId)

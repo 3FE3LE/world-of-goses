@@ -359,7 +359,25 @@ public sealed class HudCompositionTests
         float height = float.Parse(
             sizeMatch.Groups[2].Value, CultureInfo.InvariantCulture);
         Assert.InRange(width, 480f, 560f);
-        Assert.InRange(height, 56f, 72f);
+        // The dock no longer authors its own height, and that is the point: it
+        // used to be pinned to 56–72 here and fixed at 60 by its own anchor
+        // offsets, so the panel was as tall as a full-screen menu button rather
+        // than as tall as its content. Height is now the HudDock stylebox plus
+        // the HUD's control cell, measured at 42 in a capture. A number back in
+        // the scene would be that borrowed metric returning by another door.
+        Assert.Equal(0f, height);
+        Assert.Contains(dock, line => line.Trim() == "offset_top = -16.0");
+        Assert.Contains(
+            "Tokens.HudControlHeight",
+            source,
+            StringComparison.Ordinal);
+        // Against executable source: the comment above deliberately names the
+        // metric that was removed and why, the same way the speed-button guard
+        // reads past its own remarks.
+        Assert.DoesNotContain(
+            "Tokens.ControlHeight",
+            StripComments(source),
+            StringComparison.Ordinal);
         Assert.Contains(dock, line => line.Trim() == "theme_type_variation = &\"HudDock\"");
         // Per-button width lives as a named constant on the script so a future
         // re-tune does not silently split this assertion from the visual value.
@@ -956,22 +974,32 @@ public sealed class HudCompositionTests
         string source = File.ReadAllText(Path.Combine(root, "game", "scripts", "SpeedButton.cs"));
         string panel = File.ReadAllText(Path.Combine(root, "game", "scripts", "CityStatusPanel.cs"));
 
-        // Same interactive cell as Camera and Menu, from the same token.
+        // Same interactive cell as Camera and Menu, from the same token — and
+        // the token is the HUD's, not the full-screen menu's. The cluster is
+        // read while playing: Tokens.ControlHeight (40) is what a modal's button
+        // gets, and borrowing it here made the whole status bar 55 px tall to
+        // hold 24 px of content.
         Assert.Contains(
-            "CustomMinimumSize = new Vector2(Tokens.ControlHeight, Tokens.ControlHeight)",
+            "CustomMinimumSize = new Vector2(Tokens.HudControlHeight, Tokens.HudControlHeight)",
             source,
             StringComparison.Ordinal);
-        // Camera and Menu declare the same cell in the scene. The literal
-        // there is anchored to the token here, so the three cannot drift
-        // apart without this failing.
+        // Camera and Menu declare the cell in the scene. Read the literal out of
+        // each node and compare it to the token rather than to a number, so the
+        // three cannot drift apart and re-tuning the cell needs no edit here —
+        // which is what GitHub #16 was actually about.
+        foreach (string button in new[] { "CameraButton", "MenuButton" })
+        {
+            string? cell = NodeBlock(button)
+                .FirstOrDefault(line => line.Trim().StartsWith("custom_minimum_size = Vector2("));
+            Assert.NotNull(cell);
+            Match match = SizeLiteral.Match(cell!);
+            Assert.True(match.Success, $"{button} cell did not match expected format: {cell}");
+            float side = float.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            float other = float.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            Assert.Equal(side, other);
+            Assert.Equal((float)WorldofGoses.Ui.Tokens.HudControlHeight, side);
+        }
         _ = panel;
-        Assert.Equal(40, WorldofGoses.Ui.Tokens.ControlHeight);
-        Assert.Equal(
-            2,
-            Regex.Matches(
-                string.Join('\n', ReadScene()),
-                @"custom_minimum_size = Vector2\(40, 40\)")
-                .Count);
 
         // Native Button icon rendering, exactly like its two siblings, so
         // centring is the renderer's job rather than a margin calculation.

@@ -170,6 +170,56 @@ experiencia previa en hasta tres competencias, nunca por encima de un nivel
 modesto: aceptar a uno es una decisión —un cantero y un recolector valen cosas
 distintas el mismo día— y no añadir otro trabajador en blanco idéntico.
 
+## Cuándo llega alguien, y por qué
+
+La población se gana en **cuatro capas**, y a propósito no es un solo sistema
+probabilístico (`DEC-0036`):
+
+| Etapa | Cómo | Naturaleza |
+| --- | --- | --- |
+| Primera expedición | El hito de la apertura: la ruta autoral (`DEC-0022`) | Determinista |
+| Primer Citizen | Evento dirigido dentro de una salida ordinaria, cumplidos sus requisitos | Determinista |
+| Citizens siguientes | Encontrados en el camino, en salidas por lo demás orgánicas | Probabilístico |
+| Llegada espontánea a la ciudad | Nadie fue a buscar a nadie: alguien vino | Excepcionalmente improbable |
+
+La primera expedición ocurre **antes** de que pueda llegar cualquier migrante. Un
+**evento dirigido** es un hito colocado dentro de un viaje que por lo demás se tira:
+no contradice el camino procedural, es la historia doblando donde el camino ya la
+llevó. El primer Citizen es uno de esos. A partir de ahí, encontrar a alguien es algo
+que el camino puede tener, y el jugador **puede no aceptarlo**: quedarse no se le debe
+a nadie.
+
+Nadie llega por el alojamiento. El fundador no construye una casa, construye **una
+fogata, que es una señal** ([`onboarding-and-founder.md`](onboarding-and-founder.md)),
+y el arco pone *recibir a otra persona* antes de formar un asentamiento. Lo que atrae
+es que la anomalía se vio desde todo el continente; lo que retiene escala con la
+ciudad, porque comida, refugio y otras personas en la misma situación le ganan a
+seguir solo por territorio hostil.
+
+**Y no se tira por tick.** Una probabilidad que parece inofensiva se convierte en una
+máquina de eventos en una partida que se deja corriendo — y esta se deja corriendo.
+Además rompería dos cosas del motor: el salto por lotes
+(`CityWorld.TryAdvanceQuiescentTicks`) dejaría de poder saltar nada, y una tirada por
+tick no puede sembrarse de estado persistido. La pregunta se hace en una **frontera**
+que el lote ya respeta —el amanecer— y la probabilidad sube con el desarrollo de la
+ciudad, no con el tiempo encendido.
+
+Ir **a buscar** gente sigue necesitando Casa Consistorial: no se manda por alguien sin
+tener dónde recibirlo. **Encontrarla** en un camino andado por piedra o ramas no es una
+búsqueda y no tiene esa puerta, y por eso el primer Citizen puede llegar mucho antes.
+
+La segunda capa **ya existe**. `PopulationArrivalRules` decide cuándo, y además de las
+salidas pide dos cosas: que la hoguera esté encendida —nadie camina hacia una carpa, camina
+hacia una señal— y que **haya dónde quedarse**, porque un vecino que llega y no se puede
+acoger es un callejón sin salida en vez de una decisión. La puerta que usa no necesita
+consistorial (`CityWorld.TryHostProspectMetOnTheRoad`). Medido: el encuentro cae en la
+cuarta salida, el día 2, y la crónica dice quién y desde cuántos metros vio el fuego.
+
+Y se puede decir **no**. `TryDeclinePendingProspect` faltaba entero: el panel sabía aceptar
+y nada más, así que una persona que nadie quería se quedaba esperando para siempre — y como
+un prospecto pendiente bloquea al siguiente, ignorar a uno congelaba la población de la
+ciudad para el resto de la partida.
+
 Lo que **no** hay todavía: convenciones de nombres por linaje. Los ocho
 documentos de linaje definen gramática visual y sonora pero ninguno dice cómo
 suena un nombre Kovari frente a uno Theryn, así que el repertorio es común a
@@ -208,6 +258,54 @@ El dominio tiene coordenadas pero **no ruteo** — `StreetRoutePlanner` es
 presentación —, así que esto mide distancia cardinal de rejilla. El rodeo
 alrededor de un obstáculo lo absorbe la presentación dentro de la ventana que
 recibe. Ver [#58](https://github.com/3FE3LE/world-of-goses/issues/58).
+
+## Elegir quién, y después qué
+
+Una acción de ciudad se da en dos tiempos: **primero las personas, después la
+acción**. El patrón ya existía dentro del panel de expedición —los cuatro huecos
+de vanguardia— y no existía en la ciudad; ahora es el mismo en los dos sitios.
+
+**Hay una sola idea de «quién está elegido»**, y vive en el controlador, no en el
+panel ni en el mapa. Antes había dos y discrepaban: el panel escribía una y la
+orden leía la otra, así que elegir a alguien en la lista y señalar un árbol no
+hacía lo que parecía. La elección es una lista ordenada; el **primero** es la
+persona a la que sigue la cámara, la que abre su perfil y la que ejecuta una
+acción que solo puede hacer una persona (sembrar, cosechar).
+
+Se elige desde dos superficies, y cada una cubre el punto ciego de la otra:
+
+| Superficie | A quién alcanza |
+| --- | --- |
+| El mapa | A quien esté dibujado: quien camina, quien trabaja, quien ronda |
+| El panel de gente | A cualquiera, incluida la que está dentro de un edificio |
+
+Las dos hacen falta porque **una persona en casa no se dibuja**: dejarla en el
+ancla de la entrada la hacía reaparecer en la puerta en cuanto se cerraba el
+detalle del edificio, mientras el propio detalle seguía mostrándola dentro. Esa
+regla se queda, y por eso el panel es la superficie completa. El fundador ya no
+es la excepción: caminaba desde el campamento porque solo él resolvía dónde
+empieza una ciudad sin edificios, y ese origen ahora lo comparten todos.
+
+**Clic elige a una persona; clic con Shift añade o quita.** Quitar la última se
+rechaza a propósito: la elección vacía significa «nadie fue elegido», y eso manda
+al fundador —la conveniencia a la que una ciudad de una persona tiene derecho
+(`DEC-0037`), nunca un privilegio—, que no es lo que pide quien deselecciona.
+Un clic en el suelo vacío deshace la selección visual, no la elección: la
+persistencia es lo que permite elegir en el panel y señalar después en el mapa.
+
+**Quién puede ejecutar la acción no lo decide la elección, lo decide cada
+persona.** La orden sale una vez por elegido y cada respuesta es suya: una
+camina, otra se niega porque le falta un hacha, otra porque ya está comprometida.
+No existe la estamina del grupo ni la herramienta del grupo. Con una sola persona
+elegida el rechazo es el motivo a secas; con varias, cada rechazo lleva su
+nombre, porque «necesita un hacha» no dice nada cuando se mandó a tres y a una
+sola le falta.
+
+Quien **se va de la ciudad** sigue elegido —volver no exige volver a elegirla—,
+pero una orden que la alcance mientras está fuera se rechaza en su nombre, con el
+motivo que da el dominio. Lo que dejó a medias no lo recoge nadie todavía, y una
+recolección en curso ni siquiera se detiene: es
+[#92](https://github.com/3FE3LE/world-of-goses/issues/92).
 
 ## Cámara-sigue
 

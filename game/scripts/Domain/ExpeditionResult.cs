@@ -26,12 +26,36 @@ public sealed record ExpeditionResult(
     int Collected,
     int? Delivered,
     ResourceType? Resource,
-    double RationsConsumed,
+    int RationsConsumed,
     int ElapsedTicks,
     ExpeditionEncounterOutcome? EncounterOutcome,
     IReadOnlyList<ExpeditionMemberResult> Members,
-    IReadOnlyList<CombatLogEntry> CombatLog)
+    IReadOnlyList<CombatLogEntry> CombatLog,
+    int EstimatedTicks = 0,
+    IReadOnlyList<ExpeditionTimeEvent>? TimeEvents = null)
 {
+    /// <summary>
+    /// What the journey was projected to take when it was dispatched, against what it
+    /// took. The pair is the only honest way to say a sortie ran long: an estimate that
+    /// moved is not a promise that was broken, and a summary that showed the elapsed
+    /// time alone could not tell a hard road from a long one.
+    /// </summary>
+    public int EstimateDeltaTicks => ElapsedTicks - EstimatedTicks;
+
+    /// <summary>
+    /// Everything that moved the return, in the order it happened. Empty for a journey
+    /// nothing interrupted, which is a fact rather than a gap.
+    /// </summary>
+    public IReadOnlyList<ExpeditionTimeEvent> Road =>
+        TimeEvents ?? System.Array.Empty<ExpeditionTimeEvent>();
+
+    /// <summary>
+    /// Ground covered: out to the deepest point and back again. Exact rather than an
+    /// estimate — a party walks one line out and the same line home, and the turn
+    /// happens where it stands (DEC-0025), so there is no third leg to guess at.
+    /// </summary>
+    public double WalkedPx => DepthReachedPx * 2;
+
     /// <summary>Reads a finished expedition, and its session when it had one.</summary>
     /// <remarks>
     /// Depth is the turnaround position when the party has one — that is the
@@ -52,9 +76,11 @@ public sealed record ExpeditionResult(
             expedition.CollectedAmount,
             expedition.ReturnedAmount,
             expedition.RewardResource,
-            expedition.SuppliesConsumed,
+            expedition.RationsEaten,
             elapsedTicks,
             expedition.EncounterOutcome,
             members,
-            session?.Log ?? System.Array.Empty<CombatLogEntry>());
+            session?.Log ?? System.Array.Empty<CombatLogEntry>(),
+            expedition.DispatchEstimateTick - expedition.StartTick,
+            expedition.TimeEvents);
 }
