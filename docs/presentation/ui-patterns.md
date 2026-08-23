@@ -649,6 +649,41 @@ language, especially at body sizes. Run `tools/Test-PixelFontImports.ps1` and
 review `TypographySpecimen.tscn` at 1280×720 and 1920×1080 after changing a
 font, font size, stretch setting, or theme variation.
 
+
+### 5.3 The option line
+
+A surface that offers choices states each one on its own line: **the action, and
+beside it what it costs — or, when it cannot be taken, why.** `BuildOptionRow`
+is that line, and `ConstructionPanel` is the first surface built on it.
+
+What it replaced is the deficiency worth naming, because it is easy to build
+again. The construction panel stated every price in one centred paragraph
+(`ui.construction.requirements_four`), laid its actions out in a footer
+underneath, and kept the reason an action was disabled in a **tooltip**. One
+option's information therefore lived in three places, and choosing meant reading
+a paragraph, matching a button to a line of it, and hovering to find out why the
+button was grey.
+
+Three rules carry to any surface with that shape:
+
+1. **The price goes beside the action, not in a block above it.** A list of
+   prices and a grid of buttons are two lists the player has to join by hand.
+2. **The blocker occupies the price's place, not a tooltip.** A reason only a
+   hover reveals is a reason most players never read. Moving those strings out of
+   tooltips also found two of them missing from a catalogue entirely — the
+   localisation validator cannot see a `UiText.Get` inside a ternary, so they had
+   been rendering as their own English source in both languages.
+3. **Shorten the content before shrinking the frame.** Measured: the options
+   fitted in 620 px of width instead of 720 only after the cost copy went from
+   `Deposit: 2 wood now · Total: 6 wood · Available: 5` to `2/5 wood now · 6 in
+   total`, which also took every row from two lines to one. Shrinking the frame
+   first made the body scroll and hid an option — and an option the player cannot
+   see is an option they do not know exists.
+
+Where the same shape still exists and this line has not been applied: the
+founding-module state of the same panel, which still describes one module at a
+time through `Requirements`; and the citizens roster, whose rows carry a name and
+an action but state their condition in a separate label.
 ## 6. Save / load integration
 
 ### Player-facing time

@@ -15,11 +15,21 @@ namespace WorldofGoses;
 /// </summary>
 public partial class ConstructionPanel : PanelContainer
 {
-    private static readonly Vector2 PreferredMinimumSize = new(720, 420);
+    /// <summary>
+    /// Sized to what the panel actually holds, not to a round number. It was
+    /// 720x420 — 56% of the width and 58% of the height of a 1280x720 logical
+    /// viewport — because its options were a centred paragraph plus a footer grid
+    /// of buttons. With one line per option the content is shorter and narrower,
+    /// and a minimum that outgrows its content is just reserved emptiness.
+    /// </summary>
+    private static readonly Vector2 PreferredMinimumSize = new(620, 420);
     private const float ViewportMargin = 48f;
 
     private static readonly PackedScene AssignmentRowScene =
         GD.Load<PackedScene>("res://scenes/Components/AssignmentRow.tscn");
+
+    private static readonly PackedScene BuildOptionRowScene =
+        GD.Load<PackedScene>("res://scenes/Components/BuildOptionRow.tscn");
 
     [Signal] public delegate void AuthorizeRequestedEventHandler(int constructionKind);
     [Signal] public delegate void PlacementRequestedEventHandler(int constructionKind);
@@ -62,6 +72,7 @@ public partial class ConstructionPanel : PanelContainer
     private ProgressBar _progress = null!;
     private Label _contributors = null!;
     private Label _requirementsLabel = null!;
+    private VBoxContainer _options = null!;
     private ResourceInventoryPanel _foundingResourcesPanel = null!;
     private VBoxContainer _assignList = null!;
     private VBoxContainer _availableList = null!;
@@ -223,6 +234,7 @@ public partial class ConstructionPanel : PanelContainer
         _statusLabel = GetNode<Label>("Margin/Shell/BodyScroll/BodyContent/Status");
         _contributors = GetNode<Label>("Margin/Shell/BodyScroll/BodyContent/Contributors");
         _requirementsLabel = GetNode<Label>("Margin/Shell/BodyScroll/BodyContent/Requirements");
+        _options = GetNode<VBoxContainer>("Margin/Shell/BodyScroll/BodyContent/Options");
 
         // Collapsed by default: expanded, this list filled the short scroll
         // body and pushed the phase, the status and the module costs out of
@@ -326,11 +338,14 @@ public partial class ConstructionPanel : PanelContainer
         footer.AddChild(_pauseButton);
         footer.AddChild(_resumeButton);
         footer.AddChild(_cancelButton);
-        footer.AddChild(_authorizeButton);
-        footer.AddChild(_cultivationButton);
-        footer.AddChild(_farmButton);
-        footer.AddChild(_quarryButton);
-        footer.AddChild(_townHallButton);
+        // The buildable options leave the footer: each one now lives on its own
+        // line beside its price. The footer keeps what acts on a project that
+        // already exists — pause, resume, cancel — and the navigation buttons.
+        AddOptionRow(ConstructionKind.FoundingSite, _authorizeButton);
+        AddOptionRow(ConstructionKind.CultivationSite, _cultivationButton);
+        AddOptionRow(ConstructionKind.Farm, _farmButton);
+        AddOptionRow(ConstructionKind.Quarry, _quarryButton);
+        AddOptionRow(ConstructionKind.TownHall, _townHallButton);
         footer.AddChild(_bedrollButton);
         footer.AddChild(_cacheButton);
         footer.AddChild(_canopyButton);
@@ -365,6 +380,39 @@ public partial class ConstructionPanel : PanelContainer
 
     private void OnHeaderCloseRequested() => EmitSignal(SignalName.CloseRequested);
 
+
+    /// <summary>
+    /// One buildable option, composed as a single line: the action, and next to it
+    /// the price — or the reason the action is unavailable, in the same place the
+    /// price would be.
+    /// </summary>
+    /// <remarks>
+    /// What this replaces is the deficiency, not a style preference. The panel used
+    /// to state every option's cost in one centred paragraph
+    /// (<c>ui.construction.requirements_four</c>), put the actions in a footer
+    /// underneath, and keep the reason an option was disabled in a tooltip. One
+    /// option's information therefore lived in three places, and the player had to
+    /// read a paragraph, find the matching button below it, and hover to learn why
+    /// it was greyed out. A line per option costs less height than the paragraph it
+    /// replaces and answers all three questions where the eye already is.
+    /// </remarks>
+    private readonly System.Collections.Generic.Dictionary<ConstructionKind, BuildOptionRow> _optionRows = new();
+
+    private void AddOptionRow(ConstructionKind kind, IconButton button)
+    {
+        BuildOptionRow row = BuildOptionRowScene.Instantiate<BuildOptionRow>();
+        _options.AddChild(row);
+        row.Adopt(button);
+        _optionRows[kind] = row;
+    }
+
+    /// <summary>Shows one option's line, with the price or the blocker beside it.</summary>
+    private void SetOptionRow(ConstructionKind kind, bool visible, string detail)
+    {
+        if (!_optionRows.TryGetValue(kind, out BuildOptionRow? row)) return;
+        row.Visible = visible;
+        row.SetDetail(detail);
+    }
     private static IconButton NewFooterButton(string iconPath, string label, string variation) =>
         StandardButtons.IconAction(iconPath, label, variation);
 
@@ -478,7 +526,11 @@ public partial class ConstructionPanel : PanelContainer
         _progress.Visible = false;
         _statusLabel.Visible = false;
         _contributors.Visible = false;
-        _requirementsLabel.Visible = true;
+        // The paragraph is gone from this state: every price now sits on its own
+        // option line. The label stays for the founding-module state below, which
+        // still describes one module at a time rather than a list.
+        _requirementsLabel.Visible = false;
+        _options.Visible = true;
         _assignList.Visible = false;
         _availableList.Visible = false;
         _unavailableList.Visible = false;
@@ -489,16 +541,9 @@ public partial class ConstructionPanel : PanelContainer
         var cultivation = snapshot.OptionFor(ConstructionKind.CultivationSite);
         var quarry = snapshot.OptionFor(ConstructionKind.Quarry);
         var townHall = snapshot.OptionFor(ConstructionKind.TownHall);
-        _requirementsLabel.Text = hasHome
-            ? UiText.Format(
-                "ui.construction.requirements_four",
-                DescribeMaterials(cultivation),
-                DescribeMaterials(farm),
-                DescribeMaterials(quarry),
-                DescribeMaterials(townHall))
-            : UiText.Format("ui.construction.campfire_requirements", DescribeMaterials(shelter));
         _authorizeButton.Visible = !hasHome;
         bool authorizeEnabled = canAuthorise && shelter.CanPayDeposit;
+        SetOptionRow(ConstructionKind.FoundingSite, !hasHome, DescribeMaterials(shelter));
         _authorizeButton.Disabled = !authorizeEnabled;
         _authorizeButton.TooltipText = UiText.Get(authorizeEnabled
             ? "Establish the Founding Site and begin its Campfire."
@@ -517,6 +562,16 @@ public partial class ConstructionPanel : PanelContainer
                 : cultivationEnabled
                     ? "Prepare one plot with 1 Branch and 1 Small Stone."
                     : "Gather 1 Branch and 1 Small Stone to prepare the plot.");
+        // The blocker goes where the price goes. A reason only a hover reveals is
+        // a reason most players never read.
+        SetOptionRow(
+            ConstructionKind.CultivationSite,
+            true,
+            !hasHome
+                ? UiText.Get("Build the Basic Shelter first to prepare a Cultivation Site.")
+                : cultivationExists
+                    ? UiText.Get("The first Cultivation Site is already prepared.")
+                    : DescribeMaterials(cultivation));
         // Farm and Quarry are now always visible so the player can see
         // the upcoming options. They are disabled until the Basic
         // Shelter exists; the tooltip explains the dependency.
@@ -528,6 +583,12 @@ public partial class ConstructionPanel : PanelContainer
             : farmEnabled
                 ? "Build a Farm."
                 : "Not enough materials to authorise a Farm.");
+        SetOptionRow(
+            ConstructionKind.Farm,
+            true,
+            hasHome
+                ? DescribeMaterials(farm)
+                : UiText.Get("Build the Basic Shelter first to unlock the Farm."));
         _quarryButton.Visible = true;
         bool quarryEnabled = canAuthorise && hasHome && quarry.CanPayDeposit;
         _quarryButton.Disabled = !quarryEnabled;
@@ -536,6 +597,12 @@ public partial class ConstructionPanel : PanelContainer
             : quarryEnabled
                 ? "Build a Quarry."
                 : "Not enough materials to authorise a Quarry.");
+        SetOptionRow(
+            ConstructionKind.Quarry,
+            true,
+            hasHome
+                ? DescribeMaterials(quarry)
+                : UiText.Get("Build the Basic Shelter first to unlock the Quarry."));
         _townHallButton.Visible = true;
         bool townHallExists = snapshot.HasTownHall;
         bool townHallEnabled = canAuthorise && hasHome && !townHallExists && townHall.CanPayDeposit;
@@ -547,6 +614,14 @@ public partial class ConstructionPanel : PanelContainer
                 : townHallEnabled
                     ? "Build a Town Hall to host one expedition prospect."
                     : "Not enough materials to authorise a Town Hall.");
+        SetOptionRow(
+            ConstructionKind.TownHall,
+            true,
+            !hasHome
+                ? UiText.Get("Build the Basic Shelter first to unlock the Town Hall.")
+                : townHallExists
+                    ? UiText.Get("The city already has a Town Hall.")
+                    : DescribeMaterials(townHall));
         DetectEnableTransition(authorizeEnabled, ref _wasAuthorizeEnabled, _authorizeButton);
         DetectEnableTransition(cultivationEnabled, ref _wasCultivationEnabled, _cultivationButton);
         DetectEnableTransition(farmEnabled, ref _wasFarmEnabled, _farmButton);
@@ -652,6 +727,7 @@ public partial class ConstructionPanel : PanelContainer
         string moduleChoices = choosingFoundingModule
             ? DescribeModuleChoices(snapshot)
             : string.Empty;
+        _options.Visible = false;
         _requirementsLabel.Visible = choosingFoundingModule
             ? moduleChoices.Length > 0
             : project.RemainingInputs.Count > 0;
@@ -824,6 +900,7 @@ public partial class ConstructionPanel : PanelContainer
         _statusLabel.Visible = false;
         _contributors.Visible = false;
         _requirementsLabel.Visible = false;
+        _options.Visible = false;
         _assignList.Visible = false;
         _availableList.Visible = false;
         _unavailableList.Visible = false;

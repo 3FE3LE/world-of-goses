@@ -692,7 +692,7 @@ msgid "ui.construction.contributors"
 msgstr "Contributors: {0}/{1}"
 
 msgid "ui.construction.material"
-msgstr "Deposit: {0} {1} now · Total: {2} {1} · Available: {3}"
+msgstr "{0}/{3} {1} now · {2} in total"
 
 msgid "ui.construction.choose_lot"
 msgstr "Choose a three-column frontage for {0}"
@@ -2102,6 +2102,12 @@ msgstr "Build a Farm."
 msgid "Not enough materials to authorise a Farm."
 msgstr "Not enough materials to authorise a Farm."
 
+msgid "The city already has a Town Hall."
+msgstr "The city already has a Town Hall."
+
+msgid "Build the Basic Shelter first to unlock the Town Hall."
+msgstr "Build the Basic Shelter first to unlock the Town Hall."
+
 msgid "Build the Basic Shelter first to unlock the Quarry."
 msgstr "Build the Basic Shelter first to unlock the Quarry."
 
@@ -2364,7 +2370,7 @@ msgid "ui.construction.campfire_requirements"
 msgstr "Campfire — {0}"
 
 msgid "ui.construction.material_full"
-msgstr "{0} {1} (available: {2})"
+msgstr "{0}/{2} {1}"
 
 msgid "Cultivation Site"
 msgstr "Cultivation Site"

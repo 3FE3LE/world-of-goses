@@ -196,6 +196,9 @@ msgstr ""
 msgid "Build the Basic Shelter first to unlock the Quarry."
 msgstr ""
 
+msgid "Build the Basic Shelter first to unlock the Town Hall."
+msgstr ""
+
 msgid "Build the Basic Shelter first."
 msgstr ""
 
@@ -1543,10 +1546,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1645,10 +1648,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
 msgid "Strength"
@@ -1679,6 +1682,9 @@ msgid "The Basic Shelter already exists."
 msgstr ""
 
 msgid "The Basic Shelter is ready. Open the building to assign it as resting site."
+msgstr ""
+
+msgid "The city already has a Town Hall."
 msgstr ""
 
 msgid "The city begins with one person"
@@ -3322,10 +3328,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
 msgid "Wood remains"

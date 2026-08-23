@@ -691,7 +691,7 @@ msgid "ui.construction.contributors"
 msgstr "Colaboradores: {0}/{1}"
 
 msgid "ui.construction.material"
-msgstr "Depósito: {0} {1} ahora · Total: {2} {1} · Disponible: {3}"
+msgstr "{0}/{3} {1} ahora · {2} en total"
 
 msgid "ui.construction.choose_lot"
 msgstr "Elige un frente de tres columnas para {0}"
@@ -2257,6 +2257,12 @@ msgstr "Construye una Granja."
 msgid "Not enough materials to authorise a Farm."
 msgstr "No hay suficientes materiales para autorizar una Granja."
 
+msgid "Build the Basic Shelter first to unlock the Town Hall."
+msgstr "Construye primero el Refugio básico para desbloquear el Ayuntamiento."
+
+msgid "The city already has a Town Hall."
+msgstr "La ciudad ya tiene Ayuntamiento."
+
 msgid "Build the Basic Shelter first to unlock the Quarry."
 msgstr "Construye primero el Refugio Básico para desbloquear la Cantera."
 
@@ -2519,7 +2525,7 @@ msgid "ui.construction.campfire_requirements"
 msgstr "Fogata — {0}"
 
 msgid "ui.construction.material_full"
-msgstr "{0} {1} (disponible: {2})"
+msgstr "{0}/{2} {1}"
 
 msgid "Cultivation Site"
 msgstr "Solar de cultivo"

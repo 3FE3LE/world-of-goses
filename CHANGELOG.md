@@ -16,6 +16,37 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una opción, una línea: su acción y su precio juntos
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Elegir qué construir era leer un párrafo, buscar el botón que le correspondía más abajo, y
+pasar el ratón por encima para averiguar por qué estaba en gris. La información de **una**
+opción vivía en tres sitios: el precio en un párrafo centrado, la acción en una rejilla de
+botones al pie, y el motivo del bloqueo en un tooltip.
+
+Ahora cada opción es **una línea**: el botón y, a su lado, lo que cuesta — o por qué no
+puedes. «El primer solar de cultivo ya está preparado.» se lee sin pasar el ratón.
+
+**Y el orden de las operaciones importó.** Primero intenté encoger el marco: el cuerpo pasó a
+hacer scroll y **escondió la última opción**, que es peor que dejar hueco, porque una opción
+que no ves es una opción que no sabes que existe. Lo que hacía falta era acortar el
+contenido, no el marco: el coste pasó de «Depósito: 2 madera ahora · Total: 6 madera ·
+Disponible: 5» a **«2/5 madera ahora · 6 en total»**, y con eso cada fila cabe en una línea y
+el panel bajó de **720 a 620 px de ancho** — del 56 % al 48 % de la pantalla — sin recortar
+nada.
+
+**Dos cadenas nunca habían estado en el catálogo.** Al sacar los motivos de los tooltips, el
+validador de localización vio por primera vez «Build the Basic Shelter first to unlock the
+Town Hall.» y «The city already has a Town Hall.»: no existían en ningún idioma, así que se
+mostraban como su propio texto fuente en inglés dentro del juego en español. El escáner no
+puede ver un `UiText.Get` dentro de un ternario — el mismo punto ciego de siempre — y
+moverlas a un sitio visible fue lo que las delató.
+
+El patrón queda escrito como `BuildOptionRow` y documentado en `ui-patterns.md` §5.3, con las
+tres reglas y con la lista de dónde sigue existiendo la misma forma sin aplicar: el estado de
+módulo fundacional de este mismo panel y el roster de ciudadanos.
+
 ## El dock deja de moverse al abrir un panel
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
