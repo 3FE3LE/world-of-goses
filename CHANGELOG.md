@@ -16,6 +16,22 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La misma línea para los módulos del sitio fundacional
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+El segundo estado del panel de construcción —elegir el siguiente módulo del sitio
+fundacional— repetía el mismo defecto y de forma más literal: el coste de cada módulo se
+construía **dos veces**, una como tooltip del botón y otra como párrafo de varias líneas para
+la etiqueta de requisitos. Ahora cada módulo es una línea con su acción y su coste completo
+al lado, con una sola computación, y el párrafo se retiró junto con el código que lo generaba.
+
+**Y la captura encontró un fallo que el patrón introdujo.** Los dos estados comparten el
+contenedor de filas, así que al entrar en el de módulos las filas del otro estado seguían
+visibles mostrando **sólo su texto de detalle**: cuatro precios huérfanos flotando encima de
+las opciones reales, sin botón al lado. Se ve en la captura anterior al arreglo. Cada estado
+oculta ahora lo que no es suyo, y la razón queda escrita donde vive el método.
+
 ## Una opción, una línea: su acción y su precio juntos
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas

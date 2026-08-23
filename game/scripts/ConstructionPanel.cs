@@ -346,9 +346,9 @@ public partial class ConstructionPanel : PanelContainer
         AddOptionRow(ConstructionKind.Farm, _farmButton);
         AddOptionRow(ConstructionKind.Quarry, _quarryButton);
         AddOptionRow(ConstructionKind.TownHall, _townHallButton);
-        footer.AddChild(_bedrollButton);
-        footer.AddChild(_cacheButton);
-        footer.AddChild(_canopyButton);
+        AddModuleRow(FoundingSiteModule.Bedroll, _bedrollButton);
+        AddModuleRow(FoundingSiteModule.Cache, _cacheButton);
+        AddModuleRow(FoundingSiteModule.Canopy, _canopyButton);
         footer.AddChild(_clearCargoButton);
         footer.AddChild(_viewBuildingButton);
 
@@ -397,6 +397,7 @@ public partial class ConstructionPanel : PanelContainer
     /// replaces and answers all three questions where the eye already is.
     /// </remarks>
     private readonly System.Collections.Generic.Dictionary<ConstructionKind, BuildOptionRow> _optionRows = new();
+    private readonly System.Collections.Generic.Dictionary<FoundingSiteModule, BuildOptionRow> _moduleRows = new();
 
     private void AddOptionRow(ConstructionKind kind, IconButton button)
     {
@@ -404,6 +405,26 @@ public partial class ConstructionPanel : PanelContainer
         _options.AddChild(row);
         row.Adopt(button);
         _optionRows[kind] = row;
+    }
+
+    private void AddModuleRow(FoundingSiteModule module, IconButton button)
+    {
+        BuildOptionRow row = BuildOptionRowScene.Instantiate<BuildOptionRow>();
+        _options.AddChild(row);
+        row.Adopt(button);
+        _moduleRows[module] = row;
+    }
+
+    /// <summary>
+    /// Hides every option line. The container is shared by two states — choosing
+    /// what to build and choosing the next founding module — and a row whose button
+    /// is hidden but whose row is not shows its detail text alone, stranded above
+    /// the state that does own the panel. Caught in a capture.
+    /// </summary>
+    private void HideOptionRows()
+    {
+        foreach (BuildOptionRow row in _optionRows.Values) row.Visible = false;
+        foreach (BuildOptionRow row in _moduleRows.Values) row.Visible = false;
     }
 
     /// <summary>Shows one option's line, with the price or the blocker beside it.</summary>
@@ -531,6 +552,7 @@ public partial class ConstructionPanel : PanelContainer
         // still describes one module at a time rather than a list.
         _requirementsLabel.Visible = false;
         _options.Visible = true;
+        HideOptionRows();
         _assignList.Visible = false;
         _availableList.Visible = false;
         _unavailableList.Visible = false;
@@ -720,22 +742,14 @@ public partial class ConstructionPanel : PanelContainer
         {
             _constructionPreview.Visible = false;
         }
-        // While choosing a module this label is the only place the player can
-        // read what each option costs without hovering a disabled button. A
-        // Founding Site has no RemainingInputs, so the slot was previously hidden
-        // in exactly the state where the cost matters most.
-        string moduleChoices = choosingFoundingModule
-            ? DescribeModuleChoices(snapshot)
+        // The module list is rows now, so the paragraph only carries what a project
+        // in progress still needs — one sentence about one project, not a list.
+        _options.Visible = choosingFoundingModule;
+        HideOptionRows();
+        _requirementsLabel.Visible = !choosingFoundingModule && project.RemainingInputs.Count > 0;
+        _requirementsLabel.Text = project.RemainingInputs.Count > 0
+            ? UiText.Format("ui.construction.still_needed", DescribeInputs(project.RemainingInputs))
             : string.Empty;
-        _options.Visible = false;
-        _requirementsLabel.Visible = choosingFoundingModule
-            ? moduleChoices.Length > 0
-            : project.RemainingInputs.Count > 0;
-        _requirementsLabel.Text = choosingFoundingModule
-            ? moduleChoices
-            : project.RemainingInputs.Count > 0
-                ? UiText.Format("ui.construction.still_needed", DescribeInputs(project.RemainingInputs))
-                : string.Empty;
         _assignList.Visible = true;
         _availableList.Visible = true;
         _unavailableList.Visible = true;
@@ -802,45 +816,39 @@ public partial class ConstructionPanel : PanelContainer
         _primaryFocus.GrabFocus();
     }
 
-    private static void ConfigureFoundingModuleButton(
+    /// <summary>
+    /// One module, one line: its action and the full cost beside it, or the reason
+    /// it cannot be authorised yet.
+    /// </summary>
+    /// <remarks>
+    /// The detail was already computed here and then spent on a tooltip, while the
+    /// same information was rebuilt a second time as a multi-line paragraph in
+    /// a multi-line paragraph for the Requirements label (removed with this change). One computation, one
+    /// place to read it.
+    /// </remarks>
+    private void ConfigureFoundingModuleButton(
         IconButton button,
         ConstructionSnapshot.FoundingModuleOptionItem? option,
         bool choosingModule)
     {
-        button.Visible = choosingModule && option is { Completed: false, PrerequisitesMet: true };
+        bool visible = choosingModule && option is { Completed: false, PrerequisitesMet: true };
+        button.Visible = visible;
         button.Disabled = option is null || !option.CanAuthorize;
-        button.TooltipText = option is null
+        string detail = option is null
             ? string.Empty
             : option.Completed
                 ? UiText.Get("Module already completed.")
                 : !option.PrerequisitesMet
                     ? UiText.Get("Complete the prerequisite modules first.")
                     : option.CanAuthorize
-                        ? UiText.Format(
-                            "ui.construction.module_cost",
-                            DescribeModuleMaterials(option.Materials))
-                        : UiText.Format(
-                            "ui.construction.module_missing",
-                            DescribeMissingModuleMaterials(option.Materials));
-    }
-
-    /// <summary>
-    /// One line per authorisable module with its cost, so the player can see why
-    /// a module button is disabled without hovering it.
-    /// </summary>
-    private static string DescribeModuleChoices(ConstructionSnapshot snapshot)
-    {
-        var lines = new List<string>();
-        foreach (ConstructionSnapshot.FoundingModuleOptionItem option in
-            snapshot.FoundingModuleOptions)
+                        ? DescribeModuleMaterials(option.Materials)
+                        : DescribeMissingModuleMaterials(option.Materials);
+        button.TooltipText = detail;
+        if (option is not null && _moduleRows.TryGetValue(option.Module, out BuildOptionRow? row))
         {
-            if (option.Completed || !option.PrerequisitesMet) continue;
-            lines.Add(UiText.Format(
-                "ui.construction.module_choice",
-                UiText.Get(FoundingSiteRules.DisplayNameFor(option.Module)),
-                DescribeModuleMaterials(option.Materials)));
+            row.Visible = visible;
+            row.SetDetail(detail);
         }
-        return string.Join("\n", lines);
     }
 
     /// <summary>
