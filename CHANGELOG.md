@@ -16,6 +16,32 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El dock deja de moverse al abrir un panel
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Abrir un panel movía el dock. El botón correspondiente cambiaba su icono por una ✕ y su
+etiqueta por «Cerrar», y como `PerButtonWidth` es un **mínimo** y «Cerrar» no cabe en él
+mientras «Obra» sí, el botón crecía, el dock se ensanchaba y los cinco botones se corrían un
+píxel. Ahora el estado se lee por el `StyleBox` —`HudButtonSelected`, que cambia el marco y
+no el tamaño— y el botón conserva su icono y su nombre.
+
+**Dos correcciones al diagnóstico, ambas medidas.** La primera: los iconos no eran la causa.
+Todos los Pixelarticons del juego son 24×24 sobre el mismo `viewBox`, así que la celda de
+icono ya era constante; lo que empujaba el layout era el texto. La segunda, y es la que
+importa: **el botón sí cierra el panel**. Un clic real de ratón sobre él con el panel abierto
+lo cerró y el botón volvió a su icono, capturado. Así que la ✕ no anunciaba una interacción
+inexistente — anunciaba una que existe, y lo único roto era el salto.
+
+Devolver la ✕ es, por tanto, una decisión de copy y no un arreglo: la interacción está ahí y
+el estado ya se ve. Si se devuelve, tiene que reservar el ancho de la etiqueta más larga que
+el botón pueda mostrar, o el salto vuelve con ella.
+
+Queda un salto medido y sin corregir, dicho aquí para que no se busque: al **entrar en modo
+colocación** el mismo botón pasa a «Cancelar», con el mismo efecto de ancho. No se tocó
+porque ahí «cancelar» es un modo y no un panel abierto, y porque el `ActionDock` ya ofrece su
+propio confirmar/cancelar — que es una duplicación que merece decidirse, no parchearse.
+
 ## El cromo permanente deja de usar tamaños de menú
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas

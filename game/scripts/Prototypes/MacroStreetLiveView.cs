@@ -973,6 +973,29 @@ public partial class MacroStreetLiveView : Node2D
             "Open the citizens roster");
     }
 
+    /// <summary>
+    /// Reflects whether this button's panel is the one open, without changing
+    /// what the button is.
+    /// </summary>
+    /// <remarks>
+    /// The icon and the label used to swap to a close glyph and "Close" while the
+    /// panel was open. Two things were wrong with that, and only one of them was
+    /// the one reported. The reported one: the label is what sets the button's
+    /// width — <c>PerButtonWidth</c> is a minimum and "Cerrar" does not fit in it
+    /// while "Obra" does — so the dock grew about two pixels and every button
+    /// shifted a pixel sideways the moment a panel opened. The icons were never
+    /// the cause: every Pixelarticon in the set is 24x24 on the same viewBox, so
+    /// that cell was already constant.
+    ///
+    /// <para>
+    /// The other one, which measurement contradicted: the swap was suspected of
+    /// advertising an interaction that did not exist. It does exist — a real
+    /// pointer click on the button closes the panel, verified in a capture — so
+    /// the state still has to read, and it reads through
+    /// <c>HudButtonSelected</c>, which changes the stylebox and not the size.
+    /// Putting the affordance back is a copy decision, not a bug fix.
+    /// </para>
+    /// </remarks>
     private void UpdateModalNavigationButton(
         IconButton button,
         Control content,
@@ -981,10 +1004,9 @@ public partial class MacroStreetLiveView : Node2D
         string normalTooltip)
     {
         bool selected = _modalHost.IsOpen && _modalHost.Content == content;
-        button.SetIconAndLabel(
-            selected ? IconPaths.Close : normalIcon,
-            UiText.Get(selected ? "Close" : normalLabel));
+        button.SetIconAndLabel(normalIcon, UiText.Get(normalLabel));
         button.ThemeTypeVariation = selected ? "HudButtonSelected" : "HudButton";
+        // The tooltip may change freely: it is not laid out.
         button.TooltipText = UiText.Get(selected ? "Close" : normalTooltip);
     }
 
@@ -992,7 +1014,11 @@ public partial class MacroStreetLiveView : Node2D
     {
         if (_modalHost.IsOpen && _modalHost.Content == _constructionPanel)
         {
-            _constructionMenuButton.SetIconAndLabel(IconPaths.Close, UiText.Get("Close"));
+            // Same rule as the other nav buttons: the state changes the stylebox,
+            // never the size. Swapping in "Close" here made this button wider than
+            // PerButtonWidth and shifted the whole dock sideways.
+            _constructionMenuButton.SetIconAndLabel(
+                IconPaths.Building, UiText.Get("ui.nav.build_short"));
             _constructionMenuButton.ThemeTypeVariation = "HudButtonSelected";
             _constructionMenuButton.TooltipText = UiText.Get("Close the construction menu (work continues).");
         }
