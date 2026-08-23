@@ -476,6 +476,34 @@ two scales exist precisely because a screen read while stopped and a HUD read
 while playing have different budgets. Borrowing across them is how a HUD
 tuning change silently reflows a modal.
 
+**The borrow ran the other way too, and that is what this rule is for.** The
+metric rule is enforced by review, and the review found `Tokens.HudControlHeight`
+with **no production consumer at all**: the compact profile declared a control
+height, put it in the dev showcase, and never applied it. Meanwhile the two
+surfaces that are on screen for the whole game — the status bar's utility cluster
+and the primary navigation dock — sized their buttons from `Tokens.ControlHeight`,
+the metric a modal's button gets. The consequence was measurable with a pixel
+counter rather than arguable: the bar stood at **55 px** to hold 24 px of content,
+and the dock at **60**, its height fixed by its own anchor offsets so no minimum
+could shrink it. Both now take the HUD's control cell — bar **45**, dock **42** —
+and the dock's height is content-driven, which is why its scene no longer authors
+one. `PrimaryNavDock_IsBottomCentredLabelledAndHorizontallyFocused` asserts that
+absence, and `SpeedButton_SharesTheUtilityClusterCellAndOneGlyphPerState` now
+compares the three cluster cells to the token instead of to the literal 40, so
+re-tuning the cell needs no test edit and the three still cannot drift apart —
+which is what GitHub #16 was actually about.
+
+**What this pass deliberately did not touch: the modals.** A dispatch or
+construction panel is read while playing but it is a screen surface, and its rows
+legitimately use screen metrics. Their problem is a different one and is recorded
+here rather than fixed silently: `ConstructionPanel` forces a minimum of 720×420
+on a 1280×720 logical viewport — **56 % of the width and 58 % of the height** —
+and `ExpeditionPanel` 600 (47 %). Those numbers are identical at every resolution
+because the logical viewport never changes, so "opening a window covers
+everything" is arithmetic and not a scaling problem. Reducing them is a re-flow of
+each panel's own content — the construction panel's width is set by a centred
+prose block — not a metric swap, so it belongs to whoever redesigns that content.
+
 Unlike the type-scale rule, the metric rule is enforced by review rather than
 by a test: the tokens are plain `int` constants, so a guard would have to
 assert on call sites by name and would then have to be maintained per-surface.

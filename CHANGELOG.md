@@ -16,6 +16,40 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El cromo permanente deja de usar tamaños de menú
+
+**2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
+
+Dos franjas que están en pantalla toda la partida se encogen: la barra de estado pasa de
+**55 a 45 px** y el dock de navegación de **60 a 42**. Son 28 px lógicos de alto devueltos al
+mundo — 56 px reales a 1440 — sin tocar una sola fuente, un solo asset ni el modelo de
+escala.
+
+**La causa, medida con un contador de píxeles y no discutida.** El proyecto mantiene dos
+juegos de tamaños a propósito: los de pantalla (menús, cosas que lees parado) y los del HUD
+compacto (cosas que lees jugando). La barra medía 55 porque sus tres botones de utilidad
+usaban `Tokens.ControlHeight` —40, el tamaño que le toca al botón de un modal— mientras su
+contenido más alto era una fila de texto de 24. El dock, igual, y encima con el alto fijado
+por sus propios desplazamientos de ancla, así que ningún mínimo podía encogerlo.
+
+Y el dato que lo delataba: **`Tokens.HudControlHeight` no tenía ni un consumidor en
+producción**. El perfil compacto declaró su altura de control, la puso en la vitrina de
+desarrollo y nunca la aplicó al HUD.
+
+**Dos guardianes cambiaron de fijar números a fijar invariantes.** El de #16 exigía el
+literal 40 y que la escena tuviera exactamente dos `Vector2(40, 40)`; ahora lee la celda de
+cada botón del clúster desde la escena y la compara **contra el token**, así que retocar la
+celda no necesita editar la prueba y las tres siguen sin poder divergir — que es lo que #16
+pedía de verdad. El del dock exigía un alto de 56 a 72 en la escena; ahora exige que la
+escena **no** declare alto, porque el alto lo da el contenido.
+
+**Lo que este paso no tocó, dicho aquí para que no se busque.** Los modales siguen igual:
+`ConstructionPanel` fuerza 720×420 sobre un viewport lógico de 1280×720 —**56 % del ancho y
+58 % del alto**— y el panel de expedición 600 (47 %). Esos porcentajes son idénticos en toda
+resolución porque el viewport lógico nunca cambia, así que «abrir una ventana tapa todo» es
+aritmética y no un problema de escalado. Reducirlos es rediseñar el contenido de cada panel
+—el ancho del de construcción lo pide un párrafo centrado—, no cambiar una métrica.
+
 ## El texto llega escribiéndose, y lo que el modelo dice se distingue
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas

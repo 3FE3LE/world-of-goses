@@ -125,7 +125,7 @@ size_flags_horizontal = 8
 theme_override_constants/separation = 4
 
 [node name="CameraButton" type="Button" parent="GameUiShell/CityStatusPanel/SafeArea/StatusComposition/UtilityCluster" unique_id=1259124360]
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButton"
@@ -138,7 +138,7 @@ theme_type_variation = &"HudButton"
 script = ExtResource("41_speedbtn")
 
 [node name="MenuButton" type="Button" parent="GameUiShell/CityStatusPanel/SafeArea/StatusComposition/UtilityCluster" unique_id=1259124362]
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButton"
@@ -565,7 +565,7 @@ theme_type_variation = &"HudSurface"
 
 [node name="PrimaryNavDock" type="PanelContainer" parent="GameUiShell/ScreenContent" unique_id=1278598179]
 visible = false
-custom_minimum_size = Vector2(520, 60)
+custom_minimum_size = Vector2(520, 0)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
@@ -573,7 +573,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -260.0
-offset_top = -76.0
+offset_top = -16.0
 offset_right = 260.0
 offset_bottom = -16.0
 grow_horizontal = 2
