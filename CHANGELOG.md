@@ -16,6 +16,14 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Identificadores `.uid` para los scripts nuevos; la rama vuelve a `main`
+
+**2026-08-23** · presentación · esquema 45 (sin cambios) · sin medición (modo Fast)
+
+El editor generó al abrir los scripts nuevos —`CitizenSelection.cs` y `Prototypes/JourneyMotion.cs`— los archivos `.uid` que Godot 4.4 asigna a cada script para que las referencias en escenas y `.tres` sobrevivan a renombrados. Entran al repositorio junto con el refresco del estado de sesión, y la rama `expedition-jornada-rations` se funde con `main` para que las dos líneas de trabajo —los cinco commits del panel de construcción por un lado, y los cinco commits de expediciones y retirada por el otro— convivan en el mismo árbol.
+
+No cambia nada que el jugador haga, vea o decida: es sellado de cimientos.
+
 ## La misma línea para los módulos del sitio fundacional
 
 **2026-08-22** · presentación · esquema 45 (sin cambios) · 1989 pruebas superadas
