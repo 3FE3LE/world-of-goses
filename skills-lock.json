@@ -9,6 +9,14 @@
       "computedHash": "c6d167a587db845057fff23c0d4df195940ca558a3aba36722a1763254329e13",
       "installMode": "copy"
     },
+    "create-game-assets": {
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",
+      "sourceType": "github",
+      "skillPath": "skills/disciplines/create-game-assets/SKILL.md",
+      "computedHash": "7695d01f84a543fea3b8806e115ad9da32744a79df271aa377427f6a28a40931",
+      "installMode": "copy"
+    },
     "game-feel": {
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "commit": "93d39af1870675611f2542b4aa417cd42b2314a0",

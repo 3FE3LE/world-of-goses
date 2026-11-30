@@ -32,6 +32,13 @@ y es el valor por defecto, `opus` diseña —superficies de UI nuevas, mecánica
 secuencias entre dominios, bugs sin causa clara y revisiones de riesgo medio o alto—. La
 tabla vive en `docs/ai/WORKFLOW_MODES.md`; el `model:` de cada agente es sólo el respaldo.
 
+Entra además `create-game-assets`, la única skill de sprites del repositorio upstream que
+encaja con Pixelorama: no genera ni dibuja, aporta el proceso —brief, manifiesto,
+procedencia— y dos scripts de Pillow que verifican un export (tamaño, alfa real, número de
+colores, hoja de contacto). Las alternativas de generación por IA y las basadas en
+Aseprite se descartaron: ninguna produce los seis grises indexados por capa que pide el
+personaje. El andamiaje de `.pxo` queda como issue.
+
 No cambia nada que el jugador haga, vea o decida.
 
 ## Identificadores `.uid` para los scripts nuevos; la rama vuelve a `main`

@@ -130,7 +130,9 @@ $FullSkills = $CurrentSliceSkills + @(
     "godot-shaders",
     "camera-systems",
     "game-feel",
-    "game-ui-ux"
+    "game-ui-ux",
+    # Art process and raster QA only; Pixelorama stays the authoring tool.
+    "create-game-assets"
 )
 
 # LegacyRecommended: the previous default, preserved verbatim for

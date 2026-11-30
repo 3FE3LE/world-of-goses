@@ -71,6 +71,11 @@ Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload t
 - `godot-shaders` for a `.gdshader` or ShaderMaterial.
 - `camera-systems` for camera follow, bounds, framing (cadence stays quantized).
 - `game-feel` for feedback and juice on a working interaction.
+- `create-game-assets` when planning, sourcing, or checking a sprite,
+  tile, or icon family: brief, manifest, provenance, and its
+  `scripts/asset_report.py` / `build_preview_sheet.py` raster QA.
+  Pixelorama stays the authoring tool, and its import and engine
+  settings yield to `docs/presentation/art-pipeline.md`.
 - `input-systems` for InputMap actions and click/selection routing.
 - `godot-nodes-scenes` and `godot-signals-groups` for scene structure and wiring.
 
