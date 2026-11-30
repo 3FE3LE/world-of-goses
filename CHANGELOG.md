@@ -16,6 +16,29 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Una sola densidad de píxel: el aldeano a su tamaño real
+
+**2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2006 tests en verde, capturas del macro a 1280×720 y 1920×1080
+
+Todo el arte del mundo se dibuja ahora a densidad 1:1: un píxel fuente es un píxel del
+render base, antes del zoom y la perspectiva. El aldeano era la excepción —su celda LPC
+de 64 se rellenaba hasta 128 y el macro la reducía a la mitad—, así que junto a la casa,
+dibujada a 1:1, parecía de la mitad de alto que su puerta. Ahora el generador escribe la
+celda LPC nativa de 64 × 64 tal cual y el macro la dibuja a escala 1: el aldeano mide
+unos 46 px y entra por la puerta de su casa. Los 78 208 fotogramas de los 16 cuerpos y
+las 192 variantes de apariencia son idénticos píxel a píxel a la celda anterior; sólo
+desaparece el margen vacío.
+
+La casa básica queda más baja (planta de 52 px, tejado a 0,45) y gana dos ventanas que
+se adaptan al ancho de su fachada.
+
+El estándar y la distinción entre densidad, dimensiones, tamaño visual y escala de
+render quedan en `art-pipeline.md` §3.1; `asset-inventory.md` mide qué assets aún no lo
+cumplen: el suelo y los objetos de Kenney (media densidad, GitHub #109) y los
+placeholders de cantera y granja (#104). Ninguno se ha borrado ni sustituido.
+
+---
+
 ## La casa tiene volumen y cambia de ángulo con la cámara
 
 **2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2004 tests en verde, captura del macro a 1280×720 y 1920×1080

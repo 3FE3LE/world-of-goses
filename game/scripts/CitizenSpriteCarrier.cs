@@ -31,20 +31,21 @@ public partial class CitizenSpriteCarrier : Node2D
     public const float WalkSpeedPxPerSec =
         PixelMotion.StepPixels / PixelMotion.CadenceSeconds;
     /// <summary>
-    /// Macro-view magnification of the LPC character frame.
+    /// Macro-view magnification of the character frame: one, because world
+    /// art is drawn at 1:1 density — one source pixel is one pixel of the
+    /// 1280x720 base render before zoom and street perspective
+    /// (art/world-of-goses-sprite-production-inventory.md §1.4).
     ///
     /// <para>
-    /// This was <c>0.25</c>, chosen when the macro view had placeholder art
-    /// and an inhabitant only had to read as a presence. Against the finished
-    /// terrain — 16 px tiles at ×4, two-tile trees — a quarter-scale founder
-    /// reads as a dwarf standing in a normal-sized world. Half scale puts a
-    /// person at roughly the height of a bush and below the tree canopy,
-    /// which is the relationship the terrain art assumes. Kept a clean
-    /// fraction so the nearest-neighbour sampling stays on whole source
-    /// pixels.
+    /// It was <c>0.25</c> and then <c>0.5</c>: the LPC figure (~46 px) was
+    /// shrunk to sit beside 16 px Kenney props stretched to 32. That made a
+    /// citizen the only asset at twice the terrain's pixel density, and every
+    /// structure drawn at 1:1 looked twice its size beside one. The frame is
+    /// now the native 64x64 LPC cell; it is never rescaled, so the props that
+    /// still sit at half density are the ones flagged for redrawing.
     /// </para>
     /// </summary>
-    private static readonly Vector2 MacroScale = new(0.5f, 0.5f);
+    private static readonly Vector2 MacroScale = Vector2.One;
 
     public CitizenId Id { get; private set; }
     public LineageId Lineage { get; private set; }

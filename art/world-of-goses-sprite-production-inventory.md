@@ -84,11 +84,19 @@ lugar de 79).
 Y la proporción con los edificios, que **sale bien sin tocar el 96**: una planta
 real son ~2,2 m de techo interior con una persona de ~1,75 m — 80 % contra el techo,
 pero sólo 55–65 % contra el volumen exterior, porque fachada y tejado añaden alto.
-Un ciudadano de ~56 px dibujados sitúa el edificio de una planta cerca de **96 px**,
-que es la cifra heredada. Lo que sí es eje independiente es el **alto del lienzo**,
+Un ciudadano de ~46 px dibujados (la figura LPC nativa, a densidad 1:1) sitúa el
+edificio de una planta en torno a los 70–96 px según su tejado. Lo que sí es eje independiente es el **alto del lienzo**,
 por dos razones distintas de «se ve bajo»: un edificio de dos plantas, y el tejado,
 que el juego abre al proyectar el volumen en las filas cercanas (§9.6). Ambas proporciones se miden y ambas
 deben cumplirse: **figura/fachada ≈ 75–85 %, figura/sprite completo ≈ 55–65 %**.
+
+**Densidad 1:1.** Todo el arte del mundo comparte la densidad de la casilla de
+terreno: un píxel fuente es un píxel del render base (1280 × 720), antes del zoom, la
+perspectiva de calle y el estiramiento de ventana. Lo que varía entre categorías son
+las dimensiones del lienzo, nunca la densidad. El ciudadano es la celda LPC nativa de
+64 × 64 dibujada a escala 1 —ni rellenada a 128 ni reducida a la mitad—. La tabla de
+dimensiones por categoría y la distinción entre densidad, dimensiones, tamaño visual y
+escala de renderizado están en `docs/presentation/art-pipeline.md` §3.1.
 
 ### 1.5 El presupuesto resultante
 
@@ -1127,17 +1135,20 @@ suelo. No hay malla ni geometría 3D.
 #### Proporciones
 
 `tools/New-StructureViews.ps1` escribe la primera versión de las cuatro vistas desde
-reglas que salen de la altura de planta, que sale del ciudadano (§1.4):
+reglas que parten de la puerta, que mide lo justo para que entre un ciudadano; la casa
+se mantiene tan baja como eso permite:
 
 | Elemento | Regla |
 | --- | --- |
-| Planta | 58 px, sobre un zócalo de 4 px |
 | Puerta | 24 × 48, centrada |
-| Ventana | 18 × 18, con el dintel a la altura del de la puerta |
-| Colocación | una ventana centrada en cada tramo de pared junto a la puerta; se omite si no cabe con 6 px de margen por lado |
+| Planta | 52 px (la puerta más 4 de dintel), sobre un zócalo de 4 px |
+| Ventana | 16 de alto, con el dintel a la altura del de la puerta; de ancho, lo que deje su tramo de pared con 4 px por lado, entre 10 y 18 |
+| Colocación | una ventana centrada en cada tramo de pared junto a la puerta; se omite si no cabe la más estrecha |
 | Plantas superiores | las mismas columnas que la planta baja, más una ventana sobre la puerta |
 | Contorno | 1 px en la silueta de cada vista y en la junta muro/tejado |
-| Tejado | a dos aguas, cumbrera de la fachada hacia el fondo (el hastial mira a la calle); pendiente 0,62, rebajada a 0,42 en un frente doble |
+| Tejado | a dos aguas, cumbrera de la fachada hacia el fondo (el hastial mira a la calle); pendiente 0,45 |
+
+En la casa básica (64 de ancho) salen dos ventanas de 12 × 16 y la fachada mide 71 de alto.
 
 La paleta del generador es plana y provisional a propósito: color, sombreado y detalle
 se terminan a mano.
@@ -1480,12 +1491,16 @@ generó usando las hojas idle de LPC como referencia visual
 (`art-pipeline.md` §5.2). Si esos splashes sobreviven a la sustitución, la
 atribución sobrevive con ellos.
 
-**Geometría y metadatos.** Celda 128 × 128 → 64 × 64; línea base `[64, 126]` →
-nueva. Los `metadata.json` por linaje y `appearance_manifest.json` quedan obsoletos.
+**Geometría y metadatos.** Celda 128 × 128 → 64 × 64 y línea base `[64, 126]` →
+`[32, 62]`: aplicado el 2026-11-30 sobre los ciudadanos LPC actuales, quitando el margen
+vacío sin reescalar un píxel. Los `metadata.json` por linaje y
+`appearance_manifest.json` describen ya la celda de 64.
 
 Y dos constantes que el cambio de canon (§1.4) deja desalineadas:
 `PresentationConstants.DetailedCitizenWidth` y `DetailedCitizenHeight` valen **128**
-—de donde `VisibleWorkerSlotWidth/Height` los derivan— y pasan a 64;
+—de donde `VisibleWorkerSlotWidth/Height` los derivan—. Con la celda en 64 resultaron
+ser tamaños de hueco de interfaz, no del sprite (la figura se coloca por los pies), y se
+quedan en 128; el fotograma es `PresentationConstants.CitizenFrameSize` (64);
 `MacroCitizenSize = 6` es el punto de placeholder del macro y desaparece junto con
 el grupo `macro_citizen_dot`. Conviene notar que estas dos constantes son la prueba
 de que las cifras del canon nunca se implementaron: el código nunca dibujó un
@@ -1607,7 +1622,7 @@ no se vuelven a pagar (§10.3).
 | F2 | Reindexar `CharacterVisualRegistry`: de `(linaje, variante, complexión)` a familia de arma + rampa |
 | F3 | Resolver `AppearanceVariantId`, que es una clave de arte en `Domain/` sin un solo llamante de `SetAppearanceVariant` |
 | F4 | Persistencia: guardar **índice de rampa, nunca RGB**; índices append-only (§6.9) |
-| F5 | Constantes: `DetailedCitizenWidth/Height` 128 → 64; retirar `MacroCitizenSize` y `macro_citizen_dot` |
+| F5 | Constantes: el fotograma ya es `CitizenFrameSize` (64) y `DetailedCitizenWidth/Height` quedan como hueco de interfaz; falta retirar `MacroCitizenSize` y `macro_citizen_dot` |
 | F6 | Documentación en el mismo incremento: `art-pipeline.md` §5.1–5.2, `asset-inventory.md`, `licensing-and-attribution.md`, `MANIFEST.json` |
 | F7 | Atribución: **no retirarla mientras quede un derivado**, incluidos los 16 splash de `art/exports/characters/splash/` |
 | F8 | Mover el laboratorio fuera de `game/assets/` |

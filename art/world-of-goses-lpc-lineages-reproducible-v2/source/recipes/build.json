@@ -4,9 +4,9 @@
   "package": "world-of-goses-lpc-lineages",
   "package_version": "3.0.0",
   "source_frame_size": 64,
-  "output_frame_size": 128,
-  "baseline": [64, 126],
-  "scene_offset": [0, -62],
+  "output_frame_size": 64,
+  "baseline": [32, 62],
+  "scene_offset": [0, -30],
   "directions": {"down": 0, "left": 1, "up": 2, "right": 3},
   "animations": [
     {

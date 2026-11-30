@@ -269,6 +269,25 @@ No complete ZIP was extracted into `game/assets/`. 7 of 504 tiles are imported
 directly, plus 9 composited from hollow frames — 2 for the screens and 7 for the
 HUD, all seven of the latter from one tile.
 
+## Pixel density
+
+World art is drawn at 1:1 density (`art-pipeline.md` §3.1). Measured on
+2026-11-30, this is the density each group of world assets has today: source
+pixels per base-render pixel, before zoom and perspective. Nothing below is
+deleted or replaced by being listed; the adaptation of the ones that do not meet
+the standard is tracked in GitHub Issues.
+
+| Asset | Source | Drawn as | Density | Meets 1:1 |
+| --- | --- | --- | ---: | --- |
+| Citizens (LPC lineages and appearance variants) | 64 × 64 cells | scale 1 | 1 | yes |
+| Eirune ground | 32 × 32 tiles | one 32 px tile | 1 | yes |
+| Ground of the other seven lineages (Kenney roguelike) | 16 × 16 tiles | one 32 px tile | 0.5 | no — stretched ×2 |
+| Trees, bushes, stones, wild food (Kenney roguelike, `TerrainAtlas`) | 16 × 16 regions | `ResourceUnitBaseSizePx` (32) | 0.5 | no — stretched ×2 |
+| Basic house (four views) | 64 × 71 front, 64 deep | its own size | 1 | yes |
+| Quarry and farm placeholders (`quarry_idle`, `farm_idle`) | 128 × 128 | fitted into the 96 × 96 lot rect | 1.33 | no — squeezed into the lot |
+| `home_idle` placeholder | 64 × 64 | construction panel only (UI) | — | UI, outside the rule |
+| UI icons, cursors, panel chrome | 16 and 32 | screen space | — | UI, outside the rule |
+
 ## Promotion checklist
 
 Before any downloaded asset enters `game/assets/`:

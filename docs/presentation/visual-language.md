@@ -118,9 +118,16 @@ sí dentro de este mismo archivo**. Un ciudadano no tiene tres tamaños.
 techo interior de unos 2,2 m con una persona de ~1,75 m: la figura ocupa el **80 %
 del techo interior**, pero sólo un **55–65 % del volumen exterior visible**, porque
 la fachada añade suelo y alero y el tejado añade su propio plano. Con un ciudadano
-cuya altura dibujada típica ronda los 56 px de su lienzo de 64, eso sitúa un
-edificio de una planta en torno a **96 px de alto**, que es exactamente la cifra
-heredada. **La proporción de una planta ya es correcta.**
+cuya altura dibujada ronda los 46 px de su lienzo de 64 (la figura LPC nativa), la
+puerta mide lo justo para que entre y el edificio de una planta queda en torno a
+70–96 px de alto según su tejado.
+
+**Densidad 1:1.** Todo el arte del mundo se dibuja a la densidad de la casilla de
+terreno: un píxel fuente es un píxel del lienzo lógico, antes del zoom, la perspectiva
+de calle y el reescalado de ventana. El ciudadano se dibuja a escala 1, no reducido;
+las categorías difieren en dimensiones, no en densidad (`art-pipeline.md` §3.1). Zoom,
+perspectiva y ventana se aplican por igual a todo el arte, así que lo que se amplía o
+se deforma lo hace de forma homogénea.
 
 Lo que sí es un eje independiente es el **alto del lienzo**, y por dos razones que
 no son «una planta se ve baja»:

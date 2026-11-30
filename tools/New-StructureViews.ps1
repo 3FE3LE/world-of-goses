@@ -10,14 +10,15 @@ ground, so retouching these four images retouches every angle. This tool lays
 down the first version of those images so nobody starts from a blank canvas
 and so every structure starts from the same proportions.
 
-Every measure derives from the storey, which derives from the citizen (the
-figure is 80 % of the interior height, docs/presentation/visual-language.md):
+Every measure starts from the door, which is sized so a citizen walks in:
+the house is kept as low as that allows.
 
-    storey     58 px, on a 4 px plinth
     door       24 x 48, centred on the facade
-    window     18 x 18, its head level with the door head
+    storey     52 px (door plus a 4 px lintel), on a 4 px plinth
+    window     16 tall, its head level with the door head; as wide as its
+               wall segment allows with 4 px each side, between 10 and 18
     placement  one window centred in each wall segment beside the door,
-               dropped when the segment cannot hold it with 6 px each side;
+               dropped when the segment cannot hold the narrowest one;
                upper storeys reuse the ground-floor columns and add one
                above the door
     outline    1 px on every view's silhouette and on the wall/roof seam
@@ -35,7 +36,7 @@ with: pwsh ./tools/Export-Art.ps1 -Category buildings -Subject <Subject>
 pwsh ./tools/New-StructureViews.ps1 -Subject home
 
 .EXAMPLE
-pwsh ./tools/New-StructureViews.ps1 -Subject town_hall -Width 160 -Pitch 0.42
+pwsh ./tools/New-StructureViews.ps1 -Subject town_hall -Width 160 -Pitch 0.35
 #>
 [CmdletBinding()]
 param(
@@ -54,8 +55,8 @@ param(
     [ValidateRange(1, 3)] [int]$Storeys = 1,
 
     # Gable rise per pixel of half-width. Lower it for wide frontages so the
-    # gable does not tower over the street (0.42 for a double lot).
-    [double]$Pitch = 0.62,
+    # gable does not tower over the street.
+    [double]$Pitch = 0.45,
 
     # Overwrite an existing source. Without it the tool refuses: the source
     # may already hold an artist's retouch.
@@ -77,9 +78,9 @@ if ((Test-Path -LiteralPath $target) -and -not $Force) {
 # ---------------------------------------------------------------- rules
 
 $Plinth = 4
-$StoreyPx = 58
 $DoorW = 24; $DoorH = 48
-$WinW = 18; $WinH = 18; $Margin = 6
+$StoreyPx = $DoorH + 4
+$WinMinW = 10; $WinMaxW = 18; $WinH = 16; $Margin = 4
 $WinSill = $DoorH - $WinH
 
 $Wall = $Plinth + $Storeys * $StoreyPx
@@ -105,15 +106,17 @@ function Get-Openings([int]$span, [int]$storey, [bool]$withDoor) {
             $out += , @($d0, $d1, $floor, ($floor + $DoorH - 1), "door")
         }
         else {
-            $u0 = [int][math]::Round($centre - $WinW / 2)
-            $out += , @($u0, ($u0 + $WinW - 1), ($floor + $WinSill), ($floor + $WinSill + $WinH - 1), "window")
+            $w = [math]::Min($WinMaxW, $DoorW)
+            $u0 = [int][math]::Round($centre - $w / 2)
+            $out += , @($u0, ($u0 + $w - 1), ($floor + $WinSill), ($floor + $WinSill + $WinH - 1), "window")
         }
     }
     foreach ($segment in $segments) {
         $a = $segment[0]; $b = $segment[1]
-        if ($b - $a + 1 -lt $WinW + 2 * $Margin) { continue }
-        $u0 = [int][math]::Round(($a + $b) / 2 - $WinW / 2)
-        $out += , @($u0, ($u0 + $WinW - 1), ($floor + $WinSill), ($floor + $WinSill + $WinH - 1), "window")
+        $w = [math]::Min($WinMaxW, $b - $a + 1 - 2 * $Margin)
+        if ($w -lt $WinMinW) { continue }
+        $u0 = [int][math]::Round(($a + $b) / 2 - $w / 2)
+        $out += , @($u0, ($u0 + $w - 1), ($floor + $WinSill), ($floor + $WinSill + $WinH - 1), "window")
     }
     return , $out
 }

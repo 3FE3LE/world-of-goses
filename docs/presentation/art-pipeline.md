@@ -104,15 +104,37 @@ Everything is authored against the 32-unit grid defined in
 [`visual-language.md`](visual-language.md). A source canvas is always a whole
 number of tiles; there is no "roughly this big".
 
+**Density is 1:1 for all world art.** One pixel of source art is one pixel of
+the base render (the 1280 × 720 viewport), before camera zoom, street
+perspective or the window's stretch to the screen. No world asset is authored
+at 2× and drawn at 0.5, or authored small and stretched; every asset shares the
+ground tile's density (32 px of art for a 32 px tile) and differs only in how
+many pixels it needs to be its real size in the world. Four things are kept
+apart and must not be confused:
+
+| Term | What it is | Example |
+| --- | --- | --- |
+| **Density** | source pixels per base-render pixel | 1, for every world asset |
+| **Asset dimensions** | the canvas or image size | a citizen frame is 64 × 64, a ground tile 32 × 32 |
+| **Visual size** | what the subject occupies in the world, in tiles | a citizen stands ~46 px, about 1.5 tiles |
+| **Render scale** | what the engine applies afterwards: zoom, street perspective (`StreetDepthProjection`), window stretch | ×0.88 per street of depth |
+
+Render scale applies to every asset alike, so the 1:1 rule holds in the source
+and survives any zoom or perspective. A canvas larger than the subject is
+padding, not a change of density; a subject drawn into a rect of a different
+size is a density change, and is not allowed for new art. The UI lives in
+screen space and is outside this rule. Which existing assets do not meet it yet
+is recorded in [`asset-inventory.md`](asset-inventory.md) §Pixel density.
+
 | Subject | Source canvas | Why |
 | --- | ---: | --- |
 | Ground tile | 32 × 32 | one tile |
 | Loose ground prop (branch, stone, bush) | 32 × 32 | occupies one tile |
-| Tree, two tiles tall | 32 × 64 | authored as **one** canvas, not canopy and trunk apart |
-| Citizen — macro, building scene and expedition alike | 64 × 64 | **one canvas for every scale.** The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
+| Bush | 32 × 32 | one tile; the plant stands ~16–24 px, below a citizen's chest |
+| Tree | 64 × 96 to 64 × 128 | 3–4 tiles tall, authored as **one** canvas, not canopy and trunk apart; the trunk stands on one tile, the crown may overhang it (navigation keeps the tile) |
+| Citizen — macro, building scene and expedition alike | 64 × 64 | **one canvas for every scale**, the native LPC cell, drawn at scale 1. The figure stands ~46 px on the frame's baseline (row 62). The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
 | Bestiary creature | 64 × 64 or a whole multiple of it | shares the citizen's canvas so the shared reaction and effect clips register without adaptation |
-| Standard-lot building | 96 × 96 for one storey; taller only when the subject is taller | width comes from the footprint (3 × 3 tiles, `LotUnitPx`). One storey checks out at 96: a ~56 px citizen against a ~96 px sprite is the real 55–65 % of a single storey seen from outside. **Height is a separate axis** — raise it, in whole tiles, for more storeys or when the near-row roof plane needs the room |
-| Double-frontage building | 192 wide, same height rule | footprint 6 × 3 tiles |
+| Structure (building, gate, wall) | four views sized to the **solid** part of its footprint (§4.7; inventory §9.6) | the basic house is 64 wide and 64 deep inside a 96 × 96 lot; its height follows the door, which fits the ~46 px citizen. Never drawn into the lot's rect |
 | Lineage emblem | 32 × 32 and 64 × 64 | inline hover glyph and card/banner |
 | UI icon | 32 × 32 | one tile, so an icon can sit in a world cell unchanged |
 
@@ -259,7 +281,8 @@ on one solid, and writes `<subject>_<view>.png` plus `<subject>.views.json`
 
 The detailed lineage character set lives at
 `game/assets/characters/lineages/<lineage>/<male|female>/`. It contains
-16 Godot scenes backed by `SpriteFrames` resources and 128 × 128 cells
+16 Godot scenes backed by `SpriteFrames` resources and 64 × 64 cells (the
+native LPC cell, baseline `[32, 62]`, scene offset `(0, -30)`)
 for 14 animations (`idle`, `combat_idle`, `walk`, `run`, `jump`, `climb`,
 `sit`, `hurt`, `slash`, `thrust`, `halfslash`, `backslash`, `shoot`,
 `spellcast`) in four directions. Runtime selection is

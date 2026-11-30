@@ -29,7 +29,7 @@ DEFAULT_ZIP_PATH = PACKAGE_ROOT / 'dist' / 'world-of-goses-lpc-lineages-godot4.z
 OUT_ROOT = DEFAULT_OUT_ROOT
 ZIP_PATH: Path | None = DEFAULT_ZIP_PATH
 FRAME = 64
-GODOT_FRAME = 128
+GODOT_FRAME = 64
 DIRECTIONS: dict[str, int] = {'down': 0, 'left': 1, 'up': 2, 'right': 3}
 ANIMATION_ORDER = [
     'idle', 'combat_idle', 'walk', 'run', 'jump', 'climb', 'sit', 'hurt',
@@ -52,8 +52,8 @@ ANIMATION_LOOPS = {
     'slash': False, 'thrust': False, 'halfslash': False, 'backslash': False,
     'shoot': False, 'spellcast': False,
 }
-BASELINE = [64, 126]
-SCENE_OFFSET = [0, -62]
+BASELINE = [32, 62]
+SCENE_OFFSET = [0, -30]
 PACKAGE_NAME = 'world-of-goses-lpc-lineages'
 PACKAGE_VERSION = '3.0.0'
 SELECTED_GENDERS = ('male', 'female')
@@ -237,8 +237,11 @@ def configure_build(config: dict[str, Any]) -> None:
 
     FRAME = int(config['source_frame_size'])
     GODOT_FRAME = int(config['output_frame_size'])
-    if FRAME != 64 or GODOT_FRAME != 128:
-        raise SystemExit('This renderer currently supports a 64x64 LPC source and 128x128 output canvas.')
+    # 1:1 density (art/world-of-goses-sprite-production-inventory.md §1.4):
+    # the LPC cell is written as is, never rescaled. A larger output canvas
+    # only pads it; it can never be smaller than the cell it holds.
+    if FRAME != 64 or GODOT_FRAME < FRAME:
+        raise SystemExit('This renderer needs a 64x64 LPC source and an output canvas of at least 64x64.')
     DIRECTIONS = {str(key): int(value) for key, value in config['directions'].items()}
     animations = config['animations']
     ANIMATION_ORDER = [item['name'] for item in animations]
@@ -246,8 +249,8 @@ def configure_build(config: dict[str, Any]) -> None:
     ANIMATION_COUNTS = {item['name']: int(item['frames']) for item in animations}
     ANIMATION_SPEEDS = {item['name']: float(item['fps']) for item in animations}
     ANIMATION_LOOPS = {item['name']: bool(item['loop']) for item in animations}
-    BASELINE = [int(v) for v in config.get('baseline', [64, 126])]
-    SCENE_OFFSET = [int(v) for v in config.get('scene_offset', [0, -62])]
+    BASELINE = [int(v) for v in config.get('baseline', [32, 62])]
+    SCENE_OFFSET = [int(v) for v in config.get('scene_offset', [0, -30])]
     PACKAGE_NAME = config.get('package', PACKAGE_NAME)
     PACKAGE_VERSION = config.get('package_version', PACKAGE_VERSION)
 
@@ -632,7 +635,7 @@ def draw_sword(layer: Image.Image, style: LineageStyle, direction: str, phase: i
     del layer, style, direction, phase, behind
 
 
-def normalize_128(frame64: Image.Image) -> Image.Image:
+def normalize_frame(frame64: Image.Image) -> Image.Image:
     out = Image.new('RGBA', (GODOT_FRAME, GODOT_FRAME), (0, 0, 0, 0))
     x = (GODOT_FRAME - FRAME) // 2
     y = GODOT_FRAME - FRAME
@@ -652,7 +655,7 @@ def save_strip(frames: list[Image.Image], path: Path) -> None:
     strip = Image.new('RGBA', (len(frames) * GODOT_FRAME, GODOT_FRAME), (0, 0, 0, 0))
     for i, frame in enumerate(frames):
         if frame.size == (64, 64):
-            frame = normalize_128(frame)
+            frame = normalize_frame(frame)
         strip.alpha_composite(frame, (i * GODOT_FRAME, 0))
     strip.save(path, optimize=True)
 
@@ -666,7 +669,7 @@ def make_sprite_frames_tres(style: LineageStyle, gender: str, char_dir: Path) ->
     for anim in ANIMATION_ORDER:
         for direction in DIRECTIONS:
             key = f'{anim}_{direction}'
-            tex_path = f'res://assets/characters/lineages/{style.key}/{gender}/textures/{key}_128.png'
+            tex_path = f'res://assets/characters/lineages/{style.key}/{gender}/textures/{key}_{GODOT_FRAME}.png'
             ext_id = f'{ext_index}_{key}'
             ext.append(f'[ext_resource type="Texture2D" path="{tex_path}" id="{ext_id}"]')
             frame_refs = []
@@ -769,8 +772,8 @@ def build_contact_sheet(previews: dict[tuple[str, str], Image.Image], output: Pa
         gender_count = len(SELECTED_GENDERS)
         for gender_i, gender in enumerate(SELECTED_GENDERS):
             frame = previews[(style.key, gender)]
-            bbox = frame.getbbox() or (32, 64, 96, 128)
-            bbox = (max(0, bbox[0] - 3), max(0, bbox[1] - 3), min(128, bbox[2] + 3), min(128, bbox[3] + 2))
+            bbox = frame.getbbox() or (0, 0, GODOT_FRAME, GODOT_FRAME)
+            bbox = (max(0, bbox[0] - 3), max(0, bbox[1] - 3), min(GODOT_FRAME, bbox[2] + 3), min(GODOT_FRAME, bbox[3] + 2))
             crop = frame.crop(bbox)
             scale = 3
             crop = crop.resize((crop.width * scale, crop.height * scale), Image.Resampling.NEAREST)
@@ -779,7 +782,7 @@ def build_contact_sheet(previews: dict[tuple[str, str], Image.Image], output: Pa
             canvas.alpha_composite(crop, (slot_x + (115 - crop.width) // 2, slot_y))
 
         animation_label = ' · '.join(ANIMATION_ORDER)
-        draw.text((x0 + 14, y0 + 257), f"{' · '.join(SELECTED_GENDERS)} · {animation_label} · 128", font=tiny, fill=(198, 167, 103, 255))
+        draw.text((x0 + 14, y0 + 257), f"{' · '.join(SELECTED_GENDERS)} · {animation_label} · {GODOT_FRAME}", font=tiny, fill=(198, 167, 103, 255))
 
     output.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(output, optimize=True)
@@ -850,7 +853,7 @@ def write_docs(manifest: dict) -> None:
 
     - Recoloración por paleta y región corporal.
     - Cabezas, cabello, prendas, accesorios y símbolos dibujados proceduralmente.
-    - Normalización a celdas `128 × 128` sin antialiasing.
+    - Celdas de `{GODOT_FRAME} × {GODOT_FRAME}`: la celda LPC tal cual, sin reescalar ni antialiasing (densidad 1:1).
     - Animaciones de combate procedentes de hojas LPC oficiales y compuestas con los overlays del linaje.
     - Idle femenino derivado de columnas neutrales del walk oficial incluido.
     - El modo `generated_slash` está retirado; las animaciones actuales usan hojas `sheet` o `sheet_mirror` declaradas en `build.json`.
@@ -918,7 +921,7 @@ def write_csharp() -> None:
 
 def validate_generated_pngs() -> None:
     errors: list[str] = []
-    for path in OUT_ROOT.glob('assets/characters/lineages/*/*/textures/*_128.png'):
+    for path in OUT_ROOT.glob(f'assets/characters/lineages/*/*/textures/*_{GODOT_FRAME}.png'):
         with Image.open(path) as image:
             if image.height != GODOT_FRAME or image.width % GODOT_FRAME != 0:
                 errors.append(f'{path}: invalid strip size {image.size}')
@@ -991,7 +994,7 @@ def generate() -> None:
                         # here is identical for both modes.
                         base_frames = [crop_frame(sources[gender][animation], row, column) for column in range(ANIMATION_COUNTS[animation])]
                         raw_composed[animation] = [compose_character_frame(frame, render_style, gender, direction) for frame in base_frames]
-                        final_frames = [normalize_128(frame) for frame in raw_composed[animation]]
+                        final_frames = [normalize_frame(frame) for frame in raw_composed[animation]]
                     elif mode == 'generated_slash':
                         raise SystemExit(
                             "Animation mode 'generated_slash' was retired in package version 3.0.0. "
@@ -1002,7 +1005,7 @@ def generate() -> None:
                         raise SystemExit(f'Unsupported animation mode: {mode}')
                     key = f'{animation}_{direction}'
                     char_animations[key] = final_frames
-                    save_strip(final_frames, textures / f'{key}_128.png')
+                    save_strip(final_frames, textures / f'{key}_{GODOT_FRAME}.png')
 
             tres = make_sprite_frames_tres(render_style, gender, char_dir)
             (char_dir / f'{style.key}_{gender}_sprite_frames.tres').write_text(tres, encoding='utf-8')

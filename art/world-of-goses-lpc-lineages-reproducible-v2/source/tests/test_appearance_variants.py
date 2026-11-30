@@ -26,8 +26,8 @@ def main() -> None:
                 metadata_path = root / "assets" / "characters" / "lineages" / lineage / body / "metadata.json"
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
                 assert metadata["appearance_variant"] == entry["id"]
-                assert metadata["frame_size"] == [128, 128]
-                assert metadata["baseline"] == [64, 126]
+                assert metadata["frame_size"] == [64, 64]
+                assert metadata["baseline"] == [32, 62]
                 assert metadata["lineage_palette"] == lineage
                 textures = sorted((root / "assets" / "characters" / "lineages" / lineage / body / "textures").glob("*.png"))
                 assert len(textures) == 56, (entry, len(textures))
@@ -35,8 +35,8 @@ def main() -> None:
                 for path in textures:
                     with Image.open(path) as image:
                         assert image.mode == "RGBA"
-                        assert image.height == 128
-                        assert image.width % 128 == 0
+                        assert image.height == 64
+                        assert image.width % 64 == 0
                         assert set(image.getchannel("A").getdata()) <= {0, 255}
     print(f"Appearance variant matrix smoke test passed: {summary['count']} bundles across {len(LINEAGES)} lineages")
 

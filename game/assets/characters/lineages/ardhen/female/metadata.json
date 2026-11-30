@@ -5,12 +5,12 @@
   "principle": "Obra, carga y consecuencia",
   "visual_translation": "piedra, cobre, placas y soportes",
   "frame_size": [
-    128,
-    128
+    64,
+    64
   ],
   "baseline": [
-    64,
-    126
+    32,
+    62
   ],
   "animations": {
     "idle": {
@@ -122,5 +122,5 @@
   },
   "source": "Bundled LPC body snapshots plus deterministic World of Goses procedural overlays",
   "generator_recipe": "res://source/recipes/lineages.json",
-  "credits": "docs/licenses/LPC_SELECTED_CREDITS.csv"
+  "credits": "res://docs/licenses/LPC_SELECTED_CREDITS.csv"
 }

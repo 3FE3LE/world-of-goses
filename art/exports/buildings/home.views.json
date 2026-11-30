@@ -5,16 +5,16 @@
     "front": {
       "size": [
         64,
-        83
+        71
       ],
-      "hash": "3c73e6daff4a2816fbafb9675dd4776222cbd49e46a513ad2352bf17b36f41d1"
+      "hash": "76ef52f5dd8ee4c2edf459eed91bd602bbecff61e66b035356613333afd99771"
     },
     "side": {
       "size": [
         64,
-        83
+        71
       ],
-      "hash": "590e85050e0b7addf527e0b72bc966131a5889de6effc2fd3228518a2545a25b"
+      "hash": "c9f0a32cf625670fbac3a54d82c45a3c42c77625226c75935f18ecbc0a3fcf3c"
     },
     "top": {
       "size": [
@@ -26,9 +26,9 @@
     "back": {
       "size": [
         64,
-        83
+        71
       ],
-      "hash": "a6276601cec99bb1a11153b49aaf4ceb01ea396ebf76d75714bece74ce8848c1"
+      "hash": "e5c28a6fbe0f3beee11ec17c781f34931763f4ae803de6ad59127f53e3b7ff67"
     }
   }
 }

@@ -10,7 +10,17 @@ internal static class PresentationConstants
     /// <summary>Logical base unit for the pixel art grid.</summary>
     public const int BaseUnit = 64;
 
-    /// <summary>Detailed LPC citizen cell used by building-detail slots.</summary>
+    /// <summary>
+    /// Character frame: the native 64x64 LPC cell, drawn at 1:1 density in the
+    /// world (art/world-of-goses-sprite-production-inventory.md §1.4). The
+    /// figure stands on the frame's baseline, 62 px down, which the scene
+    /// offset puts at the node origin.
+    /// </summary>
+    public const int CitizenFrameSize = 64;
+
+    /// <summary>Layout slot that building-detail and portrait views reserve
+    /// for one citizen. A UI measure, not the sprite frame: the sprite is
+    /// placed by its feet inside it (<see cref="CitizenFrameSize"/>).</summary>
     public const int DetailedCitizenWidth = 128;
     public const int DetailedCitizenHeight = 128;
 
