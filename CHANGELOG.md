@@ -16,6 +16,24 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Skills de Godot al día y un modelo por tipo de trabajo
+
+**2026-11-30** · herramientas de agentes · esquema sin cambios · sin medición (modo Fast)
+
+Las dieciocho skills de motor vendorizadas desde `awesome-gamedev-agent-skills` se
+reinstalaron con `-Preset Full`: las copias de julio describían Godot 4.3 y upstream las
+reescribió para 4.7, la versión del proyecto. Siguen fuera, a propósito, GDScript, 3D,
+multijugador y movimiento 2D.
+
+Cada agente declara ahora qué skills de motor precarga —como mucho una— y cuáles lee sólo
+cuando su disparador aparece, para que el contexto de un subagente no cargue el motor
+entero. El modelo deja de ser fijo por agente: `haiku` lee, `sonnet` arregla e implementa
+y es el valor por defecto, `opus` diseña —superficies de UI nuevas, mecánicas, esquemas,
+secuencias entre dominios, bugs sin causa clara y revisiones de riesgo medio o alto—. La
+tabla vive en `docs/ai/WORKFLOW_MODES.md`; el `model:` de cada agente es sólo el respaldo.
+
+No cambia nada que el jugador haga, vea o decida.
+
 ## Identificadores `.uid` para los scripts nuevos; la rama vuelve a `main`
 
 **2026-08-23** · presentación · esquema 45 (sin cambios) · sin medición (modo Fast)

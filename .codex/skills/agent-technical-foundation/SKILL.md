@@ -4,7 +4,7 @@ description: >
   technical-foundation agent for World of Goses.
   Owns the technical architecture, the Godot/.NET boundary, C# and Godot conventions, persistence, schema versioning, migrations, determinism, offline progression, performance, and tests.
   Use when the task matches this agent's domain.
-  Loads these skills on activation: technical-foundation, core-game-vision, citizens-rpg, city-simulation, expeditions-territory, narrative-lore, presentation-experience.
+  Loads these skills on activation: technical-foundation, core-game-vision, citizens-rpg, city-simulation, expeditions-territory, narrative-lore, presentation-experience, godot-csharp.
 license: World of Goses project license
 compatibility: Codex CLI 0.145+ (project-level skills)
 metadata:
@@ -56,6 +56,25 @@ metadata:
 - `dotnet-diagnostics` (on demand) for performance or GC analysis.
 - `repo-navigation` for every task. The default workflow is
   symbol-first retrieval; if Serena is registered, prefer it.
+
+## Model
+
+- `sonnet` — fallback only, when a call omits `model`; schema, migration or boundary design is called with `opus`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- `godot-csharp`
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-nodes-scenes` for scene structure, autoloads, broken `res://` paths or uids.
+- `godot-signals-groups` for signal wiring between nodes.
+- `godot-resources` for `.tres` data or `ResourceLoader` work.
+- `save-systems` for persistence, atomic writes, schema migration.
+- `godot-export` for export presets and command-line builds.
+- `performance-optimization` and `physics-tuning` for frame-time or timestep work.
 
 ## Working procedure
 

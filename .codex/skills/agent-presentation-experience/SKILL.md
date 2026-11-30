@@ -4,7 +4,7 @@ description: >
   presentation-experience agent for World of Goses.
   Owns scenes, UI, UX, screen flow, accessibility, pixel art, sprites, animation, iconography, typography, audio, and feedback. Currently owns visual art and audio together; future work may split them.
   Use when the task matches this agent's domain.
-  Loads these skills on activation: presentation-experience, core-game-vision.
+  Loads these skills on activation: presentation-experience, core-game-vision, godot-ui-control.
 license: World of Goses project license
 compatibility: Codex CLI 0.145+ (project-level skills)
 metadata:
@@ -65,6 +65,28 @@ metadata:
   installed by `Install-GodotDotNetSkills.ps1`.
 - `godot-dotnet` whenever the presentation is implemented in C#.
 - `repo-navigation` for every task — symbol-first retrieval guidance.
+
+## Model
+
+- `opus` — fallback only, when a call omits `model`; its usual work is designing a surface; small UI fixes are called with `sonnet`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- `godot-ui-control`
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `game-ui-ux` together with `godot-ui-control` for a new HUD or menu surface.
+- `godot-animation` for AnimationPlayer, AnimationTree, AnimatedSprite2D, Tween.
+- `godot-audio` for players, buses, volume.
+- `godot-tilemap` for TileMapLayer and TileSet work.
+- `godot-shaders` for a `.gdshader` or ShaderMaterial.
+- `camera-systems` for camera follow, bounds, framing (cadence stays quantized).
+- `game-feel` for feedback and juice on a working interaction.
+- `input-systems` for InputMap actions and click/selection routing.
+- `godot-nodes-scenes` and `godot-signals-groups` for scene structure and wiring.
 
 ## Working procedure
 

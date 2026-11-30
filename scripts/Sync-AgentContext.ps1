@@ -207,6 +207,24 @@ function Get-AgentSkillList {
             continue
         }
 
+        if ($currentSection -eq 'preloaded engine skills') {
+            # Vendored engine skills are preloaded only when listed here, so
+            # each agent carries a bounded engine context. Only backticked
+            # ids that exist under .agents/skills/ are accepted.
+            $tokens = [regex]::Matches($line, '`([a-z][a-z0-9-]{1,40})`')
+            foreach ($t in $tokens) {
+                $value = $t.Groups[1].Value
+                $exists = Test-Path -LiteralPath (Join-Path $canonicalSkillsDir $value 'SKILL.md')
+                if (-not $exists) {
+                    throw "Agent '$Id' preloads unknown skill '$value'."
+                }
+                if (-not $skills.Contains($value)) {
+                    $skills.Add($value)
+                }
+            }
+            continue
+        }
+
         if ($currentSection -in @('primary skills', 'mandatory consultations',
                                   'conditional skills', 'additional conditional skills')) {
             # Pull kebab-case tokens, with or without backticks.
@@ -236,6 +254,31 @@ function Get-AgentSkillList {
     return $skills
 }
 
+function Get-AgentModel {
+    param([Parameter(Mandatory)][string]$Body, [Parameter(Mandatory)][string]$Id)
+
+    # The `## Model` section names the Claude Code model alias for the
+    # subagent. Absent section means the project default: sonnet.
+    $allowed = @('sonnet', 'opus', 'haiku', 'inherit')
+    $inFence = $false
+    $inModel = $false
+    foreach ($line in ($Body -split "`r?`n")) {
+        if ($line -match '^```') { $inFence = -not $inFence; continue }
+        if ($inFence) { continue }
+        if ($line -match '^#{2,6}\s+(.+?)\s*$') {
+            $inModel = ($Matches[1].Trim().ToLowerInvariant() -eq 'model')
+            continue
+        }
+        if ($inModel -and $line -match '`(sonnet|opus|haiku|inherit)`') {
+            return $Matches[1]
+        }
+        if ($inModel -and $line -match '`([a-z0-9-]+)`') {
+            throw "Agent '$Id' declares unsupported model '$($Matches[1])'. Allowed: $($allowed -join ', ')."
+        }
+    }
+    return 'sonnet'
+}
+
 function New-ClaudeAgentAdapter {
     param(
         [Parameter(Mandatory)][string]$Id,
@@ -243,7 +286,8 @@ function New-ClaudeAgentAdapter {
         [Parameter(Mandatory)][string]$Description,
         [Parameter(Mandatory)][string]$Body,
         [Parameter(Mandatory)][string[]]$SkillList,
-        [Parameter(Mandatory)][bool]$IsReadOnly
+        [Parameter(Mandatory)][bool]$IsReadOnly,
+        [Parameter(Mandatory)][string]$Model
     )
 
     # Collapse the description to a single line; backticks and punctuation
@@ -274,7 +318,7 @@ function New-ClaudeAgentAdapter {
     }
     $front += 'skills:'
     $front += $skillYaml
-    $front += 'model: inherit'
+    $front += "model: $Model"
 
     $header = '---' + "`n" + ($front -join "`n") + "`n" + '---' + "`n"
 
@@ -432,6 +476,7 @@ else {
         $parsed = Read-CanonicalAgentBody -Path $src
         $skillList = Get-AgentSkillList -Body $parsed.Body -Id $id
         $isReadOnly = ($id -eq 'quality-guardian')
+        $model = Get-AgentModel -Body $parsed.Body -Id $id
 
         $claudeContent = New-ClaudeAgentAdapter `
             -Id          $id `
@@ -439,7 +484,8 @@ else {
             -Description $parsed.Description `
             -Body        $parsed.Body `
             -SkillList   $skillList `
-            -IsReadOnly  $isReadOnly
+            -IsReadOnly  $isReadOnly `
+            -Model       $model
 
         $codexContent = New-CodexAgentAdapter `
             -Id          $id `

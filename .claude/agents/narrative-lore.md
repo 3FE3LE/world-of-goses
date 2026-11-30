@@ -12,7 +12,7 @@ skills:
       - expeditions-territory
       - city-simulation
       - technical-foundation
-model: inherit
+model: sonnet
 ---
 # Narrative and lore agent
 
@@ -58,6 +58,20 @@ model: inherit
 - `repo-navigation` for every task. Most narrative work does not
   require any engine adapter; load `godot-presentation` only when
   the change touches the runtime display of text or audio.
+
+## Model
+
+- `sonnet` — fallback only, when a call omits `model`; canon-shaping lore design is called with `opus`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-ui-control` only when the change touches the runtime display of text.
 
 ## Working procedure
 

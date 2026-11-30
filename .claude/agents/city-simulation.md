@@ -11,7 +11,7 @@ skills:
       - technical-foundation
       - lineages-and-cultures
       - narrative-lore
-model: inherit
+model: sonnet
 ---
 # City simulation agent
 
@@ -62,6 +62,21 @@ model: inherit
 - `dotnet-testing` whenever a `*Tests.cs` file is added or modified.
 - `dotnet-diagnostics` (on demand) for performance work on
   production or construction ticks.
+
+## Model
+
+- `sonnet` — fallback only, when a call omits `model`; mechanic design is called with `opus`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-csharp` only when the change touches runtime code.
+- `performance-optimization` for production or construction tick cost.
 
 ## Working procedure
 

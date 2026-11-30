@@ -5,7 +5,7 @@ description: >
 tools: Edit, Write, Read, Grep, Glob, Bash
 skills:
       - core-game-vision
-model: inherit
+model: opus
 ---
 # Gameplay integrator
 
@@ -50,6 +50,22 @@ adds latency and obscures ownership.
 - `godot-dotnet` when the cross-domain work lands in C# runtime code.
 - `dotnet-testing` when a cross-domain test is required.
 - `vertical-slice-validation` whenever the active slice changes.
+
+## Model
+
+- `opus` — fallback only, when a call omits `model`; its usual work is cross-domain sequencing. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-csharp` when the cross-domain work lands in a C# node.
+- `godot-nodes-scenes` when the sequence adds, moves, or instantiates a scene.
+- `godot-signals-groups` when two domains must communicate through the scene tree.
 
 ## Working procedure
 

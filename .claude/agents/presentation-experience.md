@@ -6,7 +6,8 @@ tools: Edit, Write, Read, Grep, Glob, Bash
 skills:
       - presentation-experience
       - core-game-vision
-model: inherit
+      - godot-ui-control
+model: opus
 ---
 # Presentation experience agent
 
@@ -61,6 +62,28 @@ model: inherit
   installed by `Install-GodotDotNetSkills.ps1`.
 - `godot-dotnet` whenever the presentation is implemented in C#.
 - `repo-navigation` for every task — symbol-first retrieval guidance.
+
+## Model
+
+- `opus` — fallback only, when a call omits `model`; its usual work is designing a surface; small UI fixes are called with `sonnet`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- `godot-ui-control`
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `game-ui-ux` together with `godot-ui-control` for a new HUD or menu surface.
+- `godot-animation` for AnimationPlayer, AnimationTree, AnimatedSprite2D, Tween.
+- `godot-audio` for players, buses, volume.
+- `godot-tilemap` for TileMapLayer and TileSet work.
+- `godot-shaders` for a `.gdshader` or ShaderMaterial.
+- `camera-systems` for camera follow, bounds, framing (cadence stays quantized).
+- `game-feel` for feedback and juice on a working interaction.
+- `input-systems` for InputMap actions and click/selection routing.
+- `godot-nodes-scenes` and `godot-signals-groups` for scene structure and wiring.
 
 ## Working procedure
 
