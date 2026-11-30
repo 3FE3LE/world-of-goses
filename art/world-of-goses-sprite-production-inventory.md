@@ -84,19 +84,19 @@ lugar de 79).
 Y la proporción con los edificios, que **sale bien sin tocar el 96**: una planta
 real son ~2,2 m de techo interior con una persona de ~1,75 m — 80 % contra el techo,
 pero sólo 55–65 % contra el volumen exterior, porque fachada y tejado añaden alto.
-Un ciudadano de ~46 px dibujados (la figura LPC nativa, a densidad 1:1) sitúa el
-edificio de una planta en torno a los 70–96 px según su tejado. Lo que sí es eje independiente es el **alto del lienzo**,
+La figura LPC mide ~46 px en su celda de 64 y el macro la dibuja a 0,5, así que en el
+mundo ocupa ~23 px; las construcciones se proporcionan contra ese tamaño. Lo que sí es eje independiente es el **alto del lienzo**,
 por dos razones distintas de «se ve bajo»: un edificio de dos plantas, y el tejado,
 que el juego abre al proyectar el volumen en las filas cercanas (§9.6). Ambas proporciones se miden y ambas
 deben cumplirse: **figura/fachada ≈ 75–85 %, figura/sprite completo ≈ 55–65 %**.
 
-**Densidad 1:1.** Todo el arte del mundo comparte la densidad de la casilla de
-terreno: un píxel fuente es un píxel del render base (1280 × 720), antes del zoom, la
-perspectiva de calle y el estiramiento de ventana. Lo que varía entre categorías son
-las dimensiones del lienzo, nunca la densidad. El ciudadano es la celda LPC nativa de
-64 × 64 dibujada a escala 1 —ni rellenada a 128 ni reducida a la mitad—. La tabla de
-dimensiones por categoría y la distinción entre densidad, dimensiones, tamaño visual y
-escala de renderizado están en `docs/presentation/art-pipeline.md` §3.1.
+**Estándar: casilla de 32 × 32 a densidad 1:1** (DEC-0042). Un píxel fuente es un
+píxel del render base (1280 × 720), antes del zoom, la perspectiva de calle y el
+estiramiento de ventana; el arte definitivo se diseña así desde el principio. La única
+excepción documentada son los ciudadanos LPC: celda de 64 × 64 dibujada a 0,5 en el
+macro mientras LPC sea el formato de origen. La tabla de dimensiones por categoría y la
+distinción entre densidad, dimensiones, tamaño visual y escala de renderizado están en
+`docs/presentation/art-pipeline.md` §3.1.
 
 ### 1.5 El presupuesto resultante
 

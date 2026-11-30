@@ -16,6 +16,23 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El aldeano vuelve a su tamaño, y el estándar de arte queda cerrado
+
+**2026-11-30** · presentación · esquema sin cambios · 2013 tests en verde, captura del macro a 1280×720 y 1920×1080
+
+Dibujar a los ciudadanos LPC a escala 1 duplicó su tamaño en el mundo, así que se
+revierte: el macro vuelve a dibujarlos a 0,5, con la misma área de clic y la misma marca
+de selección que antes. Se conservan las celdas de 64 × 64 sin el margen vacío de 128
+—sus píxeles no cambiaron—, así que el aldeano se ve exactamente como antes.
+
+El estándar queda cerrado en DEC-0042: casilla de 32 × 32 a densidad 1:1, con el suelo de
+Eirune como único conjunto ya adaptado; los ciudadanos LPC son la excepción documentada
+mientras LPC sea su origen; Kenney se conserva como placeholder; construcciones y demás
+elementos se adaptan poco a poco. La casa básica cumple la densidad pero su puerta sigue
+medida contra una figura de 46 px y queda pendiente en #104.
+
+---
+
 ## Recolectar de noche ya no rompe el panel de construcción
 
 **2026-11-30** · corrección · esquema sin cambios · 2013 tests en verde

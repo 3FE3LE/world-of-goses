@@ -9,20 +9,20 @@ using Xunit;
 namespace WorldofGoses.Tests;
 
 /// <summary>
-/// World art is drawn at 1:1 density: one source pixel is one pixel of the
-/// base render, before zoom and street perspective (inventory §1.4). For
-/// characters that means the native 64x64 LPC cell, never padded to 128 and
-/// then halved. These pin the frame every body ships, the scene offset that
-/// stands it on its feet, and that the macro does not rescale it.
+/// Citizens are the native 64x64 LPC cell, without the empty 128 padding they
+/// once had, and the macro draws them at half scale — the documented exception
+/// to the 1:1 standard while LPC is the source format (art-pipeline.md §3.1).
+/// These pin the frame every body ships, the scene offset that stands it on its
+/// feet, and the macro scale that keeps the citizen its established size.
 /// </summary>
 public class CharacterFrameDensityTests
 {
     private const int Frame = PresentationConstants.CitizenFrameSize;
 
     [Fact]
-    public void MacroDrawsTheCharacterFrameAtOneToOne()
+    public void MacroDrawsTheLpcFrameAtHalfScale()
     {
-        Assert.Equal(Vector2.One, CitizenSpriteCarrier.ScaleForState(CitizenSpriteCarrier.VisualState.Macro));
+        Assert.Equal(new Vector2(0.5f, 0.5f), CitizenSpriteCarrier.ScaleForState(CitizenSpriteCarrier.VisualState.Macro));
     }
 
     [Fact]

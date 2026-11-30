@@ -2509,8 +2509,8 @@ public partial class MacroStreetLiveView : Node2D
     private static Rect2 CitizenHoverRect(CitizenSpriteCarrier carrier)
     {
         Vector2 scaledSize = new(
-            Mathf.Max(StatusBadgeSize, PresentationConstants.CitizenFrameSize * Mathf.Abs(carrier.Scale.X)),
-            Mathf.Max(StatusBadgeSize, PresentationConstants.CitizenFrameSize * Mathf.Abs(carrier.Scale.Y)));
+            Mathf.Max(StatusBadgeSize, PresentationConstants.DetailedCitizenWidth * Mathf.Abs(carrier.Scale.X)),
+            Mathf.Max(StatusBadgeSize, PresentationConstants.DetailedCitizenHeight * Mathf.Abs(carrier.Scale.Y)));
         return new Rect2(carrier.Position - scaledSize * 0.5f, scaledSize);
     }
 
@@ -4686,7 +4686,7 @@ public partial class MacroStreetLiveView : Node2D
         float scaleY = Mathf.Abs(carrier.Scale.Y);
         float width = Mathf.Max(
             SelectionMarkMinimumWidthPx,
-            Mathf.Floor(PresentationConstants.CitizenFrameSize * scaleX * SelectionMarkBodyShare));
+            Mathf.Floor(PresentationConstants.DetailedCitizenWidth * scaleX * SelectionMarkBodyShare));
         float arm = Mathf.Max(SelectionMarkMinimumArmPx, Mathf.Floor(width * 0.34f));
         float left = Mathf.Floor(carrier.Position.X - width * 0.5f);
         float ground = Mathf.Floor(carrier.Position.Y + HeroFootOffsetMacroPx * scaleY);

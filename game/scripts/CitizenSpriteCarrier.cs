@@ -31,21 +31,27 @@ public partial class CitizenSpriteCarrier : Node2D
     public const float WalkSpeedPxPerSec =
         PixelMotion.StepPixels / PixelMotion.CadenceSeconds;
     /// <summary>
-    /// Macro-view magnification of the character frame: one, because world
-    /// art is drawn at 1:1 density — one source pixel is one pixel of the
-    /// 1280x720 base render before zoom and street perspective
-    /// (art/world-of-goses-sprite-production-inventory.md §1.4).
+    /// Macro-view magnification of the LPC character frame.
     ///
     /// <para>
-    /// It was <c>0.25</c> and then <c>0.5</c>: the LPC figure (~46 px) was
-    /// shrunk to sit beside 16 px Kenney props stretched to 32. That made a
-    /// citizen the only asset at twice the terrain's pixel density, and every
-    /// structure drawn at 1:1 looked twice its size beside one. The frame is
-    /// now the native 64x64 LPC cell; it is never rescaled, so the props that
-    /// still sit at half density are the ones flagged for redrawing.
+    /// This was <c>0.25</c>, chosen when the macro view had placeholder art
+    /// and an inhabitant only had to read as a presence. Against the finished
+    /// terrain — 16 px tiles at ×4, two-tile trees — a quarter-scale founder
+    /// reads as a dwarf standing in a normal-sized world. Half scale puts a
+    /// person at roughly the height of a bush and below the tree canopy,
+    /// which is the relationship the terrain art assumes. Kept a clean
+    /// fraction so the nearest-neighbour sampling stays on whole source
+    /// pixels.
+    /// </para>
+    /// <para>
+    /// A documented exception to the 1:1 density standard (32 × 32 tile,
+    /// docs/presentation/art-pipeline.md §3.1): LPC is authored at 64 × 64, so
+    /// while it is the source format the citizen stays at half scale. A 2026-11-30
+    /// attempt at scale 1 doubled the citizen's size in the world and was
+    /// reverted; do not change this to force 1:1 on LPC art.
     /// </para>
     /// </summary>
-    private static readonly Vector2 MacroScale = Vector2.One;
+    private static readonly Vector2 MacroScale = new(0.5f, 0.5f);
 
     public CitizenId Id { get; private set; }
     public LineageId Lineage { get; private set; }

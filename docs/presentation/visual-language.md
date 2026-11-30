@@ -117,17 +117,16 @@ sí dentro de este mismo archivo**. Un ciudadano no tiene tres tamaños.
 **Proporción con los edificios.** Un edificio base de una planta corresponde a un
 techo interior de unos 2,2 m con una persona de ~1,75 m: la figura ocupa el **80 %
 del techo interior**, pero sólo un **55–65 % del volumen exterior visible**, porque
-la fachada añade suelo y alero y el tejado añade su propio plano. Con un ciudadano
-cuya altura dibujada ronda los 46 px de su lienzo de 64 (la figura LPC nativa), la
-puerta mide lo justo para que entre y el edificio de una planta queda en torno a
-70–96 px de alto según su tejado.
+la fachada añade suelo y alero y el tejado añade su propio plano. El ciudadano LPC
+mide ~46 px en su lienzo de 64 y el macro lo dibuja a 0,5, así que en el mundo ocupa
+~23 px: contra ese tamaño se miden puertas y plantas.
 
-**Densidad 1:1.** Todo el arte del mundo se dibuja a la densidad de la casilla de
-terreno: un píxel fuente es un píxel del lienzo lógico, antes del zoom, la perspectiva
-de calle y el reescalado de ventana. El ciudadano se dibuja a escala 1, no reducido;
-las categorías difieren en dimensiones, no en densidad (`art-pipeline.md` §3.1). Zoom,
-perspectiva y ventana se aplican por igual a todo el arte, así que lo que se amplía o
-se deforma lo hace de forma homogénea.
+**Estándar: casilla de 32 × 32 a densidad 1:1** (DEC-0042). Un píxel fuente es un
+píxel del lienzo lógico, antes del zoom, la perspectiva de calle y el reescalado de
+ventana; las categorías difieren en dimensiones, no en densidad (`art-pipeline.md`
+§3.1). La excepción documentada son los ciudadanos LPC, dibujados a 0,5 mientras LPC
+sea su formato de origen. Zoom, perspectiva y ventana se aplican por igual a todo el
+arte.
 
 Lo que sí es un eje independiente es el **alto del lienzo**, y por dos razones que
 no son «una planta se ve baja»:

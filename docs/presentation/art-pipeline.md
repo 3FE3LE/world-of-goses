@@ -104,12 +104,18 @@ Everything is authored against the 32-unit grid defined in
 [`visual-language.md`](visual-language.md). A source canvas is always a whole
 number of tiles; there is no "roughly this big".
 
-**Density is 1:1 for all world art.** One pixel of source art is one pixel of
-the base render (the 1280 × 720 viewport), before camera zoom, street
-perspective or the window's stretch to the screen. No world asset is authored
-at 2× and drawn at 0.5, or authored small and stretched; every asset shares the
-ground tile's density (32 px of art for a 32 px tile) and differs only in how
-many pixels it needs to be its real size in the world. Four things are kept
+**The reference is a 32 × 32 tile at 1:1 density** (DEC-0042). One pixel of
+source art is one pixel of the base render (the 1280 × 720 viewport), before
+camera zoom, street perspective or the window's stretch to the screen. Final
+world art is designed at that density from the start — never authored at 2× and
+drawn at 0.5, or authored small and stretched — and differs only in how many
+pixels it needs to be its real size in the world. The Eirune ground tileset is
+the one set that meets it today.
+
+**One documented exception: LPC citizens.** LPC is authored as 64 × 64 cells; the
+macro draws them at 0.5, so the figure stands ~23 px in the world. While LPC is
+the source format this stays as it is: the scale is not changed and the sprites
+are not regenerated to force 1:1. Four things are kept
 apart and must not be confused:
 
 | Term | What it is | Example |
@@ -130,11 +136,11 @@ is recorded in [`asset-inventory.md`](asset-inventory.md) §Pixel density.
 | --- | ---: | --- |
 | Ground tile | 32 × 32 | one tile |
 | Loose ground prop (branch, stone, bush) | 32 × 32 | occupies one tile |
-| Bush | 32 × 32 | one tile; the plant stands ~16–24 px, below a citizen's chest |
-| Tree | 64 × 96 to 64 × 128 | 3–4 tiles tall, authored as **one** canvas, not canopy and trunk apart; the trunk stands on one tile, the crown may overhang it (navigation keeps the tile) |
-| Citizen — macro, building scene and expedition alike | 64 × 64 | **one canvas for every scale**, the native LPC cell, drawn at scale 1. The figure stands ~46 px on the frame's baseline (row 62). The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
+| Bush | 32 × 32 | one tile; the plant stands ~10–16 px, below the ~23 px citizen's chest |
+| Tree | 32 × 64 to 64 × 96 | 2–3 tiles tall, authored as **one** canvas, not canopy and trunk apart; the trunk stands on one tile, the crown may overhang it (navigation keeps the tile) |
+| Citizen — macro, building scene and expedition alike | 64 × 64 (LPC cell) | **one canvas for every scale.** The LPC exception above: drawn at 0.5 in the macro, so the ~46 px figure stands ~23 px in the world. The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
 | Bestiary creature | 64 × 64 or a whole multiple of it | shares the citizen's canvas so the shared reaction and effect clips register without adaptation |
-| Structure (building, gate, wall) | four views sized to the **solid** part of its footprint (§4.7; inventory §9.6) | the basic house is 64 wide and 64 deep inside a 96 × 96 lot; its height follows the door, which fits the ~46 px citizen. Never drawn into the lot's rect |
+| Structure (building, gate, wall) | four views sized to the **solid** part of its footprint (§4.7; inventory §9.6) | the basic house is 64 wide and 64 deep inside a 96 × 96 lot. Never drawn into the lot's rect. Its door and storey are measured against the ~23 px citizen; the current house is pending that adaptation |
 | Lineage emblem | 32 × 32 and 64 × 64 | inline hover glyph and card/banner |
 | UI icon | 32 × 32 | one tile, so an icon can sit in a world cell unchanged |
 

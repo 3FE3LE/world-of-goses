@@ -988,3 +988,27 @@ engine. Navigation still comes only from the domain footprint (§3.4); the views
 measure the solid part of that footprint and are drawn at their own size, never
 stretched to a frontage (§12.2).
 
+## DEC-0042 — Art standard: a 32 × 32 tile at 1:1 density; LPC citizens stay at half scale
+
+**Accepted** 2026-11-30 · presentation, art pipeline
+
+> **The reference is a 32 × 32 tile at 1:1 density: one source pixel is one pixel
+> of the 1280 × 720 base render, before zoom, perspective or window stretch. Final
+> world art is designed at that density from the start. LPC citizens are the one
+> documented exception: 64 × 64 cells drawn at 0.5 while LPC is their source.**
+
+**Why the exception.** LPC draws the figure at ~46 px in a 64 cell. Kept at the
+size it has in the world (~23 px beside 32 px tiles), it can only reach 1:1 by
+being reduced or redrawn at ~24 px; drawn at scale 1 it doubles its size in the
+world. Scale 1 was tried on 2026-11-30 and reverted. While LPC is the source the
+citizen keeps its scale, its 64 × 64 cells (the empty 128 padding they once had is
+gone, the pixels are unchanged) and its size.
+
+**What it settles.** The Eirune ground is the only set adapted today. Kenney
+assets stay as provisional placeholders, neither deleted nor replaced. Structures
+and every other element are pending adaptation to the 32 × 32, 1:1 standard and are
+reworked progressively, not all at once. No asset compensates a resolution
+difference with an arbitrary scale.
+
+**What it closes.** Further changes to the citizens' scale or resolution are out of
+scope until the character source format itself is replaced.

@@ -11,10 +11,10 @@ internal static class PresentationConstants
     public const int BaseUnit = 64;
 
     /// <summary>
-    /// Character frame: the native 64x64 LPC cell, drawn at 1:1 density in the
-    /// world (art/world-of-goses-sprite-production-inventory.md §1.4). The
-    /// figure stands on the frame's baseline, 62 px down, which the scene
-    /// offset puts at the node origin.
+    /// Character frame: the native 64x64 LPC cell, drawn at half scale in the
+    /// macro (<c>CitizenSpriteCarrier.MacroScale</c>). The figure stands on the
+    /// frame's baseline, 62 px down, which the scene offset puts at the node
+    /// origin.
     /// </summary>
     public const int CitizenFrameSize = 64;
 
