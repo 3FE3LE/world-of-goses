@@ -12,4 +12,8 @@ public enum CitizenAvailabilityReason
     OnExpedition = 3,
     Recovering = 4,
     Wounded = 5,
+
+    /// <summary>Busy working a resource patch on the ground
+    /// (<see cref="CitizenCommitmentKind.Gathering"/>).</summary>
+    Gathering = 6,
 }

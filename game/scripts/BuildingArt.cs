@@ -70,6 +70,28 @@ public static class BuildingArt
     };
 
     /// <summary>
+    /// Subject name of the structures the macro draws as a volume (four
+    /// views turned into depth slices, GitHub #104), or <c>null</c> for
+    /// kinds that still use their flat texture.
+    /// </summary>
+    public static string? GetVolumeSubject(BuildingKind kind) => kind switch
+    {
+        BuildingKind.Home => "home",
+        _ => null,
+    };
+
+    public const string FrontView = "front";
+    public const string SideView = "side";
+    public const string TopView = "top";
+    public const string BackView = "back";
+
+    /// <summary>Path of one of the four orthographic views a volume
+    /// subject exports (<see cref="FrontView"/>, <see cref="SideView"/>,
+    /// <see cref="TopView"/>, <see cref="BackView"/>).</summary>
+    public static string GetVolumeViewPath(string subject, string view) =>
+        AssetsRoot + subject + "_" + view + ".png";
+
+    /// <summary>
     /// Convenience for the construction panel: maps a construction
     /// intent (BasicShelter, Farm, Quarry) to the matching building
     /// texture, falling back to <c>null</c> when no art exists.

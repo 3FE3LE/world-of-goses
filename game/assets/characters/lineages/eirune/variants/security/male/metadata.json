@@ -5,12 +5,12 @@
   "principle": "Simbiosis y continuidad vital",
   "visual_translation": "fibras, células, hojas y ciclos de agua",
   "frame_size": [
-    128,
-    128
+    64,
+    64
   ],
   "baseline": [
-    64,
-    126
+    32,
+    62
   ],
   "animations": {
     "idle": {

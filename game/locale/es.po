@@ -2056,6 +2056,9 @@ msgstr "En expedición"
 msgid "ui.assignment.reason_recovering"
 msgstr "Recuperándose"
 
+msgid "ui.assignment.reason_gathering"
+msgstr "Recolectando"
+
 msgid "ui.assignment.remove_from"
 msgstr "Quitar de {0}"
 

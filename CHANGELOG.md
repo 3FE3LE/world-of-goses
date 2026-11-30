@@ -16,6 +16,86 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## El aldeano vuelve a su tamaño, y el estándar de arte queda cerrado
+
+**2026-11-30** · presentación · esquema sin cambios · 2013 tests en verde, captura del macro a 1280×720 y 1920×1080
+
+Dibujar a los ciudadanos LPC a escala 1 duplicó su tamaño en el mundo, así que se
+revierte: el macro vuelve a dibujarlos a 0,5, con la misma área de clic y la misma marca
+de selección que antes. Se conservan las celdas de 64 × 64 sin el margen vacío de 128
+—sus píxeles no cambiaron—, así que el aldeano se ve exactamente como antes.
+
+El estándar queda cerrado en DEC-0042: casilla de 32 × 32 a densidad 1:1, con el suelo de
+Eirune como único conjunto ya adaptado; los ciudadanos LPC son la excepción documentada
+mientras LPC sea su origen; Kenney se conserva como placeholder; construcciones y demás
+elementos se adaptan poco a poco. La casa básica cumple la densidad pero su puerta sigue
+medida contra una figura de 46 px y queda pendiente en #104.
+
+---
+
+## Recolectar de noche ya no rompe el panel de construcción
+
+**2026-11-30** · corrección · esquema sin cambios · 2013 tests en verde
+
+Desde que recolectar pasó a ser una actividad con duración (#75, agosto), un ciudadano
+recolectando no tenía motivo de disponibilidad: cada vez que el descanso nocturno
+cambiaba un edificio, el panel de construcción fallaba al refrescarse y se quedaba
+desactualizado. Una partida larga lo registró 222 veces. Ahora el ciudadano aparece como
+«Recolectando» en los paneles de asignación, construcción y expedición —antes, donde no
+fallaba, salía como disponible—, y un test recorre todos los compromisos para que uno
+nuevo no pueda llegar sin motivo.
+
+---
+
+## Una sola densidad de píxel: el aldeano a su tamaño real
+
+**2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2006 tests en verde, capturas del macro a 1280×720 y 1920×1080
+
+Todo el arte del mundo se dibuja ahora a densidad 1:1: un píxel fuente es un píxel del
+render base, antes del zoom y la perspectiva. El aldeano era la excepción —su celda LPC
+de 64 se rellenaba hasta 128 y el macro la reducía a la mitad—, así que junto a la casa,
+dibujada a 1:1, parecía de la mitad de alto que su puerta. Ahora el generador escribe la
+celda LPC nativa de 64 × 64 tal cual y el macro la dibuja a escala 1: el aldeano mide
+unos 46 px y entra por la puerta de su casa. Los 78 208 fotogramas de los 16 cuerpos y
+las 192 variantes de apariencia son idénticos píxel a píxel a la celda anterior; sólo
+desaparece el margen vacío.
+
+La casa básica queda más baja (planta de 52 px, tejado a 0,45) y gana dos ventanas que
+se adaptan al ancho de su fachada.
+
+El estándar y la distinción entre densidad, dimensiones, tamaño visual y escala de
+render quedan en `art-pipeline.md` §3.1; `asset-inventory.md` mide qué assets aún no lo
+cumplen: el suelo y los objetos de Kenney (media densidad, GitHub #109) y los
+placeholders de cantera y granja (#104). Ninguno se ha borrado ni sustituido.
+
+---
+
+## La casa tiene volumen y cambia de ángulo con la cámara
+
+**2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2004 tests en verde, captura del macro a 1280×720 y 1920×1080
+
+La casa básica deja de ser un sprite plano. El macro la dibuja por rebanadas de
+profundidad, cada una proyectada con la misma función que el suelo: al panear, la casa
+enseña el costado que mira al centro de la pantalla, paso a paso y sin saltos entre
+imágenes, y su tejado sigue la inclinación del suelo en cualquier calle. Como suelo y
+edificio comparten la proyección, no pueden discrepar. La casa mide ahora la parte sólida
+de su huella (64 × 64 de un lote de 96, con los márgenes laterales y el acceso frontal
+libres) y la fachada se planta detrás de ese acceso; el área de clic y las anclas leen
+sólo la fachada, así que no se mueven al panear (GitHub #104, DEC-0041).
+
+Todo eso sale de cuatro imágenes planas —fachada, costado, tejado y trasera— en
+`art/source/buildings/home.pxo`. Retocarlas en Pixelorama retoca todos los ángulos.
+`tools/New-StructureViews.ps1` escribe su primera versión con las reglas de proporción
+del ciudadano (planta, puerta, ventanas, contorno), y `Export-Art.ps1` gana la categoría
+`buildings`: compone las capas, rechaza alfa parcial, recorta cada vista y comprueba que
+las cuatro describen un solo sólido. §9.6 del inventario de sprites se reescribe con el
+formato nuevo.
+
+La cantera y la granja siguen con su sprite plano; la parcela de cultivo, con su dibujo
+propio.
+
+---
+
 ## Skills de Godot al día y un modelo por tipo de trabajo
 
 **2026-11-30** · herramientas de agentes · esquema sin cambios · sin medición (modo Fast)

@@ -66,7 +66,7 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$SupportedCategories = @("terrain", "characters")
+$SupportedCategories = @("terrain", "characters", "buildings")
 $AllCategories = @(
     "characters", "buildings", "terrain", "environments", "creatures",
     "items", "emblems", "effects", "audio", "ui")
@@ -98,6 +98,14 @@ $AnchorRgb = @{
     fx_origin = "FF0080"
 }
 $AnchorNames = @("head", "hand_main", "hand_off", "hip", "back", "feet", "fx_origin")
+
+# ---------------------------------------------------------------- buildings
+
+# GitHub #104: a structure .pxo holds four orthographic views, one frame each,
+# tagged by name. The game derives every angle from them (VolumeSlicer), so
+# these four images are the whole of a structure's art. Order is the order the
+# report prints them in.
+$VolumeViews = @("front", "side", "top", "back")
 
 # ---------------------------------------------------------------- helpers
 
@@ -222,6 +230,126 @@ function Read-FrameCells($archive, $manifest, [string]$source) {
         Fps        = $fps
         Layers     = $layers
     }
+}
+
+<#
+CATEGORY DISPATCH (1 of 2, buildings) — view reader for structure .pxo files.
+
+Each of the four views is the frame its tag starts on. Every visible pixel
+layer is composited bottom to top, so the generated base and the artist's
+`retoque` layer export as one image; an opaque pixel above replaces the one
+below. Partial alpha is refused: the pipeline has none, and a half-transparent
+pixel would decide solidity by accident.
+
+Each view is then cropped to its opaque bounding box. That is exact for a
+solid: the facade spans the full width and height, the side the full depth
+and height, the roof the full width and depth. The crop makes the views
+independent of where on the canvas the artist drew them, and the size check
+afterwards catches a view that does not agree with the other three.
+#>
+function Read-VolumeViews($archive, $manifest, [string]$source) {
+    $width = [int]$manifest.size_x
+    $height = [int]$manifest.size_y
+    $expected = $width * $height * 4
+
+    $frameOf = @{}
+    foreach ($tag in @($manifest.tags)) { $frameOf["$($tag.name)".Trim()] = [int]$tag.from }
+
+    $views = [ordered]@{}
+    foreach ($view in $VolumeViews) {
+        if (-not $frameOf.ContainsKey($view)) {
+            throw "$source has no frame tagged '$view'; a structure needs frames tagged $($VolumeViews -join ', ')."
+        }
+        $frame = $frameOf[$view]
+        $composite = New-Object byte[] $expected
+        $disk = 0
+        foreach ($layer in @($manifest.layers)) {
+            $disk++
+            if ([int]$layer.type -ne 0 -or -not $layer.visible) { continue }
+            if ([double]$layer.opacity -ne 1.0 -or [int]$layer.blend_mode -ne 0) {
+                throw ("Layer '$($layer.name)' in $source uses opacity $($layer.opacity) or blend mode " +
+                    "$($layer.blend_mode). Structure views composite opaque layers in normal mode only.")
+            }
+            $bytes = Read-Entry $archive "image_data/frames/$frame/layer_$disk" $source
+            if ($bytes.Length -ne $expected) {
+                throw "View '$view' layer '$($layer.name)' in $source is $($bytes.Length) bytes; expected $expected (raw RGBA)."
+            }
+            for ($i = 0; $i -lt $expected; $i += 4) {
+                $alpha = $bytes[$i + 3]
+                if ($alpha -eq 0) { continue }
+                if ($alpha -ne 255) {
+                    $pixel = $i / 4
+                    throw ("View '$view' layer '$($layer.name)' in $source has partial alpha ($alpha) at " +
+                        "($($pixel % $width), $([math]::Floor($pixel / $width))). Structures use opaque or empty pixels only.")
+                }
+                [Array]::Copy($bytes, $i, $composite, $i, 4)
+            }
+        }
+        $views[$view] = Get-OpaqueCrop $composite $width $height "$source view '$view'"
+    }
+
+    $front = $views["front"]; $side = $views["side"]; $top = $views["top"]; $back = $views["back"]
+    $problems = @()
+    if ($top.Width -ne $front.Width) { $problems += "top is $($top.Width) wide, front is $($front.Width)" }
+    if ($back.Width -ne $front.Width) { $problems += "back is $($back.Width) wide, front is $($front.Width)" }
+    if ($top.Height -ne $side.Width) { $problems += "top is $($top.Height) deep, side is $($side.Width)" }
+    if ($side.Height -ne $front.Height) { $problems += "side is $($side.Height) tall, front is $($front.Height)" }
+    if ($back.Height -ne $front.Height) { $problems += "back is $($back.Height) tall, front is $($front.Height)" }
+    if ($problems.Count -gt 0) {
+        throw "The four views of $source do not describe one solid: $($problems -join '; ')."
+    }
+    return $views
+}
+
+function Get-OpaqueCrop([byte[]]$pixels, [int]$width, [int]$height, [string]$label) {
+    $minX = $width; $minY = $height; $maxX = -1; $maxY = -1
+    for ($y = 0; $y -lt $height; $y++) {
+        for ($x = 0; $x -lt $width; $x++) {
+            if ($pixels[(($y * $width) + $x) * 4 + 3] -eq 0) { continue }
+            if ($x -lt $minX) { $minX = $x }; if ($x -gt $maxX) { $maxX = $x }
+            if ($y -lt $minY) { $minY = $y }; if ($y -gt $maxY) { $maxY = $y }
+        }
+    }
+    if ($maxX -lt 0) { throw "$label is empty." }
+    $cropWidth = $maxX - $minX + 1
+    $cropHeight = $maxY - $minY + 1
+    $crop = New-Object byte[] ($cropWidth * $cropHeight * 4)
+    for ($y = 0; $y -lt $cropHeight; $y++) {
+        [Array]::Copy($pixels, ((($minY + $y) * $width) + $minX) * 4, $crop, $y * $cropWidth * 4, $cropWidth * 4)
+    }
+    return @{ Width = $cropWidth; Height = $cropHeight; Pixels = $crop }
+}
+
+<#
+CATEGORY DISPATCH (2 of 2, buildings) — one PNG per view, promoted under the
+name BuildingArt.GetVolumeViewPath reads: <subject>_<view>.png. A small lock
+records each view's size and hash so the report can say which view changed.
+#>
+function Export-VolumeViews([string]$subject, $views, [bool]$dryRun) {
+    $exportDir = Join-Path $repoRoot "art/exports/buildings"
+    $promoteDir = Join-Path $repoRoot "game/assets/buildings"
+    $lockPath = Join-Path $exportDir "$subject.views.json"
+    $previous = $null
+    if (Test-Path -LiteralPath $lockPath) { $previous = Get-Content -Raw -LiteralPath $lockPath | ConvertFrom-Json }
+
+    $record = [ordered]@{}
+    foreach ($view in $VolumeViews) {
+        $image = $views[$view]
+        $hash = Get-PixelHash $image.Pixels
+        $record[$view] = [ordered]@{ size = @($image.Width, $image.Height); hash = $hash }
+        $was = if ($null -ne $previous) { $previous.views.$view } else { $null }
+        $state = if ($null -eq $was) { "new" } elseif ($was.hash -eq $hash) { "unchanged" } else { "CHANGED" }
+        Write-Output ("  {0,-6} {1,4}x{2,-4} {3}" -f $view, $image.Width, $image.Height, $state)
+        if ($dryRun) { continue }
+        $exportPath = Join-Path $exportDir "${subject}_$view.png"
+        Write-Sheet @(, $image.Pixels) $image.Width $image.Height 1 $exportPath | Out-Null
+        New-Item -ItemType Directory -Force -Path $promoteDir | Out-Null
+        Copy-Item -LiteralPath $exportPath -Destination (Join-Path $promoteDir "${subject}_$view.png") -Force
+    }
+    if ($dryRun) { Write-Output "  (check only - nothing written)"; return }
+    [ordered]@{ subject = $subject; category = "buildings"; views = $record } |
+        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $lockPath -Encoding utf8
+    Write-Output "  promoted to game/assets/buildings/${subject}_<view>.png"
 }
 
 function Measure-Cell([byte[]]$pixels, [int]$width, [int]$height) {
@@ -617,7 +745,25 @@ function Export-Subject([string]$category, [string]$subject) {
         return @()
     }
 
-    $source = Join-Path $repoRoot "art/source/$category/$subject.pxo"
+    if ($category -eq "buildings") {
+        $source = @("pxo", "pxm") | ForEach-Object { Join-Path $repoRoot "art/source/$category/$subject.$_" } |
+            Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        if ($null -eq $source) {
+            Write-Warning "No source at art/source/$category/$subject.pxo (or .pxm)."
+            return @()
+        }
+        Write-Output ""
+        Write-Output "=== $category/$subject ==="
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($source)
+        try {
+            $manifest = Read-PxoManifest $archive $source
+            $views = Read-VolumeViews $archive $manifest $source
+        }
+        finally { $archive.Dispose() }
+        Export-VolumeViews $subject $views $Check.IsPresent
+        return @()
+    }
+
     $source = Join-Path $repoRoot "art/source/$category/$subject.pxo"
     $sheetPath = Join-Path $repoRoot "art/exports/$category/${subject}_sheet.png"
     $lockPath = Join-Path $repoRoot "art/exports/$category/$subject.tiles.json"

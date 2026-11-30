@@ -1004,6 +1004,7 @@ public partial class ExpeditionPanel : Control
                 UiText.Format("ui.assignment.reason_construction", ResolveLocationName(panelState, member)),
             CitizenAvailabilityReason.OnExpedition => UiText.Get("ui.assignment.reason_expedition"),
             CitizenAvailabilityReason.Recovering => UiText.Get("ui.assignment.reason_recovering"),
+            CitizenAvailabilityReason.Gathering => UiText.Get("ui.assignment.reason_gathering"),
             CitizenAvailabilityReason.Wounded => UiText.Get("ui.assignment.reason_wounded"),
             _ => UiText.Get("Available"),
         };

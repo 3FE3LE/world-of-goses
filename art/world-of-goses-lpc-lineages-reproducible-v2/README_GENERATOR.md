@@ -151,7 +151,7 @@ Para añadir `run`:
 
 4. Ejecuta `build.ps1`.
 
-El motor aplicará automáticamente la misma piel, ropa, cabeza, cabello y accesorios a cada frame, exportará tiras `128×128` y actualizará los `SpriteFrames.tres`.
+El motor aplicará automáticamente la misma piel, ropa, cabeza, cabello y accesorios a cada frame, exportará tiras de celdas `64×64` y actualizará los `SpriteFrames.tres`.
 
 ### Hojas de una sola fila (`sheet_mirror`)
 

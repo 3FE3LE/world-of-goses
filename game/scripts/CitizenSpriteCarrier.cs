@@ -43,6 +43,13 @@ public partial class CitizenSpriteCarrier : Node2D
     /// fraction so the nearest-neighbour sampling stays on whole source
     /// pixels.
     /// </para>
+    /// <para>
+    /// A documented exception to the 1:1 density standard (32 × 32 tile,
+    /// docs/presentation/art-pipeline.md §3.1): LPC is authored at 64 × 64, so
+    /// while it is the source format the citizen stays at half scale. A 2026-11-30
+    /// attempt at scale 1 doubled the citizen's size in the world and was
+    /// reverted; do not change this to force 1:1 on LPC art.
+    /// </para>
     /// </summary>
     private static readonly Vector2 MacroScale = new(0.5f, 0.5f);
 

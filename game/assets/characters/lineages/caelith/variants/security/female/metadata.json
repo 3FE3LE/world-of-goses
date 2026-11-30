@@ -5,12 +5,12 @@
   "principle": "Síntesis y conocimiento",
   "visual_translation": "retículas, nodos, diagramas y conexiones",
   "frame_size": [
-    128,
-    128
+    64,
+    64
   ],
   "baseline": [
-    64,
-    126
+    32,
+    62
   ],
   "animations": {
     "idle": {

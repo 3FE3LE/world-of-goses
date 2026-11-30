@@ -104,15 +104,43 @@ Everything is authored against the 32-unit grid defined in
 [`visual-language.md`](visual-language.md). A source canvas is always a whole
 number of tiles; there is no "roughly this big".
 
+**The reference is a 32 × 32 tile at 1:1 density** (DEC-0042). One pixel of
+source art is one pixel of the base render (the 1280 × 720 viewport), before
+camera zoom, street perspective or the window's stretch to the screen. Final
+world art is designed at that density from the start — never authored at 2× and
+drawn at 0.5, or authored small and stretched — and differs only in how many
+pixels it needs to be its real size in the world. The Eirune ground tileset is
+the one set that meets it today.
+
+**One documented exception: LPC citizens.** LPC is authored as 64 × 64 cells; the
+macro draws them at 0.5, so the figure stands ~23 px in the world. While LPC is
+the source format this stays as it is: the scale is not changed and the sprites
+are not regenerated to force 1:1. Four things are kept
+apart and must not be confused:
+
+| Term | What it is | Example |
+| --- | --- | --- |
+| **Density** | source pixels per base-render pixel | 1, for every world asset |
+| **Asset dimensions** | the canvas or image size | a citizen frame is 64 × 64, a ground tile 32 × 32 |
+| **Visual size** | what the subject occupies in the world, in tiles | a citizen stands ~46 px, about 1.5 tiles |
+| **Render scale** | what the engine applies afterwards: zoom, street perspective (`StreetDepthProjection`), window stretch | ×0.88 per street of depth |
+
+Render scale applies to every asset alike, so the 1:1 rule holds in the source
+and survives any zoom or perspective. A canvas larger than the subject is
+padding, not a change of density; a subject drawn into a rect of a different
+size is a density change, and is not allowed for new art. The UI lives in
+screen space and is outside this rule. Which existing assets do not meet it yet
+is recorded in [`asset-inventory.md`](asset-inventory.md) §Pixel density.
+
 | Subject | Source canvas | Why |
 | --- | ---: | --- |
 | Ground tile | 32 × 32 | one tile |
 | Loose ground prop (branch, stone, bush) | 32 × 32 | occupies one tile |
-| Tree, two tiles tall | 32 × 64 | authored as **one** canvas, not canopy and trunk apart |
-| Citizen — macro, building scene and expedition alike | 64 × 64 | **one canvas for every scale.** The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
+| Bush | 32 × 32 | one tile; the plant stands ~10–16 px, below the ~23 px citizen's chest |
+| Tree | 32 × 64 to 64 × 96 | 2–3 tiles tall, authored as **one** canvas, not canopy and trunk apart; the trunk stands on one tile, the crown may overhang it (navigation keeps the tile) |
+| Citizen — macro, building scene and expedition alike | 64 × 64 (LPC cell) | **one canvas for every scale.** The LPC exception above: drawn at 0.5 in the macro, so the ~46 px figure stands ~23 px in the world. The macro needs four directions, the expedition one mirrored side view; the size never changes, so the lateral clips serve both |
 | Bestiary creature | 64 × 64 or a whole multiple of it | shares the citizen's canvas so the shared reaction and effect clips register without adaptation |
-| Standard-lot building | 96 × 96 for one storey; taller only when the subject is taller | width comes from the footprint (3 × 3 tiles, `LotUnitPx`). One storey checks out at 96: a ~56 px citizen against a ~96 px sprite is the real 55–65 % of a single storey seen from outside. **Height is a separate axis** — raise it, in whole tiles, for more storeys or when the near-row roof plane needs the room |
-| Double-frontage building | 192 wide, same height rule | footprint 6 × 3 tiles |
+| Structure (building, gate, wall) | four views sized to the **solid** part of its footprint (§4.7; inventory §9.6) | the basic house is 64 wide and 64 deep inside a 96 × 96 lot. Never drawn into the lot's rect. Its door and storey are measured against the ~23 px citizen; the current house is pending that adaptation |
 | Lineage emblem | 32 × 32 and 64 × 64 | inline hover glyph and card/banner |
 | UI icon | 32 × 32 | one tile, so an icon can sit in a world cell unchanged |
 
@@ -190,8 +218,8 @@ assumption about adjacency.
 
 ### 4.4 Adding a category
 
-Only the reader varies: a tileset yields cells of one size, a building yields
-construction phases as canvas frames, a character yields animation frames.
+Only the reader varies: a tileset yields cells of one size, a structure yields
+four tagged views, a character yields animation frames.
 Grid composition, hashing, the lockfile, promotion and the report are shared.
 The two places to extend are marked `CATEGORY DISPATCH` in the script. An
 unsupported category fails by name rather than exporting something plausible
@@ -219,6 +247,27 @@ example `--expect-size 64x64 --require-alpha` on a character frame, and
 index greys. They verify; they do not author. The skill's import and
 engine-setting advice yields to this file.
 
+### 4.7 Structures: four views, not a sprite
+
+A structure (`buildings`) is not exported as a sprite. Its `.pxo` holds four
+orthographic views, one frame each, tagged `front`, `side`, `top` and `back`;
+the game slices them by depth and projects every slice like the ground, so the
+four images are the whole of its art and every angle comes from them. The
+contract — what each view is, its orientation, how the solid is built — is
+`art/world-of-goses-sprite-production-inventory.md` §9.6.
+
+```powershell
+pwsh ./tools/New-StructureViews.ps1 -Subject home       # first version, by proportion rules
+pwsh ./tools/Export-Art.ps1 -Category buildings -Subject home
+```
+
+`New-StructureViews.ps1` refuses to overwrite an existing source without
+`-Force`, because the source may already hold retouching. The exporter
+composites the visible layers of each view (`generado` under `retoque`), refuses
+partial alpha, crops each view to its opaque bounds, checks that the four agree
+on one solid, and writes `<subject>_<view>.png` plus `<subject>.views.json`
+(size and hash per view, so the report says which view changed).
+
 ## 5. Imports
 
 - **Final location:** `game/assets/<category>/`.
@@ -238,7 +287,8 @@ engine-setting advice yields to this file.
 
 The detailed lineage character set lives at
 `game/assets/characters/lineages/<lineage>/<male|female>/`. It contains
-16 Godot scenes backed by `SpriteFrames` resources and 128 × 128 cells
+16 Godot scenes backed by `SpriteFrames` resources and 64 × 64 cells (the
+native LPC cell, baseline `[32, 62]`, scene offset `(0, -30)`)
 for 14 animations (`idle`, `combat_idle`, `walk`, `run`, `jump`, `climb`,
 `sit`, `hurt`, `slash`, `thrust`, `halfslash`, `backslash`, `shoot`,
 `spellcast`) in four directions. Runtime selection is

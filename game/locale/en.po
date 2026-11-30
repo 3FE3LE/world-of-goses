@@ -1901,6 +1901,9 @@ msgstr "On expedition"
 msgid "ui.assignment.reason_recovering"
 msgstr "Recovering"
 
+msgid "ui.assignment.reason_gathering"
+msgstr "Gathering"
+
 msgid "ui.assignment.remove_from"
 msgstr "Remove from {0}"
 

@@ -1,0 +1,34 @@
+{
+  "subject": "home",
+  "category": "buildings",
+  "views": {
+    "front": {
+      "size": [
+        64,
+        71
+      ],
+      "hash": "76ef52f5dd8ee4c2edf459eed91bd602bbecff61e66b035356613333afd99771"
+    },
+    "side": {
+      "size": [
+        64,
+        71
+      ],
+      "hash": "c9f0a32cf625670fbac3a54d82c45a3c42c77625226c75935f18ecbc0a3fcf3c"
+    },
+    "top": {
+      "size": [
+        64,
+        64
+      ],
+      "hash": "e3a9768a44b6efa7977ee54d5c2abbe765efddc22d084adc2860db99ae0e8d9c"
+    },
+    "back": {
+      "size": [
+        64,
+        71
+      ],
+      "hash": "e5c28a6fbe0f3beee11ec17c781f34931763f4ae803de6ad59127f53e3b7ff67"
+    }
+  }
+}

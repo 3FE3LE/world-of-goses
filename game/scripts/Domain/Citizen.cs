@@ -60,6 +60,7 @@ public sealed class Citizen
         CitizenCommitmentKind.Construction => CitizenAvailabilityReason.AssignedToConstruction,
         CitizenCommitmentKind.Expedition => CitizenAvailabilityReason.OnExpedition,
         CitizenCommitmentKind.Recovery => CitizenAvailabilityReason.Recovering,
+        CitizenCommitmentKind.Gathering => CitizenAvailabilityReason.Gathering,
         _ => throw new InvalidOperationException($"Unknown commitment kind {Commitment.Kind}."),
     };
     public bool IsAvailable => Commitment.IsAvailable && !IsWounded;

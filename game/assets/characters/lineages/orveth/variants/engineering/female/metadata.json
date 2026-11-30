@@ -5,12 +5,12 @@
   "principle": "Valor y reciprocidad",
   "visual_translation": "sellos, unidades repetidas, reserva y simetría",
   "frame_size": [
-    128,
-    128
+    64,
+    64
   ],
   "baseline": [
-    64,
-    126
+    32,
+    62
   ],
   "animations": {
     "idle": {

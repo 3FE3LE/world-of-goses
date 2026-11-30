@@ -9,5 +9,5 @@ sprite_frames = ExtResource("1_frames")
 animation = &"idle_down"
 autoplay = "idle_down"
 centered = true
-offset = Vector2(0, -62)
+offset = Vector2(0, -30)
 script = ExtResource("2_script")

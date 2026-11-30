@@ -117,30 +117,36 @@ sí dentro de este mismo archivo**. Un ciudadano no tiene tres tamaños.
 **Proporción con los edificios.** Un edificio base de una planta corresponde a un
 techo interior de unos 2,2 m con una persona de ~1,75 m: la figura ocupa el **80 %
 del techo interior**, pero sólo un **55–65 % del volumen exterior visible**, porque
-la fachada añade suelo y alero y el tejado añade su propio plano. Con un ciudadano
-cuya altura dibujada típica ronda los 56 px de su lienzo de 64, eso sitúa un
-edificio de una planta en torno a **96 px de alto**, que es exactamente la cifra
-heredada. **La proporción de una planta ya es correcta.**
+la fachada añade suelo y alero y el tejado añade su propio plano. El ciudadano LPC
+mide ~46 px en su lienzo de 64 y el macro lo dibuja a 0,5, así que en el mundo ocupa
+~23 px: contra ese tamaño se miden puertas y plantas.
+
+**Estándar: casilla de 32 × 32 a densidad 1:1** (DEC-0042). Un píxel fuente es un
+píxel del lienzo lógico, antes del zoom, la perspectiva de calle y el reescalado de
+ventana; las categorías difieren en dimensiones, no en densidad (`art-pipeline.md`
+§3.1). La excepción documentada son los ciudadanos LPC, dibujados a 0,5 mientras LPC
+sea su formato de origen. Zoom, perspectiva y ventana se aplican por igual a todo el
+arte.
 
 Lo que sí es un eje independiente es el **alto del lienzo**, y por dos razones que
 no son «una planta se ve baja»:
 
 - Un edificio de más de una planta necesita más alto sin cambiar su huella.
-- El plano del tejado **se abre en las filas cercanas y se cierra en las lejanas**
-  (§Ciudad macro), así que el lienzo debe caber el frame más alto de la serie.
+- El tejado necesita sitio por encima de la fachada: se ve desde arriba con la
+  misma compresión que el suelo de su calle (§Ciudad macro).
 
 Por tanto: la huella de un lote estándar sigue siendo 96 × 96; el ancho del lienzo
 sale de la huella, y el alto se mide contra la figura y se redondea a tile entero.
 Las dos proporciones que se miden son distintas y las dos deben cumplirse: figura
 contra fachada ≈ 75–85 %, figura contra sprite completo ≈ 55–65 %.
 
-**Los frames de un edificio son de perspectiva, no de animación.** El código
-reescala por profundidad (`HorizontalScale`, `ProjectedRowScreenY`), pero un
-reescalado no cambia el escorzo del tejado: una fila cercana ve su plano superior y
-una lejana casi no. La fachada se autora una vez y la escala el código; el **plano
-del tejado se autora una vez por fila de descanso de la ventana de cámara**. El
-número de frames lo acota la ventana (unas cuatro filas), nunca el tamaño del
-mundo.
+**Un edificio son cuatro vistas planas, no una serie de frames** (DEC-0041,
+GitHub #104). Fachada, costado, tejado y trasera se dibujan una vez; el juego corta
+el volumen que describen en rebanadas paralelas a la fachada y proyecta cada una con
+la misma función que el suelo (`StreetDepthProjection`). Al panear, el edificio
+enseña el costado que mira al centro de la pantalla y su tejado sigue la inclinación
+del suelo en cualquier calle, sin frames por ángulo ni por profundidad. El contrato de
+las vistas está en `art/world-of-goses-sprite-production-inventory.md` §9.6.
 
 ## Profundidad y desniveles
 
@@ -177,8 +183,11 @@ Aplica solo a la ciudad macro — un espacio grande, no contenido, donde la
 elevación plana no comunica distancia. En vez de eso: escala pseudo-3D por
 profundidad, al estilo de las pistas y obstáculos de los juegos de carreras
 Atari (Pole Position, Out Run). Sigue siendo 2D puro (sprites/tiles
-reescalados por código, no un motor 3D ni geometría extruida) — no
-contradice "No 2.5D como dirección principal".
+reescalados por código, no un motor 3D ni mallas). Las estructuras se apilan
+como rebanadas planas derivadas de cuatro vistas (sprite stacking, DEC-0041):
+cada rebanada es un sprite reescalado con la proyección del suelo, nunca
+geometría que el motor ilumine o rote — no contradice "No 2.5D como dirección
+principal".
 
 - Un elemento más arriba en pantalla (más lejos) se ve **más pequeño y más
   angosto**; más abajo (más cerca), **más grande y más ancho**. El
