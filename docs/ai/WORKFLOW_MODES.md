@@ -115,6 +115,30 @@ change, stop and re-classify.
 6. **When ambiguous, escalate one level.** Spending a few extra seconds
    on the right review beats under-shipping a regression.
 
+## Model per task (Claude Code)
+
+The model follows the **kind of work**, not the agent. The session that
+spawns a subagent passes `model` on every call from this table; the
+`model:` in an agent's frontmatter is only the fallback when a call
+omits it, and `sonnet` is the default when nothing else applies.
+
+| Work | Model |
+| --- | --- |
+| Read-only: locate code, inventory files, read state, summarize a diff or a document | `haiku` |
+| Bug with a known symptom, small change, rename, test addition, copy or locale tweak, mechanical sync | `sonnet` |
+| Implementation of an already-decided design or handoff | `sonnet` |
+| Design of a new UI surface, screen flow, layout, visual language or player-facing interaction — design and its scene/Control build | `opus` |
+| Design of a mechanic, schema, migration, architecture boundary, or a cross-domain sequence | `opus` |
+| Bug whose cause is still unknown after one `sonnet` attempt, or that spans two or more domains | `opus` |
+| `quality-guardian` review: LOW risk | `sonnet` |
+| `quality-guardian` review: MEDIUM or HIGH risk, and any RELEASE-mode work | `opus` |
+
+When a task mixes kinds, split it: `opus` decides and writes the
+handoff, `sonnet` implements it, `haiku` gathers what either needs to
+read. UI is the exception — a new surface is designed and built by the
+same `opus` pass, because its layout is the design; later fixes to that
+surface go back to `sonnet`.
+
 ## Tools that help pick the mode
 
 - `tools/Get-VerificationPlan.ps1` — deterministic planner that reads

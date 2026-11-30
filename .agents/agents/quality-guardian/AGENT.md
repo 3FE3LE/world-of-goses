@@ -114,6 +114,23 @@ catalogue.
 - `dotnet-diagnostics` (on demand) when the change claims a
   performance improvement.
 
+## Model
+
+- `opus` — fallback only, when a call omits `model`; LOW-risk reviews are called with `sonnet`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-csharp` when the diff adds or changes a Godot C# node.
+- `godot-ui-control` when the diff touches a Control tree (input-swallowing panels).
+- `save-systems` when the diff touches persistence or schema version.
+- `performance-optimization` when the change claims a performance improvement.
+
 ## Working procedure
 
 1. Read the handoff in

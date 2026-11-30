@@ -66,6 +66,21 @@ This agent has **mandatory** consultations, not optional:
 - `godot-presentation` only when the change touches the expedition
   panel or the world map visual layer.
 
+## Model
+
+- `sonnet` — fallback only, when a call omits `model`; mechanic design is called with `opus`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-tilemap` only when the change touches the parcel or world-map layer.
+- `performance-optimization` for offline catch-up cost.
+
 ## Working procedure
 
 1. Read `docs/systems/expeditions.md`.

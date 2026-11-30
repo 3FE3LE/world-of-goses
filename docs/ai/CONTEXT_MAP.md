@@ -29,6 +29,19 @@ duplicates a project-domain skill; project rules always come from
 specifics are delegated to the verified upstream provider installed
 by `Install-GodotDotNetSkills.ps1`.
 
+Those upstream engine skills (`godot-*` and the engine-neutral
+disciplines, installed with `-Preset Full` and pinned in
+`skills-lock.json`) reach a subagent in two bounded ways. Each
+`AGENT.md` lists them under `## Preloaded engine skills` — copied into
+the mirror's `skills:` frontmatter by `Sync-AgentContext.ps1`, so keep
+it to one or two — and under `## On-demand engine skills`, which the
+agent reads from `.claude/skills/<id>/SKILL.md` only when the listed
+trigger fires. The same file's `## Model` section sets the mirror's
+fallback `model:` (`sonnet` when absent), and `.claude/settings.json`
+sets `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` for the built-in subagents.
+The model actually used is chosen per task, not per agent — see
+[`WORKFLOW_MODES.md`](WORKFLOW_MODES.md) → "Model per task".
+
 ## How to use this file
 
 1. **Find the row that matches the request.** If several match, the

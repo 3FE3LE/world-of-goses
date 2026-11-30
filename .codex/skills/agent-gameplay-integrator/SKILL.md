@@ -56,6 +56,22 @@ adds latency and obscures ownership.
 - `dotnet-testing` when a cross-domain test is required.
 - `vertical-slice-validation` whenever the active slice changes.
 
+## Model
+
+- `opus` — fallback only, when a call omits `model`; its usual work is cross-domain sequencing. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-csharp` when the cross-domain work lands in a C# node.
+- `godot-nodes-scenes` when the sequence adds, moves, or instantiates a scene.
+- `godot-signals-groups` when two domains must communicate through the scene tree.
+
 ## Working procedure
 
 1. Read `docs/ai/CONTEXT_MAP.md` and identify every route that applies.

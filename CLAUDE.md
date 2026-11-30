@@ -39,6 +39,11 @@ Pick a workflow mode (`SURGICAL` / `FEATURE` / `RELEASE`) and risk tier
 does not activate a domain skill — see
 [`docs/ai/DOMAIN_CONSULTATION.md`](docs/ai/DOMAIN_CONSULTATION.md).
 
+Every subagent call passes `model` from the "Model per task" table in
+`WORKFLOW_MODES.md`: `haiku` reads, `sonnet` fixes and implements (the
+default), `opus` designs — new UI surfaces, mechanics, schemas,
+cross-domain sequences, unexplained bugs, and MEDIUM/HIGH reviews.
+
 Canonical skills live at `.agents/skills/<id>/SKILL.md`. Canonical agents
 live at `.agents/agents/<id>/AGENT.md`. Claude Code discovers mirrors at
 `.claude/skills/<id>/SKILL.md` and `.claude/agents/<id>.md`. **Edit

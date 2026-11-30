@@ -1,6 +1,10 @@
-# Godot Shading Language reference (Godot 4.3+)
+# Godot Shading Language reference (Godot 4.7)
 
 Depth companion to `godot-shaders`. The language is GLSL-like with engine built-ins.
+
+Contents: shader types and processor functions · common built-ins · uniform hints ·
+render modes · varying · vertex() displacement · custom light() · 2D normal maps ·
+visual shaders · performance notes
 
 ## Shader types and processor functions
 
@@ -11,11 +15,13 @@ Depth companion to `godot-shaders`. The language is GLSL-like with engine built-
 | `particles` | `GPUParticles` process | `start`, `process` | `VELOCITY`, `TRANSFORM`, `COLOR` |
 | `sky` | `Sky` material | `sky` | `COLOR` |
 | `fog` | `FogVolume` | `fog` | `DENSITY`, `ALBEDO`, `EMISSION` |
+| `texture_blit` | `DrawableTexture2D` (4.7+) | `blit` | `COLOR0`–`COLOR3` |
 
 ## Common built-ins
 
 canvas_item: `UV`, `COLOR`, `TEXTURE`, `TEXTURE_PIXEL_SIZE`, `SCREEN_UV`,
-`SCREEN_PIXEL_SIZE`, `VERTEX`, `TIME`, `POINT_COORD`, `MODELVIEW_MATRIX`.
+`SCREEN_PIXEL_SIZE`, `VERTEX`, `TIME`, `POINT_COORD`, and in `vertex()` `MODEL_MATRIX`,
+`CANVAS_MATRIX`, `SCREEN_MATRIX` (3.x's `MODELVIEW_MATRIX` no longer exists).
 
 spatial: `VERTEX` (model/local), `NORMAL`, `TANGENT`, `UV`, `UV2`, `VIEW`, `ALBEDO`,
 `ALPHA`, `EMISSION`, `ROUGHNESS`, `METALLIC`, `SPECULAR`, `NORMAL_MAP`, `TIME`,
@@ -78,9 +84,15 @@ void vertex() {
 void light() {
     float ndl = dot(NORMAL, LIGHT);
     float ramp = step(0.0, ndl);                 // hard two-tone
-    DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR.rgb * ramp * ATTENUATION;
+    // LIGHT_COLOR already includes energy * PI, and Godot multiplies
+    // DIFFUSE_LIGHT by ALBEDO after light(), so leave ALBEDO out here.
+    DIFFUSE_LIGHT += LIGHT_COLOR / PI * ramp * ATTENUATION;
 }
 ```
+
+For `AreaLight3D` (new in 4.7), branch on `LIGHT_IS_AREA` and add
+`LIGHT_AREA_DIFFUSE_MULTIPLIER * ATTENUATION * LIGHT_COLOR` instead, as the official example
+does.
 
 ## 2D normal maps
 

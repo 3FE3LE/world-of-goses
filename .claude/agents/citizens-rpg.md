@@ -11,7 +11,7 @@ skills:
       - expeditions-territory
       - lineages-and-cultures
       - narrative-lore
-model: inherit
+model: sonnet
 ---
 # Citizens RPG agent
 
@@ -63,6 +63,20 @@ model: inherit
 - `godot-dotnet` and `godot-presentation` only when a citizen is
   represented in the engine runtime; the agent does not own the
   visual layer.
+
+## Model
+
+- `sonnet` — fallback only, when a call omits `model`; mechanic design is called with `opus`. The per-task table in `docs/ai/WORKFLOW_MODES.md` → "Model per task" decides.
+
+## Preloaded engine skills
+
+- None. The domain reasons without the engine.
+
+## On-demand engine skills
+
+Read `.claude/skills/<id>/SKILL.md` only when the trigger fires; never preload the whole engine set.
+
+- `godot-csharp` only when a citizen is represented in a Godot node.
 
 ## Working procedure
 

@@ -207,6 +207,18 @@ and wrong.
 - **Do not edit exported PNGs by hand.** Always re-export from the
   Pixelorama source.
 
+### 4.6 Raster checks on an export
+
+The vendored `create-game-assets` skill ships two Pillow scripts that
+read an export without touching it: `scripts/asset_report.py` checks
+size, real alpha and colour count and exits 1 on a breach;
+`scripts/build_preview_sheet.py` lays a batch out nearest-neighbour over
+a checkerboard. Run them with `py -I` against `art/exports/` — for
+example `--expect-size 64x64 --require-alpha` on a character frame, and
+`--max-colors 6` on a `garment` layer, which must hold exactly the six
+index greys. They verify; they do not author. The skill's import and
+engine-setting advice yields to this file.
+
 ## 5. Imports
 
 - **Final location:** `game/assets/<category>/`.
