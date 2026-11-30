@@ -66,14 +66,49 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$SupportedCategories = @("terrain")
+$SupportedCategories = @("terrain", "characters")
 $AllCategories = @(
     "characters", "buildings", "terrain", "environments", "creatures",
     "items", "emblems", "effects", "audio", "ui")
 
+# ---------------------------------------------------------------- characters
+
+# Per `art/world-of-goses-sprite-production-inventory.md` §14.2, a character .pxo
+# holds four art layers (exported as PNGs) and one data layer (read, not
+# exported). Order matches the on-disk z-stack: weapon_back sits below body,
+# weapon_front sits above garment.
+$ArtLayerNames = @("weapon_back", "body", "garment", "weapon_front")
+$AllLayerNames = $ArtLayerNames + @("anchors")
+
+# Per §14.4, the `anchors` layer encodes 7 named anchors as one coloured
+# pixel each, drawn inside a 2x2 block whose other 3 cells are transparent.
+# The cell that holds the colour is the orientation:
+#   bottom-left  -> 0 (down)   bottom-right -> 1 (right)
+#   top-left     -> 2 (up)     top-right    -> 3 (left)
+# `feet` is the one anchor that does not carry orientation (§14.4).
+# The seven RGBs are highly saturated and sit outside the 6-grayscale ramp
+# of §6.2, so they cannot appear in body/garment by accident.
+$AnchorRgb = @{
+    head      = "FF00FF"
+    hand_main = "00FFFF"
+    hand_off  = "FFFF00"
+    hip       = "00FF00"
+    back      = "FF8000"
+    feet      = "8000FF"
+    fx_origin = "FF0080"
+}
+$AnchorNames = @("head", "hand_main", "hand_off", "hip", "back", "feet", "fx_origin")
+
 # ---------------------------------------------------------------- helpers
 
-function Get-TileHash([byte[]]$bytes) {
+# Hashes the canonical RGBA pixel buffer of a tile or frame. The lockfile
+# relies on the assumption that Pixelorama stores .pxo tile/frame entries
+# as raw 4-channel RGBA — if that ever changes (e.g. to PNG-in-zip or a
+# different channel order), every entry flips to REPAINTED on the next
+# export and the lockfile regenerates from scratch. That's a self-healing
+# one-time cost; the name and this comment make the contract explicit so a
+# future maintainer knows where the brittleness lives.
+function Get-PixelHash([byte[]]$bytes) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { return [System.BitConverter]::ToString($sha.ComputeHash($bytes)).Replace("-", "").ToLowerInvariant() }
     finally { $sha.Dispose() }
@@ -126,6 +161,67 @@ function Read-TilesetCells($archive, $manifest, [string]$source, [int]$index) {
         $cells += , $bytes
     }
     return @{ Width = $width; Height = $height; Cells = $cells }
+}
+
+<#
+CATEGORY DISPATCH (1 of 2, characters) — frame reader for weapon .pxo files.
+
+A character .pxo stores its canvas as a stack of named layers, one entry per
+frame at `image_data/frames/<n>/layer_<m>` (verified against
+`art/source/terrain/eirune_ground.pxo`). The disk is 1-indexed in both
+directions: the first frame is `frames/1/`, the first layer is `layer_1`.
+The data.json `layers` array uses a 0-based editor index, so disk index is
+editor index + 1.
+
+Returns the per-layer buffers, sized against the canvas, plus the manifest's
+fps for the .frames.json output. A layer that is absent from the .pxo is
+reported as an empty array; the caller is expected to handle that gracefully.
+#>
+function Read-FrameCells($archive, $manifest, [string]$source) {
+    $width = [int]$manifest.size_x
+    $height = [int]$manifest.size_y
+    $frameCount = [int]$manifest.frames_count
+    $fps = [double]$manifest.fps
+    $expected = $width * $height * 4
+
+    # Map each named layer to its 1-based disk index by reading the editor
+    # layer list in order. The names are exact — §14.2 says the exporter
+    # looks them up by name.
+    $diskIndex = @{}
+    $i = 0
+    foreach ($layer in @($manifest.layers)) {
+        $name = "$($layer.name)".Trim()
+        $diskIndex[$name] = $i + 1
+        $i++
+    }
+
+    $layers = @{}
+    foreach ($name in $AllLayerNames) {
+        $idx = $diskIndex[$name]
+        if (-not $idx) {
+            Write-Warning "$source has no layer named '$name'; that layer will be empty in the export."
+            $layers[$name] = @()
+            continue
+        }
+        $cells = @()
+        for ($f = 0; $f -lt $frameCount; $f++) {
+            $entry = "image_data/frames/$($f + 1)/layer_$idx"
+            $bytes = Read-Entry $archive $entry $source
+            if ($bytes.Length -ne $expected) {
+                throw "Frame $($f + 1) layer '$name' in $source is $($bytes.Length) bytes; expected $expected (raw RGBA)."
+            }
+            $cells += , $bytes
+        }
+        $layers[$name] = $cells
+    }
+
+    return @{
+        Width      = $width
+        Height     = $height
+        FrameCount = $frameCount
+        Fps        = $fps
+        Layers     = $layers
+    }
 }
 
 function Measure-Cell([byte[]]$pixels, [int]$width, [int]$height) {
@@ -214,10 +310,17 @@ function Compare-Lock($previous, [string[]]$hashes) {
         elseif ($null -ne $previous) { $lines += "  tile $id -> NEW" }
     }
 
+    # A previous tile is GONE when its id is no longer in the new range and
+    # its content was not claimed by a move. The check is `ContainsKey` (the
+    # source of a move), not `ContainsValue` (the destination) — a moved
+    # tile must not be reported as gone. Tiles that disappear mid-array
+    # while the total count stays the same show up as REPAINTED (Pixelorama
+    # replaced the slot with an empty tile); that is accurate, just not
+    # labelled the way one might first expect.
     foreach ($id in ($previousById.Keys | Sort-Object)) {
-        if ($id -ge $hashes.Count -and -not $moves.ContainsValue($id)) {
-            $lines += "  tile $id -> GONE"
-        }
+        if ($id -lt $hashes.Count) { continue }
+        if ($moves.ContainsKey($id)) { continue }
+        $lines += "  tile $id -> GONE"
     }
     return @{ Moves = $moves; Lines = $lines }
 }
@@ -278,9 +381,243 @@ function Update-GroundProfile([string]$path, $geometry, $moves, [bool]$dryRun) {
     return $changes
 }
 
+<#
+CATEGORY DISPATCH (2 of 2, characters) — frame export for weapon .pxo files.
+
+For one state .pxo, writes:
+  - 4 per-layer PNGs at art/exports/characters/<basename>_<layer>_sheet.png
+  - 1 metadata JSON at art/exports/characters/<basename>.frames.json
+  - promotes both into game/assets/characters/<family>/<state>_<...>
+
+The metadata carries fps (from the .pxo manifest), loop=true (combat clips
+return to guard by design), per-frame anchor positions, and per-layer
+per-frame hashes. The lockfile diff below surfaces "body changed, garment
+didn't" — the question the `permute/don't permute` architecture
+(§5.1, §14.2) exists to make answerable.
+#>
+
+# Decodes one frame of the `anchors` layer into a hashtable of
+# @{ name = @{ x; y; orient } | $null } entries. The 2x2 indicator is
+# recovered by trying all 4 anchor positions for the bounding box and
+# accepting the one whose other 3 cells are transparent.
+function Decode-AnchorFrame([byte[]]$pixels, [int]$width, [int]$height) {
+    $result = @{}
+    foreach ($name in $AnchorNames) { $result[$name] = $null }
+
+    for ($y = 0; $y -lt $height; $y++) {
+        for ($x = 0; $x -lt $width; $x++) {
+            $offset = (($y * $width) + $x) * 4
+            if ($offset + 3 -ge $pixels.Length) { continue }
+            $a = $pixels[$offset + 3]
+            if ($a -eq 0) { continue }
+            $color = ("{0:X2}{1:X2}{2:X2}" -f $pixels[$offset], $pixels[$offset + 1], $pixels[$offset + 2])
+            $name = $null
+            foreach ($candidate in $AnchorNames) {
+                if ($AnchorRgb[$candidate] -eq $color) { $name = $candidate; break }
+            }
+            if (-not $name) { continue }
+
+            # Try each of 4 possible 2x2 placements around (x, y). The cells
+            # in each tuple are the 2x2's 4 corners; the first one is the
+            # coloured anchor, the rest should be transparent.
+            $orient = $null
+            foreach ($cand in 0..3) {
+                switch ($cand) {
+                    0 { $cells = @( @(0, 0), @(1, 0), @(0, 1), @(1, 1) ) }    # BL = down
+                    1 { $cells = @( @(-1, 0), @(0, 0), @(-1, 1), @(0, 1) ) } # BR = right
+                    2 { $cells = @( @(0, -1), @(1, -1), @(0, 0), @(1, 0) ) }   # TL = up
+                    3 { $cells = @( @(-1, -1), @(0, -1), @(-1, 0), @(0, 0) ) }# TR = left
+                }
+                $allTransparent = $true
+                for ($k = 1; $k -lt 4; $k++) {
+                    $cx = $x + $cells[$k][0]
+                    $cy = $y + $cells[$k][1]
+                    if ($cx -lt 0 -or $cx -ge $width) { $allTransparent = $false; break }
+                    if ($cy -lt 0 -or $cy -ge $height) { $allTransparent = $false; break }
+                    $coffset = (($cy * $width) + $cx) * 4
+                    if ($coffset + 3 -ge $pixels.Length) { $allTransparent = $false; break }
+                    if ($pixels[$coffset + 3] -ne 0) { $allTransparent = $false; break }
+                }
+                if ($allTransparent) { $orient = $cand; break }
+            }
+            if ($null -eq $orient) {
+                Write-Warning "Anchor '$name' at ($x, $y) in frame has no 2x2 indicator; defaulting to orientation 0 (down)."
+                $orient = 0
+            }
+
+            $result[$name] = if ($name -eq "feet") {
+                @{ x = $x; y = $y; orient = $null }
+            } else {
+                @{ x = $x; y = $y; orient = $orient }
+            }
+        }
+    }
+    return $result
+}
+
+# Per-layer per-frame diff. Returns @{ Lines = @() } with one line per change.
+# The report keeps the "did body change while garment stayed?" question
+# answerable, which is the value the lockfile buys over a composite hash.
+function Compare-FrameLock($previous, [hashtable]$layerHashes) {
+    $lines = @()
+    foreach ($layer in $ArtLayerNames) {
+        $current = $layerHashes[$layer]
+        $prevByFrame = $null
+        if ($null -ne $previous -and $previous.layerHashes.$layer) {
+            $prevByFrame = @{}
+            foreach ($entry in @($previous.layerHashes.$layer)) {
+                $prevByFrame[[int]$entry.frame] = $entry.hash
+            }
+        }
+        for ($i = 0; $i -lt $current.Count; $i++) {
+            $hash = $current[$i]
+            $prevHash = if ($prevByFrame) { $prevByFrame[$i] } else { $null }
+            if ($null -ne $prevHash) {
+                if ($prevHash -ne $hash) { $lines += "  $layer frame $i -> REPAINTED" }
+            }
+            elseif ($null -ne $previous) { $lines += "  $layer frame $i -> NEW" }
+        }
+        foreach ($i in ($prevByFrame.Keys | Sort-Object)) {
+            if ($i -ge $current.Count) { $lines += "  $layer frame $i -> GONE" }
+        }
+    }
+    return @{ Lines = $lines }
+}
+
+function Export-FrameSheets(
+    [string]$category, [string]$basename, [string]$family, [string]$state,
+    [hashtable]$read, [bool]$dryRun) {
+
+    $exportsDir = Join-Path $repoRoot "art/exports/$category"
+    $promoteDir = Join-Path $repoRoot "game/assets/$category/$family"
+    $framesPath = Join-Path $exportsDir "$basename.frames.json"
+    $promoteFramesPath = Join-Path $promoteDir "$state.frames.json"
+
+    # Per-layer per-frame hashes (skip the data layer — its bytes are
+    # consumed by the anchor decoder, not promoted as art).
+    $layerHashes = @{}
+    foreach ($layer in $ArtLayerNames) {
+        $layerHashes[$layer] = @($read.Layers[$layer] | ForEach-Object { Get-PixelHash $_ })
+    }
+
+    # Decode anchors for every frame.
+    $anchors = @{}
+    foreach ($name in $AnchorNames) { $anchors[$name] = @() }
+    for ($i = 0; $i -lt $read.FrameCount; $i++) {
+        $frame = Decode-AnchorFrame $read.Layers.anchors[$i] $read.Width $read.Height
+        foreach ($name in $AnchorNames) { $anchors[$name] += , $frame[$name] }
+    }
+
+    $previous = $null
+    if (Test-Path -LiteralPath $framesPath) {
+        $previous = Get-Content -Raw -LiteralPath $framesPath | ConvertFrom-Json
+    }
+    $diff = Compare-FrameLock $previous $layerHashes
+
+    if ($null -eq $previous) { Write-Output "  first export - no lockfile to compare against" }
+    elseif ($diff.Lines.Count -eq 0) { Write-Output "  no frame changed" }
+    else { $diff.Lines | ForEach-Object { Write-Output $_ } }
+
+    if ($dryRun) {
+        Write-Output "  (check only - nothing written)"
+        return @()
+    }
+
+    New-Item -ItemType Directory -Force -Path $exportsDir | Out-Null
+    foreach ($layer in $ArtLayerNames) {
+        $cells = $read.Layers[$layer]
+        $sheetPath = Join-Path $exportsDir "$basename`_$layer`_sheet.png"
+        if ($cells.Count -eq 0) {
+            # Layer absent from the .pxo — write a 1x1 transparent PNG so the
+            # downstream importer doesn't choke, and the JSON records the
+            # absence as zero frames.
+            $stub = New-Object System.Drawing.Bitmap(1, 1, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            try { $stub.Save($sheetPath, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $stub.Dispose() }
+        }
+        else {
+            Write-Sheet $cells $read.Width $read.Height $Columns $sheetPath | Out-Null
+        }
+    }
+
+    $hashesExport = [ordered]@{}
+    foreach ($layer in $ArtLayerNames) {
+        $hashesExport[$layer] = @(
+            for ($i = 0; $i -lt $layerHashes[$layer].Count; $i++) {
+                [ordered]@{ frame = $i; hash = $layerHashes[$layer][$i] }
+            }
+        )
+    }
+    $anchorsExport = [ordered]@{}
+    foreach ($name in $AnchorNames) {
+        $anchorsExport[$name] = $anchors[$name]
+    }
+    $metadata = [ordered]@{
+        subject     = $family
+        state       = $state
+        width       = $read.Width
+        height      = $read.Height
+        framesCount = $read.FrameCount
+        fps         = $read.Fps
+        loop        = $true
+        anchors     = $anchorsExport
+        layerHashes = $hashesExport
+    }
+    $metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $framesPath -Encoding utf8
+
+    New-Item -ItemType Directory -Force -Path $promoteDir | Out-Null
+    foreach ($layer in $ArtLayerNames) {
+        $src = Join-Path $exportsDir "$basename`_$layer`_sheet.png"
+        $dst = Join-Path $promoteDir "$state`_$layer`_sheet.png"
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+    }
+    Copy-Item -LiteralPath $framesPath -Destination $promoteFramesPath -Force
+
+    Write-Output ("  sheets: {0} frames of {1}x{2}, {3} layers, {4} columns" -f `
+        $read.FrameCount, $read.Width, $read.Height, $ArtLayerNames.Count, $Columns)
+    Write-Output "  promoted to game/assets/$category/$family/"
+    return @()
+}
+
 # ---------------------------------------------------------------- one subject
 
 function Export-Subject([string]$category, [string]$subject) {
+    if ($category -eq "characters") {
+        # Per §14.3 the basename is either `<family>_<state>` (a weapon) or
+        # `citizen_<state>` (the shared multi-direction subject). The
+        # `citizen` prefix is a single keyword, not a family.
+        $split = if ($subject.StartsWith("citizen_")) {
+            @{ Family = "citizen"; State = $subject.Substring("citizen_".Length) }
+        } else {
+            $parts = $subject.Split("_", 2)
+            if ($parts.Count -lt 2) {
+                throw "Character subject '$subject' must be <family>_<state> or citizen_<state>."
+            }
+            @{ Family = $parts[0]; State = $parts[1] }
+        }
+        $family = $split.Family
+        $state = $split.State
+
+        $source = Join-Path $repoRoot "art/source/$category/$subject.pxo"
+        if (-not (Test-Path -LiteralPath $source)) {
+            Write-Warning "No source at $source."
+            return @()
+        }
+        Write-Output ""
+        Write-Output "=== $category/$subject ==="
+
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($source)
+        try {
+            $manifest = Read-PxoManifest $archive $source
+            $read = Read-FrameCells $archive $manifest $source
+        }
+        finally { $archive.Dispose() }
+
+        Export-FrameSheets $category $subject $family $state $read $Check.IsPresent
+        return @()
+    }
+
+    $source = Join-Path $repoRoot "art/source/$category/$subject.pxo"
     $source = Join-Path $repoRoot "art/source/$category/$subject.pxo"
     $sheetPath = Join-Path $repoRoot "art/exports/$category/${subject}_sheet.png"
     $lockPath = Join-Path $repoRoot "art/exports/$category/$subject.tiles.json"
@@ -297,7 +634,7 @@ function Export-Subject([string]$category, [string]$subject) {
     }
     finally { $archive.Dispose() }
 
-    $hashes = @($read.Cells | ForEach-Object { Get-TileHash $_ })
+    $hashes = @($read.Cells | ForEach-Object { Get-PixelHash $_ })
 
     $previous = $null
     if (Test-Path -LiteralPath $lockPath) {
@@ -382,9 +719,13 @@ foreach ($name in $categories) {
         continue
     }
 
+    # Pixelorama sources may ship as `.pxo` or `.pxm` (art-pipeline.md §3).
+    # Match by extension rather than `-Filter "*.pxo"`, which silently drops
+    # the second format.
     $subjects = if ([string]::IsNullOrWhiteSpace($Subject)) {
-        @(Get-ChildItem -LiteralPath $sourceDirectory -Filter "*.pxo" |
-            ForEach-Object { $_.BaseName } | Sort-Object)
+        @(Get-ChildItem -LiteralPath $sourceDirectory |
+            Where-Object { -not $_.PSIsContainer -and $_.Extension -match '^\.px[om]$' } |
+            ForEach-Object { $_.BaseName } | Sort-Object -Unique)
     }
     else { @($Subject) }
 
@@ -395,7 +736,21 @@ foreach ($name in $categories) {
     }
 }
 
-Write-Output "Only cells marked FILL are safe in a profile's Fill or Path: a fill repeats across"
-Write-Output "the whole floor, so its opposite edges have to match. GroundAtlasTests enforces the"
-Write-Output "same threshold. Which of the candidates is the material and which the patch is an"
-Write-Output "art decision, and stays yours."
+$processedTerrain = ($categories -contains "terrain")
+$processedCharacters = ($categories -contains "characters")
+
+if ($processedTerrain) {
+    Write-Output ""
+    Write-Output "Only cells marked FILL are safe in a profile's Fill or Path: a fill repeats across"
+    Write-Output "the whole floor, so its opposite edges have to match. GroundAtlasTests enforces the"
+    Write-Output "same threshold. Which of the candidates is the material and which the patch is an"
+    Write-Output "art decision, and stays yours."
+}
+
+if ($processedCharacters) {
+    Write-Output ""
+    Write-Output "Per-frame anchor data lives next to each state at <basename>.frames.json; the per-layer"
+    Write-Output "sheet names carry the layer suffix (_body_sheet.png, _garment_sheet.png, etc.). A"
+    Write-Output "frame's layerHashes array lets the report say 'body changed, garment did not' — that"
+    Write-Output "is the answer the permute/don't-permute architecture exists to surface."
+}
