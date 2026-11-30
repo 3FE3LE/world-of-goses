@@ -1,3 +1,4 @@
+using System;
 using WorldofGoses.Domain;
 using Xunit;
 using static WorldofGoses.Tests.TestHelpers;
@@ -104,6 +105,37 @@ public class CitizenTests
 
         Assert.True(c.ReleaseCommitment(CitizenCommitmentKind.BuildingWork, 1));
         Assert.Equal(Availability.Available, c.Availability);
+    }
+
+    [Fact]
+    public void Gathering_ReportsItsOwnAvailabilityReason()
+    {
+        // A live session threw "Unknown commitment kind Gathering" 222 times: the
+        // night rest refreshed the construction panel while someone was gathering.
+        var c = NewCitizen(1);
+        Assert.True(c.TryCommitToGathering(5));
+        Assert.Equal(Availability.Assigned, c.Availability);
+        Assert.Equal(CitizenAvailabilityReason.Gathering, c.AvailabilityReason);
+    }
+
+    public static TheoryData<CitizenCommitmentKind> EveryCommitmentKind()
+    {
+        var data = new TheoryData<CitizenCommitmentKind>();
+        foreach (CitizenCommitmentKind kind in Enum.GetValues<CitizenCommitmentKind>()) data.Add(kind);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryCommitmentKind))]
+    public void EveryCommitmentKind_HasAnAvailabilityReason(CitizenCommitmentKind kind)
+    {
+        // A new commitment kind must be given a reason before it ships; the
+        // switch throws for any kind it does not name.
+        var c = NewCitizen(1);
+        c.RestoreCommitment(kind == CitizenCommitmentKind.None
+            ? CitizenCommitment.None
+            : new CitizenCommitment(kind, 1));
+        Assert.True(Enum.IsDefined(c.AvailabilityReason));
     }
 
     [Fact]

@@ -16,6 +16,20 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Recolectar de noche ya no rompe el panel de construcción
+
+**2026-11-30** · corrección · esquema sin cambios · 2013 tests en verde
+
+Desde que recolectar pasó a ser una actividad con duración (#75, agosto), un ciudadano
+recolectando no tenía motivo de disponibilidad: cada vez que el descanso nocturno
+cambiaba un edificio, el panel de construcción fallaba al refrescarse y se quedaba
+desactualizado. Una partida larga lo registró 222 veces. Ahora el ciudadano aparece como
+«Recolectando» en los paneles de asignación, construcción y expedición —antes, donde no
+fallaba, salía como disponible—, y un test recorre todos los compromisos para que uno
+nuevo no pueda llegar sin motivo.
+
+---
+
 ## Una sola densidad de píxel: el aldeano a su tamaño real
 
 **2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2006 tests en verde, capturas del macro a 1280×720 y 1920×1080

@@ -215,6 +215,7 @@ public partial class AssignmentPanel : PanelContainer
                 UiText.Format("ui.assignment.reason_construction", citizen.LocationName ?? UiText.Get("Unknown")),
             CitizenAvailabilityReason.OnExpedition => UiText.Get("ui.assignment.reason_expedition"),
             CitizenAvailabilityReason.Recovering => UiText.Get("ui.assignment.reason_recovering"),
+            CitizenAvailabilityReason.Gathering => UiText.Get("ui.assignment.reason_gathering"),
             _ => UiText.Get("Available"),
         };
 

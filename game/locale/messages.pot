@@ -1744,6 +1744,9 @@ msgstr ""
 msgid "ui.assignment.reason_expedition"
 msgstr ""
 
+msgid "ui.assignment.reason_gathering"
+msgstr ""
+
 msgid "ui.assignment.reason_recovering"
 msgstr ""
 
