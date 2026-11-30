@@ -954,3 +954,37 @@ read as retiring the question it answered.
 designing an upgrade control inside the construction panel because that is where
 the module buttons happen to live today, and moving it later. A pattern decided
 after the components are placed is a pattern nobody follows.
+
+## DEC-0041 — A structure is four flat views, sliced and projected like the ground
+
+**Accepted** 2026-11-30 · presentation, art pipeline · GitHub #104
+
+> **A structure in the macro is drawn from four orthographic views — front, side,
+> top, back. The game slices the volume they describe into planes parallel to the
+> facade and projects each with the ground's own `StreetDepthProjection`. Every
+> angle comes from those four images; none is authored.**
+
+**Why not frames per angle.** Precapturing views every few degrees multiplies by
+lateral position, by depth, by phase and by building, and every frame would need
+its own retouch. A pan step of the camera is 4 px, so any bucket wide enough to
+keep the count manageable would visibly snap. Slices change with every step, and
+retouching four images retouches every angle.
+
+**Why the ground's projection.** Two perspective systems on one screen disagree
+somewhere. Sharing the function makes disagreement impossible: a side wall shows
+on the side that faces the screen centre at exactly the angle the ground has there,
+and the roof keeps the ground's compression on every street.
+
+**What it replaces.** `visual-language.md` asked for a roof plane authored per
+camera rest row, inventory §9.6 for one flat facade and no lateral variants, and
+`frontage-and-corridors.md` §12.3 for five fixed views chosen by camera. The
+argument against lateral variants was the door: an interaction anchor must not
+depend on art. It still does not — the facade is the front slice and the only rect
+anchors and hit-testing read.
+
+**What it keeps.** Still 2D: every slice is a flat sprite rescaled by code, the
+same means as the ground; nothing is a mesh, nothing is lit or rotated by the
+engine. Navigation still comes only from the domain footprint (§3.4); the views
+measure the solid part of that footprint and are drawn at their own size, never
+stretched to a frontage (§12.2).
+

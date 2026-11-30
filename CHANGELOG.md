@@ -16,6 +16,32 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La casa tiene volumen y cambia de ángulo con la cámara
+
+**2026-11-30** · presentación y herramientas de arte · esquema sin cambios · 2004 tests en verde, captura del macro a 1280×720 y 1920×1080
+
+La casa básica deja de ser un sprite plano. El macro la dibuja por rebanadas de
+profundidad, cada una proyectada con la misma función que el suelo: al panear, la casa
+enseña el costado que mira al centro de la pantalla, paso a paso y sin saltos entre
+imágenes, y su tejado sigue la inclinación del suelo en cualquier calle. Como suelo y
+edificio comparten la proyección, no pueden discrepar. La casa mide ahora la parte sólida
+de su huella (64 × 64 de un lote de 96, con los márgenes laterales y el acceso frontal
+libres) y la fachada se planta detrás de ese acceso; el área de clic y las anclas leen
+sólo la fachada, así que no se mueven al panear (GitHub #104, DEC-0041).
+
+Todo eso sale de cuatro imágenes planas —fachada, costado, tejado y trasera— en
+`art/source/buildings/home.pxo`. Retocarlas en Pixelorama retoca todos los ángulos.
+`tools/New-StructureViews.ps1` escribe su primera versión con las reglas de proporción
+del ciudadano (planta, puerta, ventanas, contorno), y `Export-Art.ps1` gana la categoría
+`buildings`: compone las capas, rechaza alfa parcial, recorta cada vista y comprueba que
+las cuatro describen un solo sólido. §9.6 del inventario de sprites se reescribe con el
+formato nuevo.
+
+La cantera y la granja siguen con su sprite plano; la parcela de cultivo, con su dibujo
+propio.
+
+---
+
 ## Skills de Godot al día y un modelo por tipo de trabajo
 
 **2026-11-30** · herramientas de agentes · esquema sin cambios · sin medición (modo Fast)

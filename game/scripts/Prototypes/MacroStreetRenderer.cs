@@ -39,7 +39,8 @@ internal sealed class MacroStreetRenderer
         int Stock,
         int StorageCapacity,
         CultivationPlotState? CultivationState,
-        int? ReadyAtTick)
+        int? ReadyAtTick,
+        float FacadeSetbackPx = 0f)
     {
         public bool IsStorageFull => StorageCapacity > 0 && Stock >= StorageCapacity;
     }
@@ -56,6 +57,7 @@ internal sealed class MacroStreetRenderer
         int Reserve);
 
     private readonly Dictionary<BuildingKind, Texture2D?> _buildingTextureCache = new();
+    private readonly Dictionary<BuildingKind, VolumePieceAtlas?> _buildingVolumeCache = new();
     private readonly List<PlotBox> _plots = new();
     private readonly List<TreeBox> _trees = new();
     private readonly List<StreetBandLayer> _bandLayers = new();
@@ -153,6 +155,7 @@ internal sealed class MacroStreetRenderer
         }
         _bandLayers.Clear();
         _buildingTextureCache.Clear();
+        _buildingVolumeCache.Clear();
     }
 
     /// <summary>Cached building texture path. Loads once per <see cref="BuildingKind"/>
@@ -167,6 +170,45 @@ internal sealed class MacroStreetRenderer
         Texture2D? texture = path is null ? null : GD.Load<Texture2D>(path);
         _buildingTextureCache[kind] = texture;
         return texture;
+    }
+
+    /// <summary>Cached depth slices for kinds drawn as a volume (#104), or
+    /// <c>null</c> when the kind has no volume art yet; the flat texture
+    /// stays the fallback.</summary>
+    public VolumePieceAtlas? GetBuildingVolume(BuildingKind kind)
+    {
+        if (_buildingVolumeCache.TryGetValue(kind, out VolumePieceAtlas? cached)) return cached;
+        string? subject = BuildingArt.GetVolumeSubject(kind);
+        VolumePieceAtlas? volume = subject is null ? null : VolumePieceAtlas.TryLoad(
+            BuildingArt.GetVolumeViewPath(subject, BuildingArt.FrontView),
+            BuildingArt.GetVolumeViewPath(subject, BuildingArt.SideView),
+            BuildingArt.GetVolumeViewPath(subject, BuildingArt.TopView),
+            BuildingArt.GetVolumeViewPath(subject, BuildingArt.BackView));
+        _buildingVolumeCache[kind] = volume;
+        return volume;
+    }
+
+    /// <summary>Draws a volume back to front, each slice projected at its
+    /// own depth, and returns the facade's rect. The facade is the slice the
+    /// flat sprite used to be, so hit-testing, badges and every world anchor
+    /// read the same place at any camera angle; the slices behind it never
+    /// move the building's anchor.</summary>
+    private static Rect2 DrawVolume(
+        CanvasItem canvas,
+        VolumePieceAtlas volume,
+        float facadeDepth,
+        float lateralOffset,
+        Color modulate)
+    {
+        Rect2 facade = default;
+        for (int i = volume.SliceCount - 1; i >= 0; i--)
+        {
+            Rect2 rect = VolumeSliceLayout.SliceRect(
+                facadeDepth, lateralOffset, volume.ArtWidth, volume.ArtHeight, volume.DepthPx(i));
+            canvas.DrawTextureRectRegion(volume.Texture, rect, volume.SourceRegion(i), modulate);
+            facade = rect;
+        }
+        return facade;
     }
 
     /// <summary>Session-scoped terrain wear grid (S-1.3 phase 2). The
@@ -399,13 +441,24 @@ internal sealed class MacroStreetRenderer
             item.Stock,
             item.StorageCapacity,
             item.CultivationState,
-            item.ReadyAtTick));
+            item.ReadyAtTick,
+            FacadeSetbackPx(item)));
         StreetRoutePlanner.Interval obstacle = MacroObstacleGeometry.BuildingObstacleInterval(
             item,
             MacroGroundProjection.TotalFrontageColumns(totalParcelColumns),
             MacroViewConstants.TileUnitPx);
         AddBandInterval(street, obstacle.Start, obstacle.End);
     }
+
+    /// <summary>How far behind the street's front edge the solid part of a
+    /// placed building starts: the front access strip its footprint keeps
+    /// free. A volume's facade stands there, so the drawn house respects the
+    /// same margins the navigation obstacle does (#104).</summary>
+    private static float FacadeSetbackPx(CityMacroSnapshot.PlotItem item) =>
+        item.FootprintProfileId is null
+            ? 0f
+            : BuildingFootprintCatalog.Get(item.FootprintProfileId).FrontClearance
+                * MacroViewConstants.TileUnitPx * 0.5f;
 
     /// <summary>Draws the per-street obstacles (buildings + trees) onto
     /// the given canvas. The renderer owns the plot/tree lists and the
@@ -438,14 +491,22 @@ internal sealed class MacroStreetRenderer
                 if (plot.IsClickable) hitRects.BuildingClickableRects.Add((rect, plot.BuildingId));
                 continue;
             }
-            Texture2D? texture = GetBuildingTexture(plot.Kind);
-            if (texture is not null)
+            Color modulate = plot.IsUnderConstruction ? MacroViewConstants.UnderConstructionModulate : Colors.White;
+            VolumePieceAtlas? volume = GetBuildingVolume(plot.Kind);
+            Texture2D? texture = volume is null ? GetBuildingTexture(plot.Kind) : null;
+            if (volume is not null)
+            {
+                rect = DrawVolume(
+                    canvas, volume, depth + plot.FacadeSetbackPx / MacroViewConstants.LotUnitPx,
+                    relativeOffset, modulate);
+            }
+            else if (texture is not null)
             {
                 canvas.DrawTextureRect(
                     texture,
                     rect,
                     tile: false,
-                    modulate: plot.IsUnderConstruction ? MacroViewConstants.UnderConstructionModulate : Colors.White);
+                    modulate: modulate);
             }
             else
             {

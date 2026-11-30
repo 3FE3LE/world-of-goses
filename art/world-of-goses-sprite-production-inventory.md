@@ -86,8 +86,8 @@ real son ~2,2 m de techo interior con una persona de ~1,75 m — 80 % contra el 
 pero sólo 55–65 % contra el volumen exterior, porque fachada y tejado añaden alto.
 Un ciudadano de ~56 px dibujados sitúa el edificio de una planta cerca de **96 px**,
 que es la cifra heredada. Lo que sí es eje independiente es el **alto del lienzo**,
-por dos razones distintas de «se ve bajo»: un edificio de dos plantas, y el plano del
-tejado que se abre en las filas cercanas (§9.6). Ambas proporciones se miden y ambas
+por dos razones distintas de «se ve bajo»: un edificio de dos plantas, y el tejado,
+que el juego abre al proyectar el volumen en las filas cercanas (§9.6). Ambas proporciones se miden y ambas
 deben cumplirse: **figura/fachada ≈ 75–85 %, figura/sprite completo ≈ 55–65 %**.
 
 ### 1.5 El presupuesto resultante
@@ -100,7 +100,7 @@ deben cumplirse: **figura/fachada ≈ 75–85 %, figura/sprite completo ≈ 55�
 | Piezas rígidas: pelo, arma guardada, `misc`, armadura dura, herramientas (§14.6) | ~512 |
 | Librería de efectos | 312 |
 | Bestiario (6 arquetipos) | 234 |
-| Edificios: 20 fachadas + hasta 42 planos de tejado + 32 kits de bioma (§9.6) | ~94 |
+| Edificios: 20 fases × 4 vistas + 32 kits de bioma (§9.6) | ~112 |
 | **Nominal** | **~4.152** |
 | **Esfuerzo efectivo** (la capa `garment` cuesta ~50 % de la de `body`; las piezas rígidas son dibujos pequeños) | **~3.100 equivalentes-cuerpo** |
 
@@ -1043,197 +1043,114 @@ El bestiario está trazado en
 concretas antes de que ese issue fije qué existe.** Los seis arquetipos sí — son
 vocabulario corporal, no especies.
 
-### 9.6 `buildings/` — 96 × 96 y 192 × 96
+### 9.6 `buildings/` — cuatro vistas por estructura
 
-Un archivo por tipo, **fases como frames**:
+> Reescrito el 2026-11-30 (GitHub #104). La versión anterior pedía una fachada plana
+> por edificio, tres planos de tejado autorados por profundidad y ninguna variante
+> lateral. Se sustituye por un volumen que el juego proyecta como el suelo.
 
-| Sujeto | `BuildingKind` | Huella | Fases |
+Un archivo por tipo; **cada fase es una estructura con sus cuatro vistas**:
+
+| Sujeto | `BuildingKind` | Lote | Fases |
 | --- | --- | --- | ---: |
-| `home` | `Home` | 96 × 96 | 3 |
-| `farm` | `Farm` | 192 × 96 | 3 |
-| `quarry` | `Quarry` | 96 × 96 | 3 |
-| `smithy` | `Smithy` | 96 × 96 | 3 |
-| `town_hall` | `TownHall` | 192 × 96 | 3 |
-| `potion_lab` | `PotionLab` | 96 × 96 | 3 |
-| `cultivation_site` | `CultivationSite` | 96 × 96 | 2 |
-| **Total** | | | **20** |
+| `home` | `Home` | 96 de frente | 3 |
+| `farm` | `Farm` | 192 de frente | 3 |
+| `quarry` | `Quarry` | 96 de frente | 3 |
+| `smithy` | `Smithy` | 96 de frente | 3 |
+| `town_hall` | `TownHall` | 192 de frente | 3 |
+| `potion_lab` | `PotionLab` | 96 de frente | 3 |
+| `cultivation_site` | `CultivationSite` | 96 de frente | 2 |
+| **Total** | | | **20 fases × 4 vistas** |
 
-**96 × 96 para una planta, y el ancho sale de la huella.** El alto sólo se separa de
-la huella cuando el sujeto es más alto —dos plantas— o cuando el tejado necesita
-sitio. El `96 × 128` que este documento predijo antes salía de suponer que el plano
-del tejado se abre mucho en las filas cercanas; **con un solo row de parcelas no hay
-filas cercanas y la suposición no aplica.** Queda como medición (§13 E1), no como
-número.
+Hoy existe `home` (una fase). El resto sigue con su dibujo anterior hasta tener vistas.
 
-#### Frames de perspectiva, no de animación
+**Las vistas miden la parte sólida de la huella, no el lote.** `BuildingFootprintCatalog`
+reserva el lote entero y deja libres los márgenes: el perfil estándar ocupa 64 × 64 de un
+lote de 96 × 96, con medio tile a cada lado y un tile de acceso delante. La casa básica
+mide por tanto 64 de ancho y 64 de fondo, que es lo que la navegación trata como sólido.
 
-Un edificio no se anima: **tiene una serie de frames por profundidad**. El código
-reescala por fila (`HorizontalScale`, `ProjectedRowScreenY`), pero un reescalado
-uniforme no cambia el **escorzo del tejado**. La cámara mira hacia abajo, así que
-cuanto más cerca está un edificio, más se abre su plano superior:
+#### Las cuatro vistas
 
-```text
-  FILA LEJANA            FILA MEDIA             FILA CERCANA
-  (arriba en pantalla)                          (abajo en pantalla)
+El `.pxo` de una estructura tiene **un frame por vista, etiquetado por nombre**, en
+proyección ortogonal de tercer ángulo (cada vista se dibuja como se mira ese lado):
 
-      ▁▁▁▁▁                 ╱▔▔▔▔╲                ╱▔▔▔▔▔▔╲
-     ┌─────┐              ╱ tejado ╲            ╱  tejado  ╲     ← el plano
-     │     │             ┌──────────┐          ╱   abierto   ╲      crece
-     │fach.│             │  fachada │         ┌───────────────┐
-     └─────┘             └──────────┘         │    fachada    │
-                                              └───────────────┘
-  tejado casi de canto   tejado a medias      tejado casi de frente
-```
-
-Escalar el frame de la fila lejana no produce el de la cercana: en uno el tejado
-mide dos píxeles de alto y en el otro treinta. **Es información que no está en el
-sprite lejano**, así que ninguna transformación la puede inventar.
-
-Lo que sí escala bien es la fachada: cambia de tamaño, no de ángulo. De ahí el
-reparto.
-
-El reparto es el mismo eje A/eje B aplicado a arquitectura:
-
-| Parte | Cuántas veces se dibuja | Quién la transforma |
+| Etiqueta | Tamaño | Qué es |
 | --- | --- | --- |
-| **Fachada** | una vez por (edificio, fase) | el código, con la escala de la fila |
-| **Plano de tejado** | una vez por (edificio, fase con tejado, **fila de descanso**) | autorado ya escorzado; el código sólo le aplica la escala |
+| `front` | ancho × alto | la fachada, vista desde la calle |
+| `side` | fondo × alto | el costado derecho, visto desde la derecha; su columna izquierda toca la fachada. El costado izquierdo la reutiliza |
+| `top` | ancho × fondo | el tejado desde arriba; su fila inferior toca la fachada |
+| `back` | ancho × alto | la trasera, vista desde detrás (espejo de la fachada) |
 
-El número de filas acota todo, y **lo acota la ventana de cámara, no el mundo**: un
-mundo de veinte filas sigue mostrando un edificio en unas cuatro profundidades de
-descanso. Hoy `MacroViewConstants.DefaultWorldParcelRows = 2` y el canon describe una
-ventana de ~4 filas, así que la serie son **3 o 4 frames**, a medir contra el renderer
-en el hito 3.
+Capas `generado` y `retoque`; el exportador compone las capas visibles de abajo arriba
+y recorta cada vista a su caja opaca, así que el sitio del lienzo donde se dibuja da
+igual. Las cuatro tienen que describir un solo sólido (el ancho de `front`, `top` y
+`back` coincide; el fondo de `side` y `top` coincide; el alto de `front`, `side` y
+`back` coincide), y el exportador lo comprueba. Sin alfa parcial: un píxel es sólido
+o vacío.
 
-El cambio de frame ocurre durante la transición de calle, que ya es «una animación
-breve y cuantizada (varios pasos, no un tween continuo)» —
-`MacroViewConstants.TransitionSteps = 10` —, así que un intercambio de frame a mitad
-de transición encaja en la gramática en vez de delatarse.
+**Retocar estas cuatro imágenes retoca todos los ángulos.** No hay frames por ángulo
+ni por profundidad que mantener.
 
-#### El eje es lateral, no de profundidad — medido
+#### Cómo las dibuja el juego
 
-Escribí que la serie de frames iba por fila de profundidad. **Es al revés**, y la
-proyección lo demuestra. Medido de `StreetDepthProjection` (`LotUnitPx` 96,
-`ForeshorteningRatio` 58/90, `VerticalDepthFactor` 0,90, `HorizontalDepthFactor`
-0,88, `HorizonY` 200, `BaseY` 580, `CenterX` 640):
+El sólido es la envolvente visual de `front`, `side` y `top`: un vóxel existe donde
+las tres son opacas. `VolumeSlicer` lo corta en **rebanadas paralelas a la fachada, una
+cada 2 px de fondo** (el mismo paso que `PixelStepPx`), y cada píxel de una rebanada
+toma el color de la vista que mira antes a la cámara: fachada, tejado, costado, trasera.
+El contorno que el artista dibuja en el borde de una vista se prolonga así por cada
+arista que se aleja.
 
-| Profundidad | Y en pantalla | Separación de fila | Ancho del lote | Compresión | Borde lateral |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| −2 | 710,6 | 68,74 | 124,0 | 0,716 | 83,82° |
-| −1 | 641,9 | 61,87 | 109,1 | 0,644 | 83,96° |
-| **0** | **580,0** | **55,68** | **96,0** | **0,580** | **84,09°** |
-| 1 | 524,3 | 50,11 | 84,5 | 0,522 | 84,22° |
-| 2 | 474,2 | 45,10 | 74,3 | 0,470 | 84,35° |
-| 3 | 429,1 | 40,59 | 65,4 | 0,423 | 84,48° |
+`VolumeSliceLayout` coloca cada rebanada con **la misma proyección que el suelo**:
+`StreetDepthProjection.Project` a la profundidad de esa rebanada (una calle tiene el
+fondo de un lote, 96 px), con los bordes ajustados a `PixelStepPx`. Se dibujan de atrás
+hacia delante. De ahí, sin nada autorado:
 
-#### La inclinación del canto lateral, y por qué **no** se dibuja
+- un edificio desplazado enseña el **costado que mira al centro** de la pantalla, con
+  el ángulo que marca el suelo en esa posición, y lo cambia con cada paso de paneo;
+- el **tejado** se ve con la misma compresión que el suelo de su calle: la separación
+  entre filas y el alto de lo dibujado se reducen al mismo ritmo con la profundidad,
+  así que la proporción entre tejado y fachada es la misma en todas las calles;
+- suelo y edificio **no pueden discrepar**: comparten la función.
 
-La regla, en una frase: **sobre un lote de fondo, un canto que corre en profundidad se
-corre horizontalmente el 12 % de su distancia al centro de pantalla mientras baja
-55,68 px.** De ahí:
+La fachada es la rebanada delantera y se planta detrás de la franja de acceso que la
+huella deja libre. Las rebanadas de detrás nunca mueven el ancla: el área de clic, los
+avisos y las anclas del mundo leen sólo la fachada, así que **la puerta no se mueve al
+panear**. Era el argumento que descartaba las variantes laterales; con rebanadas deja
+de aplicar. El arte se dibuja a su tamaño, nunca estirado
+(`docs/systems/frontage-and-corridors.md` §12.2), y mide la parte sólida de la huella,
+así que la casa dibujada y el obstáculo de navegación coinciden; la navegación nunca lee
+las rebanadas (§3.4 del mismo documento).
 
-```text
-ángulo desde la vertical = atan(0,12 · x / 55,68)      x = px desde el centro
-```
+Sigue siendo **2D puro**: sprites planos reescalados por código, el mismo recurso que el
+suelo. No hay malla ni geometría 3D.
 
-| x | ángulo | | x | ángulo |
-| ---: | ---: | --- | ---: | ---: |
-| 16 | 2,0° | | 144 | **17,2°** ← borde de una fila de 3 parcelas |
-| 48 | **5,9°** ← borde de la parcela central | | 213 | 24,7° ← borde de pantalla a zoom 3 |
-| 96 | 11,7° | | 320 | 34,6° ← borde de pantalla a zoom 2 |
-| 128 | 15,4° | | 640 | 54,1° ← borde de pantalla a zoom 1 |
+#### Proporciones
 
-El ángulo depende **sólo de `x`**, no del zoom: un zoom uniforme escala `Δx` y `Δy`
-igual. Lo que el zoom cambia es **cuánto `x` cabe en pantalla**, y por eso a zoom 2 se
-ven cantos de más de 30° en el borde: no es que la deformación crezca, es que se ve más
-lejos del centro.
+`tools/New-StructureViews.ps1` escribe la primera versión de las cuatro vistas desde
+reglas que salen de la altura de planta, que sale del ciudadano (§1.4):
 
-La inclinación cae ligeramente con la profundidad, factor `(0,88/0,90)^d` — **menos de
-medio grado por fila**, así que a efectos de dibujo es constante.
+| Elemento | Regla |
+| --- | --- |
+| Planta | 58 px, sobre un zócalo de 4 px |
+| Puerta | 24 × 48, centrada |
+| Ventana | 18 × 18, con el dintel a la altura del de la puerta |
+| Colocación | una ventana centrada en cada tramo de pared junto a la puerta; se omite si no cabe con 6 px de margen por lado |
+| Plantas superiores | las mismas columnas que la planta baja, más una ventana sobre la puerta |
+| Contorno | 1 px en la silueta de cada vista y en la junta muro/tejado |
+| Tejado | a dos aguas, cumbrera de la fachada hacia el fondo (el hastial mira a la calle); pendiente 0,62, rebajada a 0,42 en un frente doble |
 
-**Y aun así no se dibuja ninguna variante lateral.** El argumento que lo cierra no es
-de coste, es de límite: para que un muro lateral se vea hay que hacerle sitio en el
-lienzo, y eso **desplaza la puerta**. La puerta es un **ancla de interacción**, no
-decoración: si se mueve por variante, o el ancla queda mal o hay que moverla también, y
-entonces un punto del dominio pasa a depender del arte. Eso es exactamente lo que la
-arquitectura prohíbe.
+La paleta del generador es plana y provisional a propósito: color, sombreado y detalle
+se terminan a mano.
 
-Así que: **una fachada frontal, y el límite de la construcción es su huella** — 96 de
-ancho para un lote estándar, sin reserva para el costado. Los ángulos de la tabla
-quedan como referencia para que las líneas de un tejado o de una rampa **casen con el
-terreno**, que es para lo que sirven, no para ladear el edificio.
+#### Conteo
 
-Lo que sí resuelve los casos malos es **política de cámara, no arte**: si la cámara
-mantiene centrada la fila enfocada, el `x` máximo es la propia media anchura de la fila
-—144 px, 17,2°— y nunca el borde de pantalla. Gratis.
-
-#### Los tres estados de tejado
-
-Decidido, y encaja con los cortes que el código ya tiene
-(`NearClipDepth = −3`, `FarClipDepth = 11`):
-
-| Estado | Profundidades relativas | Tejado |
-| --- | --- | --- |
-| `roof_near` | −3 … −1 (las franjas **delante** de la enfocada) | el más abierto |
-| `roof_mid` | 0, 1, 2 (la enfocada y las dos siguientes) | punto medio |
-| `roof_far` | 3 … 11 | de canto |
-
-Tres planos por edificio y por fase con tejado. Conteo: **20 fachadas + hasta 42 planos
-de tejado** (7 edificios × 2 fases con tejado × 3 estados; `cultivation_site` no lleva
-tejado, así que en la práctica son menos).
-
-#### Entonces el eje que sí se dibuja es la profundidad
-
-Y sobrevive a la objeción de la puerta: **la profundidad cambia la relación
-tejado/fachada sin mover la puerta de sitio.** El ancla horizontal es la misma en todos
-los frames de la serie.
-
-Con un solo row de parcelas la cámara **sí** se mueve en profundidad —la navegación
-escalonada por calles existe—, así que ese row se ve desde varias profundidades
-relativas y su tejado se abre y se cierra. El número de frames es cuántas
-profundidades de descanso puede ocupar, y es lo que hay que medir (§13 E2).
-
-Los dos números para que el tejado case con el terreno: la **compresión del suelo en la
-fila enfocada es 0,580** —un lote de 96 de fondo se dibuja como banda de 55,68 px— y
-cada fila hacia el horizonte multiplica la separación por 0,90 y el ancho por 0,88.
-
-**El cubo 3D con caras de textura pixel art es exactamente el 2.5D que no quieres**: el
-canon lo prohíbe por nombre — «2D puro (sprites/tiles reescalados por código, **no un
-motor 3D ni geometría extruida**)».
-
-Y **Octopath Traveler II no es una referencia alcanzable aquí**: su HD-2D son sprites
-2D dentro de una escena **genuinamente 3D** —dioramas con geometría, cámara inclinada y
-desenfoque tilt-shift—. Es decir, la parte que produce esa sensación de volumen es
-precisamente la que este proyecto descartó. No hay versión 2D pura de Octopath; hay
-otra dirección, que es la que el macro ya tiene.
-
-#### Conteo, con un solo row de 3 parcelas
-
-Con **una** fila de parcelas no hay serie de profundidad: el edificio descansa a una
-sola profundidad y necesita **un** plano de tejado.
-
-| Bloque | Cálculo | Canvases |
+| Bloque | Cálculo | Imágenes |
 | --- | --- | ---: |
-| Fachadas con su tejado | 7 edificios × fases (3, salvo `cultivation_site` con 2) | 20 |
-| Variantes laterales de inclinación | **a medir** (§13 E2): cuántos desplazamientos cuantizados hay | 0 al arrancar |
-| **Total de arranque** | | **20** |
+| Estructuras | 20 fases × 4 vistas | 80 |
+| Kits de bioma | 8 linajes × (techo, muro, remate, pieza distintiva) | 32 |
 
-El código de hoy declara `DefaultWorldParcelColumns = 5` y
-`DefaultWorldParcelRows = 2`; el arranque que quieres es **3 × 1**.
-
-Los cinco primeros son el arranque; los dos siguientes completan lo que
-`BuildingKind` declara y llevan el conteo a 7. **Para llegar a 9 falta que el
-dominio tenga dos tipos más**: el enum tiene `Quarry, Farm, Smithy, PotionLab,
-Home, Forest, TownHall, CultivationSite`, y `Forest` es terreno.
-
-`biome_kit_<linaje>`: 8 × (techo, muro, remate, pieza distintiva) = **32**. Los
-edificios también pueden usar el shader de rampa (§6), lo que reduce el kit a
+Los edificios también pueden usar el shader de rampa (§6), lo que reduce el kit a
 formas y deja el color al linaje.
-
-Empieza con **una fachada con su tejado, sin variantes**, y mide contra el renderer
-cuánto se inclina el canto en el desplazamiento lateral máximo de una fila de tres
-parcelas. Si a esa distancia del centro la inclinación no se lee, no hay variantes que
-dibujar y el bloque se queda en 20.
 
 ### 9.7 `terrain/`, `environments/`, `emblems/`
 
@@ -1678,7 +1595,7 @@ no se vuelven a pagar (§10.3).
 | # | Acción | Qué mide |
 | --- | --- | --- |
 | E1 | Confirmar **96 × 96** para una planta poniendo un ciudadano al lado | figura/fachada 75–85 %, figura/sprite 55–65 % (§1.4). El `96 × 128` que escribí salía de suponer que el tejado se abre en filas cercanas; con un solo row de parcelas no aplica |
-| E2 | **Cuántas profundidades de descanso** puede ocupar la fila enfocada mientras la cámara pana en profundidad | fija los frames de la serie de tejado. El eje lateral queda descartado por la puerta (§9.6) |
+| E2 | **Cuántas profundidades de descanso** puede ocupar la fila enfocada mientras la cámara pana en profundidad | ya no fija frames: el tejado sale de proyectar el volumen (§9.6). Sigue siendo útil para acotar cuántas calles se ven |
 | E2b | Política de cámara: **mantener centrada la fila enfocada** | acota el canto lateral a 17,2° en vez de 34–54°, sin dibujar nada |
 | E3 | Ajustar el mundo de arranque a **3 × 1** | hoy `DefaultWorldParcelColumns = 5`, `DefaultWorldParcelRows = 2` |
 

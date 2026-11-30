@@ -190,8 +190,8 @@ assumption about adjacency.
 
 ### 4.4 Adding a category
 
-Only the reader varies: a tileset yields cells of one size, a building yields
-construction phases as canvas frames, a character yields animation frames.
+Only the reader varies: a tileset yields cells of one size, a structure yields
+four tagged views, a character yields animation frames.
 Grid composition, hashing, the lockfile, promotion and the report are shared.
 The two places to extend are marked `CATEGORY DISPATCH` in the script. An
 unsupported category fails by name rather than exporting something plausible
@@ -218,6 +218,27 @@ example `--expect-size 64x64 --require-alpha` on a character frame, and
 `--max-colors 6` on a `garment` layer, which must hold exactly the six
 index greys. They verify; they do not author. The skill's import and
 engine-setting advice yields to this file.
+
+### 4.7 Structures: four views, not a sprite
+
+A structure (`buildings`) is not exported as a sprite. Its `.pxo` holds four
+orthographic views, one frame each, tagged `front`, `side`, `top` and `back`;
+the game slices them by depth and projects every slice like the ground, so the
+four images are the whole of its art and every angle comes from them. The
+contract — what each view is, its orientation, how the solid is built — is
+`art/world-of-goses-sprite-production-inventory.md` §9.6.
+
+```powershell
+pwsh ./tools/New-StructureViews.ps1 -Subject home       # first version, by proportion rules
+pwsh ./tools/Export-Art.ps1 -Category buildings -Subject home
+```
+
+`New-StructureViews.ps1` refuses to overwrite an existing source without
+`-Force`, because the source may already hold retouching. The exporter
+composites the visible layers of each view (`generado` under `retoque`), refuses
+partial alpha, crops each view to its opaque bounds, checks that the four agree
+on one solid, and writes `<subject>_<view>.png` plus `<subject>.views.json`
+(size and hash per view, so the report says which view changed).
 
 ## 5. Imports
 

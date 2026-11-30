@@ -1061,6 +1061,8 @@ corridors/
 ## 12.2 Variantes por frente
 
 Una expansión lateral no debe representarse estirando horizontalmente el mismo PNG.
+El macro dibuja el arte de una estructura a su tamaño propio, centrado en su huella
+(DEC-0041); un frente distinto es otro juego de vistas, nunca las mismas estiradas.
 
 Estados de frente permitidos:
 
@@ -1085,17 +1087,19 @@ No todas las combinaciones necesitan un asset diferente cuando el edificio es mo
 
 ## 12.3 Orientaciones exteriores
 
-Cada estado exterior aprobado conserva cinco vistas:
+Cada estado exterior aprobado conserva cuatro vistas ortogonales (DEC-0041):
 
 ```text
-left_side
-left_three_quarter
 front
-right_three_quarter
-right_side
+side
+top
+back
 ```
 
-La orientación se selecciona por cámara y la profundidad se aplica por código.
+El juego deriva de ellas cualquier orientación: corta el volumen en rebanadas paralelas
+a la fachada y proyecta cada una con la perspectiva del suelo, así que la orientación
+cambia de forma continua con la cámara en lugar de elegirse entre vistas fijas. El
+contrato está en `art/world-of-goses-sprite-production-inventory.md` §9.6.
 
 ---
 
