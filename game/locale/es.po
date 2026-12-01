@@ -2503,17 +2503,11 @@ msgstr "Hacha primitiva: almacenada en el Refugio."
 msgid "ui.tools.primitive_axe_missing"
 msgstr "Hacha primitiva: sin fabricar. Los árboles no se pueden talar."
 
-msgid "ui.tools.primitive_axe_owned"
-msgstr "Hacha primitiva almacenada"
-
 msgid "ui.tools.craft_primitive_axe"
 msgstr "Fabricar hacha primitiva"
 
-msgid "ui.tools.primitive_axe_recipe"
-msgstr "Requiere 1 Rama y 1 Piedra pequeña. La herramienta es durable."
-
-msgid "ui.tools.primitive_axe_missing_resource"
-msgstr "Falta {0}. Receta: 1 Rama y 1 Piedra pequeña."
+msgid "ui.tools.primitive_axe_needs"
+msgstr "Falta {0}"
 
 msgid "ui.tools.craft_failed"
 msgstr "No se pudo fabricar el hacha primitiva."

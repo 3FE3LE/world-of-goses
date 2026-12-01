@@ -16,6 +16,24 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## La vista de un edificio vuelve a caber en la pantalla
+
+**2026-11-30** · presentación · esquema sin cambios · 2021 tests en verde, capturas del Refugio a 1280×720 y 1920×1080
+
+La vista de un edificio se salía unos 190 px por la derecha: el panel medía 460 px y su
+contenido necesitaba 840, así que la columna de información y el botón «Volver a la
+ciudad» quedaban fuera de la pantalla. Ahora el panel mide lo que sus dos columnas
+siempre necesitaron, sin encoger nada, y el arreglo alcanza a todo edificio que use el
+inspector (#101).
+
+El Refugio reparte su columna en tres tarjetas —residentes, almacén y herramienta— y el
+hacha primitiva se fabrica desde una línea que pone la receta junto a la acción, sacada
+de la regla y no escrita a mano; si falta un material, el motivo ocupa ese sitio en vez de
+esconderse en una ventana emergente. Las capturas de antes y después quedan en
+`docs/engineering/visual-evidence/2026-11-30-shelter-101/`.
+
+---
+
 ## Salir de la ciudad deja consecuencias en lo que quedaba a medias
 
 **2026-11-30** · ciudadanos y ciudad · esquema sin cambios (nuevo tipo de evento `GatheringAbandoned`, aditivo) · 2021 tests en verde

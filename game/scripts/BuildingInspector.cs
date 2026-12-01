@@ -49,8 +49,10 @@ public partial class BuildingInspector : Control
 	private TextureRect _artHeader = null!;
 	private ColorRect _provisionalArt = null!;
 	private Label _provisionalArtLabel = null!;
-	private PanelContainer? _homeSummary;
+	private VBoxContainer? _homeSummary;
 	private Label? _homeSummaryLabel;
+	private Label? _toolStatusLabel;
+	private BuildOptionRow? _craftAxeOption;
 	private Button? _craftAxeButton;
 	private ResourceInventoryPanel? _shelterResourcesPanel;
 	private PanelContainer? _townHallPanel;
@@ -276,22 +278,21 @@ public partial class BuildingInspector : Control
 			1 => UiText.Format("ui.building_detail.capacity_resting_one", capacity, resting),
 			_ => UiText.Format("ui.building_detail.capacity_resting_many", capacity, resting),
 		};
-		string shelterState = _homeSummaryLabel.Text;
-		_homeSummaryLabel.Text = shelterState + "\n" + UiText.Get(
+		// The tool is its own card: what the shelter holds and what it can make
+		// are different questions (#101). The recipe sits beside the action, and
+		// when the action is unavailable its reason takes the recipe's place
+		// instead of hiding in a tooltip (ui-patterns.md §5.3).
+		_toolStatusLabel!.Text = UiText.Get(
 			snapshot.HasPrimitiveAxe
 				? "ui.tools.primitive_axe_stored"
 				: "ui.tools.primitive_axe_missing");
-		_craftAxeButton!.Text = UiText.Get(snapshot.HasPrimitiveAxe
-			? "ui.tools.primitive_axe_owned"
-			: "ui.tools.craft_primitive_axe");
-		_craftAxeButton.Disabled = snapshot.HasPrimitiveAxe || !snapshot.CanCraftPrimitiveAxe;
-		_craftAxeButton.TooltipText = snapshot.HasPrimitiveAxe
-			? UiText.Get("ui.tools.primitive_axe_stored")
-			: snapshot.PrimitiveAxeMissingResource is ResourceType missing
-				? UiText.Format(
-					"ui.tools.primitive_axe_missing_resource",
-					ResourceTypeLocalizer.Label(missing))
-				: UiText.Get("ui.tools.primitive_axe_recipe");
+		// Once the axe exists there is nothing left to choose: the status line
+		// already says so, and a grey button repeating it is a dead control.
+		_craftAxeOption!.Visible = !snapshot.HasPrimitiveAxe;
+		_craftAxeButton!.Disabled = !snapshot.CanCraftPrimitiveAxe;
+		_craftAxeOption.SetDetail(snapshot.PrimitiveAxeMissingResource is ResourceType missing
+			? UiText.Format("ui.tools.primitive_axe_needs", ResourceTypeLocalizer.Label(missing))
+			: DescribeRecipe(ToolRules.InputsFor(ToolKind.PrimitiveAxe)));
 		_shelterResourcesPanel!.Render(
 			snapshot.Resources,
 			snapshot.FoundingStorageCount,
@@ -300,17 +301,36 @@ public partial class BuildingInspector : Control
 		_homeSummary!.Visible = true;
 	}
 
+	/// <summary>
+	/// The price as the recipe states it, in the same shape construction costs
+	/// use. Read from the rule rather than written into the catalogue, so the
+	/// line beside the action cannot drift from what crafting actually takes.
+	/// </summary>
+	private static string DescribeRecipe(IReadOnlyList<RecipeInput> inputs)
+	{
+		var parts = new List<string>(inputs.Count);
+		foreach (RecipeInput input in inputs)
+		{
+			parts.Add($"{input.Amount} {ResourceTypeLocalizer.Label(input.Resource)}");
+		}
+		return string.Join(" + ", parts);
+	}
+
 	private void EnsureHomeSummary()
 	{
 		if (_homeSummary is not null) return;
 
-		_homeSummary = RequireNode<PanelContainer>(HomeSummaryPath);
-		_homeSummaryLabel = RequireNode<Label>($"{HomeSummaryPath}/Rows/Capacity");
+		_homeSummary = RequireNode<VBoxContainer>(HomeSummaryPath);
+		_homeSummaryLabel = RequireNode<Label>($"{HomeSummaryPath}/ResidentsCard/Capacity");
 		_shelterResourcesPanel = RequireNode<ResourceInventoryPanel>(
-			$"{HomeSummaryPath}/Rows/ShelterResources");
-		_craftAxeButton = RequireNode<Button>($"{HomeSummaryPath}/Rows/CraftAxeButton");
+			$"{HomeSummaryPath}/StorageCard/ShelterResources");
+		_toolStatusLabel = RequireNode<Label>($"{HomeSummaryPath}/ToolCard/Rows/ToolStatus");
+		_craftAxeOption = RequireNode<BuildOptionRow>($"{HomeSummaryPath}/ToolCard/Rows/CraftOption");
+		_craftAxeButton = RequireNode<Button>(
+			$"{HomeSummaryPath}/ToolCard/Rows/CraftOption/CraftAxeButton");
+		// The action leads its line, as on every option row.
+		_craftAxeOption.MoveChild(_craftAxeButton, 0);
 		_craftAxeButton.Text = UiText.Get("ui.tools.craft_primitive_axe");
-		_craftAxeButton.TooltipText = UiText.Get("ui.tools.primitive_axe_recipe");
 		_craftAxeButton.Pressed += OnCraftPrimitiveAxe;
 	}
 
