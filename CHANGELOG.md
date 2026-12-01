@@ -16,6 +16,23 @@ baseline — not a list of touched files, `git log` already owns.
 
 ---
 
+## Salir de la ciudad deja consecuencias en lo que quedaba a medias
+
+**2026-11-30** · ciudadanos y ciudad · esquema sin cambios (nuevo tipo de evento `GatheringAbandoned`, aditivo) · 2021 tests en verde
+
+Quien sale de expedición con una recolección en curso la deja: se cancela, el trabajo
+hecho se pierde y la crónica lo cuenta. Una obra, en cambio, espera a su constructor:
+conserva su plaza, no avanza con él fuera y lo recupera al volver. El puesto en un
+edificio sobrevive a la expedición como hasta ahora. Una recolección sin nadie a cargo
+ya no puede terminarse sola (#92).
+
+Se cierran además cuatro caminos por los que alguien de expedición aparecía en casa o
+en su puesto a mitad del viaje: un trayecto en curso al salir, la obra terminada en su
+ausencia, el jugador quitándolo de la obra o el puesto, y cada amanecer, que lo ponía en
+casa y le daba de comer de la despensa. Vivo y offline llegan al mismo resultado.
+
+---
+
 ## El aldeano vuelve a su tamaño, y el estándar de arte queda cerrado
 
 **2026-11-30** · presentación · esquema sin cambios · 2013 tests en verde, captura del macro a 1280×720 y 1920×1080

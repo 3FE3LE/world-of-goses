@@ -32,6 +32,7 @@ public static class WorldEventRetention
         or WorldEventKind.ExpeditionEncounterResolved
         or WorldEventKind.ResourceOpportunityDiscovered
         or WorldEventKind.NaturalResourceRegrew
+        or WorldEventKind.GatheringAbandoned
         or WorldEventKind.WoundSustained
         or WorldEventKind.WoundRecoveryStarted
         or WorldEventKind.WoundRecoveryCompleted

@@ -504,6 +504,11 @@ public sealed class Citizen
         }
         Commitment = new CitizenCommitment(CitizenCommitmentKind.Expedition, expeditionId.Value);
         CurrentLocation = CitizenLocation.InTransit;
+        // A walk to work or home that was under way is over: the gate replaces it. Left
+        // in place, its arrival tick would still come due and set the citizen down at
+        // home or at their post halfway through the expedition (#92).
+        TransitStartedAtTick = null;
+        IsReturningHome = false;
         return true;
     }
 

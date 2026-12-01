@@ -590,6 +590,7 @@ public partial class ChroniclePanel : VBoxContainer
             WorldEventKind.TerritoryAdvanced => IconPaths.Expand,
             WorldEventKind.CropReady => IconPaths.Leaf,
             WorldEventKind.CropHarvested => IconPaths.Leaf,
+            WorldEventKind.GatheringAbandoned => IconPaths.Backpack,
             _ => IconPaths.Info,
         };
     }

@@ -218,6 +218,9 @@ internal sealed class CitizenAssignmentService
 
     private static void MobiliseHome(Citizen citizen)
     {
+        // Taking an absent citizen off a post only clears their order; they are on
+        // the road, not at the post, so there is nowhere to send them home from (#92).
+        if (citizen.Commitment.Kind == CitizenCommitmentKind.Expedition) return;
         citizen.SetLocation(CitizenLocation.AtHome);
     }
 }
