@@ -88,6 +88,13 @@ public enum WorldEventKind
     /// something — never for a patch that was already full.
     /// </remarks>
     NaturalResourceRegrew,
+
+    /// <summary>
+    /// Someone left through the gate with a gather unfinished, and the gather was
+    /// called off (#92). The amount is the <see cref="ResourceType"/> they were
+    /// gathering. Worth telling: the player chose the expedition, not the loss.
+    /// </summary>
+    GatheringAbandoned,
 }
 
 /// <summary>

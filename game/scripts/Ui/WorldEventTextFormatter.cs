@@ -49,6 +49,8 @@ public static class WorldEventTextFormatter
             $"{subjectName} found a new "
                 + $"{ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName} site",
         WorldEventKind.NaturalResourceRegrew => $"{(ResourceType)amount} grew back nearby",
+        WorldEventKind.GatheringAbandoned =>
+            $"{subjectName} left their {(ResourceType)amount} gathering unfinished to set out",
         _ => subjectName,
     };
 
@@ -117,6 +119,10 @@ public static class WorldEventTextFormatter
                 ResourceExpeditionRules.Definition((ResourceOpportunityKind)amount).DisplayName)),
         WorldEventKind.NaturalResourceRegrew => UiText.Format(
             "event.natural_resource_regrew",
+            ResourceTypeLocalizer.Label((ResourceType)amount)),
+        WorldEventKind.GatheringAbandoned => UiText.Format(
+            "event.gathering_abandoned",
+            localizedSubject,
             ResourceTypeLocalizer.Label((ResourceType)amount)),
         _ => localizedSubject,
     };

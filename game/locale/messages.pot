@@ -523,6 +523,9 @@ msgstr ""
 msgid "event.food_ration_shortfall"
 msgstr ""
 
+msgid "event.gathering_abandoned"
+msgstr ""
+
 msgid "event.migrant_arrived"
 msgstr ""
 
@@ -781,10 +784,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
 msgid "Forest"
@@ -1546,10 +1549,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -1648,10 +1651,10 @@ msgstr ""
 msgid "Stewards of exchange, reserves, hospitality and the movement of value."
 msgstr ""
 
-msgid "stone"
+msgid "Stone"
 msgstr ""
 
-msgid "Stone"
+msgid "stone"
 msgstr ""
 
 msgid "Strength"
@@ -3331,10 +3334,10 @@ msgstr ""
 msgid "wildfood"
 msgstr ""
 
-msgid "wood"
+msgid "Wood"
 msgstr ""
 
-msgid "Wood"
+msgid "wood"
 msgstr ""
 
 msgid "Wood remains"

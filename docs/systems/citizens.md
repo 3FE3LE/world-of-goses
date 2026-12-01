@@ -303,9 +303,29 @@ sola le falta.
 
 Quien **se va de la ciudad** sigue elegido —volver no exige volver a elegirla—,
 pero una orden que la alcance mientras está fuera se rechaza en su nombre, con el
-motivo que da el dominio. Lo que dejó a medias no lo recoge nadie todavía, y una
-recolección en curso ni siquiera se detiene: es
-[#92](https://github.com/3FE3LE/world-of-goses/issues/92).
+motivo que da el dominio.
+
+### Lo que deja a medias al salir
+
+Salir por la puerta no exige estar libre, pero **tiene consecuencias sobre lo que
+quedaba a medias** ([#92](https://github.com/3FE3LE/world-of-goses/issues/92)):
+
+| Lo que hacía | Qué le pasa |
+| --- | --- |
+| Una recolección | **Se cancela** y el trabajo hecho se pierde, igual que si el jugador la anulara. La crónica lo cuenta (`GatheringAbandoned`): el jugador eligió la expedición, no la pérdida. |
+| Una obra | **Se pausa.** Conserva su plaza en la obra y su orden; la obra solo cuenta a quien está en ella, así que tiene una mano menos hasta que vuelva y su orden lo mande allí otra vez. |
+| Un puesto en un edificio | Su orden sobrevive a la expedición y vuelve a él al regresar, como cualquier intención que un compromiso temporal desplaza. |
+
+Dos reglas sostienen la tabla. **Una recolección no avanza sin alguien que la esté
+haciendo**: si quien la llevaba ya no está comprometido con ella, por el camino que
+sea, se anula en vez de acreditar el almacén. Y **el camino que estaba recorriendo
+termina en la puerta**: si iba a su obra o a casa, ese trayecto se descarta, y si la
+obra se termina o el jugador lo quita de ella mientras está fuera, pierde la orden
+pero sigue en el camino, sin que la ciudad lo «mande a casa» desde un sitio donde no
+está. El amanecer tampoco lo despierta en casa: quien está fuera no come de la
+despensa ni descansa en la ciudad. Todo ocurre en la orden
+de salida o en el tick canónico, así que la puesta al día offline llega al mismo
+resultado que la sesión viva.
 
 ## Cámara-sigue
 

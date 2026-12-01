@@ -501,6 +501,7 @@ public sealed class CityWorld
             WorldEventSubject.Expedition(id.Value, expedition.DisplayName),
             provisions.Rations);
         expedition.SetDispatchEventId(dispatchEvent.Id);
+        foreach (Citizen member in members) AbandonGatheringToDepart(member);
         ExpeditionChanged?.Invoke(
             this,
             new ExpeditionChangedEventArgs(id, expedition.Status));
@@ -2755,6 +2756,33 @@ public sealed class CityWorld
     }
 
     /// <summary>
+    /// Ends the gather of someone who has just left through the gate (#92).
+    /// </summary>
+    /// <remarks>
+    /// Cancelled, not frozen: a gather is a single visit, and nobody is at the tree
+    /// any more. The work done is lost, exactly as when the player calls it off, and
+    /// the chronicle says so because the player did not ask for it in so many words.
+    /// A construction contributor is the opposite case and keeps their place: the
+    /// project only counts people at the worksite, so it simply has one hand less
+    /// until they are back and their standing order sends them there again.
+    /// </remarks>
+    private void AbandonGatheringToDepart(Citizen member)
+    {
+        if (!_gatheringTasks.TryGetValue(member.Id, out GatheringTask? task)) return;
+        ResourceType resource = _naturalResourcePatches.TryGetValue(
+            task.PatchId,
+            out NaturalResourcePatch? patch)
+            ? patch.ResourceType
+            : ResourceType.Wood;
+        if (!TryCancelGathering(member.Id)) return;
+        _log.Record(
+            _tick,
+            WorldEventKind.GatheringAbandoned,
+            WorldEventSubject.Citizen(member.Id, member.Name),
+            (int)resource);
+    }
+
+    /// <summary>
     /// Charges work to every gather in progress and resolves the ones that finish.
     /// </summary>
     /// <remarks>
@@ -2766,11 +2794,27 @@ public sealed class CityWorld
     {
         if (_gatheringTasks.Count == 0 || tickCount <= 0) return;
         List<GatheringTask>? finished = null;
+        List<GatheringTask>? orphaned = null;
         foreach (GatheringTask task in _gatheringTasks.Values)
         {
+            // Work is something a person does. A task whose gatherer is gone, or is
+            // committed to something else, has nobody doing it and must not finish on
+            // its own (#92). Departure already cancels it; this keeps any other path
+            // — a restored save, a future command — from crediting the store anyway.
+            if (!_citizens.TryGetValue(task.CitizenId, out Citizen? gatherer)
+                || gatherer.Commitment.Kind != CitizenCommitmentKind.Gathering
+                || gatherer.Commitment.EntityId != task.PatchId)
+            {
+                (orphaned ??= new List<GatheringTask>()).Add(task);
+                continue;
+            }
             task.AddWork(tickCount);
             if (task.IsComplete) (finished ??= new List<GatheringTask>()).Add(task);
             else RaiseGatheringChanged(task, GatheringChangeKind.Advanced);
+        }
+        if (orphaned is not null)
+        {
+            foreach (GatheringTask task in orphaned) TryCancelGathering(task.CitizenId);
         }
         if (finished is null) return;
         foreach (GatheringTask task in finished)
@@ -4582,6 +4626,16 @@ public sealed class CityWorld
     }
 
     /// <summary>
+    /// Whether a citizen is outside the city on an expedition. A project that
+    /// finishes while one of its contributors is away clears their standing order
+    /// and nothing else: sending them "home" from a worksite they are not at would
+    /// stamp a city journey on someone who is on the road, and its arrival would set
+    /// them down at home halfway through the expedition (#92).
+    /// </summary>
+    private static bool IsAwayFromCity(Citizen citizen) =>
+        citizen.Commitment.Kind == CitizenCommitmentKind.Expedition;
+
+    /// <summary>
     /// Frees the contributors of a Founding Site module that just finished
     /// while the site itself is still under way.
     ///
@@ -4612,7 +4666,7 @@ public sealed class CityWorld
             bool released = citizen.ReleaseCommitment(
                 CitizenCommitmentKind.Construction,
                 projectId.Value);
-            if (!released || citizen.CurrentLocation == CitizenLocation.AtHome) continue;
+            if (!released || citizen.CurrentLocation == CitizenLocation.AtHome || IsAwayFromCity(citizen)) continue;
             if (HasCompletedFirstShelter())
             {
                 citizen.BeginTravelHome(_tick, TravelTicksFor(citizen, returningHome: true));
@@ -4642,7 +4696,7 @@ public sealed class CityWorld
                 bool released = citizen.ReleaseCommitment(
                     CitizenCommitmentKind.Construction,
                     projectId.Value);
-                if (released && citizen.CurrentLocation != CitizenLocation.AtHome)
+                if (released && citizen.CurrentLocation != CitizenLocation.AtHome && !IsAwayFromCity(citizen))
                 {
                     citizen.BeginTravelHome(_tick, TravelTicksFor(citizen, returningHome: true));
                 }
@@ -4777,6 +4831,10 @@ public sealed class CityWorld
     {
         foreach (var citizen in _citizens.Values)
         {
+            // Mirrors MobiliseForNight: someone on the road is not in the city to be
+            // woken. Setting them at home ate the city's food and restored their stamina
+            // every night of a long expedition (#92).
+            if (IsAwayFromCity(citizen)) continue;
             citizen.SetLocation(CitizenLocation.AtHome);
         }
     }
@@ -5329,7 +5387,7 @@ public sealed class CityWorld
                 bool released = c.ReleaseCommitment(
                     CitizenCommitmentKind.Construction,
                     projectId.Value);
-                if (released && c.CurrentLocation != CitizenLocation.AtHome)
+                if (released && c.CurrentLocation != CitizenLocation.AtHome && !IsAwayFromCity(c))
                 {
                     c.BeginTravelHome(_tick, TravelTicksFor(c, returningHome: true));
                 }
