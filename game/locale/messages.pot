@@ -784,10 +784,10 @@ msgstr ""
 msgid "firstnight.strip.sleep"
 msgstr ""
 
-msgid "Food"
+msgid "food"
 msgstr ""
 
-msgid "food"
+msgid "Food"
 msgstr ""
 
 msgid "Forest"
@@ -1549,10 +1549,10 @@ msgstr ""
 msgid "Resources"
 msgstr ""
 
-msgid "Rest"
+msgid "rest"
 msgstr ""
 
-msgid "rest"
+msgid "Rest"
 msgstr ""
 
 msgid "Resting during the night"
@@ -3181,13 +3181,7 @@ msgstr ""
 msgid "ui.tools.primitive_axe_missing"
 msgstr ""
 
-msgid "ui.tools.primitive_axe_missing_resource"
-msgstr ""
-
-msgid "ui.tools.primitive_axe_owned"
-msgstr ""
-
-msgid "ui.tools.primitive_axe_recipe"
+msgid "ui.tools.primitive_axe_needs"
 msgstr ""
 
 msgid "ui.tools.primitive_axe_stored"

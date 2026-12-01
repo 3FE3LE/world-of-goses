@@ -34,6 +34,7 @@
 [ext_resource type="Script" uid="uid://bv0guhat2bymo" path="res://scripts/Ui/ResourceInventoryPanel.cs" id="40_resourceinventory"]
 [ext_resource type="Script" uid="uid://bdc3he180rh0o" path="res://scripts/SpeedButton.cs" id="41_speedbtn"]
 [ext_resource type="Script" uid="uid://0pj14bgdbfbi" path="res://scripts/Ui/SidePanelHost.cs" id="42_sidepanelhost"]
+[ext_resource type="PackedScene" path="res://scenes/Components/BuildOptionRow.tscn" id="43_optionrow"]
 
 [node name="CityPrototype" type="Node" unique_id=595270477]
 script = ExtResource("1_root")
@@ -213,7 +214,7 @@ anchor_left = 1.0
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -460.0
+offset_left = -840.0
 offset_top = 0.0
 offset_right = 0.0
 offset_bottom = 0.0
@@ -462,31 +463,50 @@ layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButtonSelected"
 
-[node name="HomeSummary" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details" unique_id=875224301]
+[node name="HomeSummary" type="VBoxContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details" unique_id=875224301]
 visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResidentsCard" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary" unique_id=875224306]
 layout_mode = 2
 theme_type_variation = &"HudCard"
 
-[node name="Rows" type="VBoxContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary" unique_id=875224302]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Capacity" type="Label" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/Rows" unique_id=875224303]
+[node name="Capacity" type="Label" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/ResidentsCard" unique_id=875224303]
 layout_mode = 2
 theme_type_variation = &"HudBody"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ShelterResources" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/Rows" unique_id=875224304]
+[node name="StorageCard" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary" unique_id=875224307]
+layout_mode = 2
+theme_type_variation = &"HudCard"
+
+[node name="ShelterResources" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/StorageCard" unique_id=875224304]
 layout_mode = 2
 script = ExtResource("40_resourceinventory")
 
-[node name="CraftAxeButton" type="Button" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/Rows" unique_id=875224305]
+[node name="ToolCard" type="PanelContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary" unique_id=875224308]
+layout_mode = 2
+theme_type_variation = &"HudCard"
+
+[node name="Rows" type="VBoxContainer" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/ToolCard" unique_id=875224302]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ToolStatus" type="Label" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/ToolCard/Rows" unique_id=875224309]
+layout_mode = 2
+theme_type_variation = &"HudBody"
+autowrap_mode = 3
+
+[node name="CraftOption" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/ToolCard/Rows" unique_id=875224329 instance=ExtResource("43_optionrow")]
+layout_mode = 2
+
+[node name="CraftAxeButton" type="Button" parent="GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout/Content/Details/HomeSummary/ToolCard/Rows/CraftOption" unique_id=875224305]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 focus_mode = 2
 theme_type_variation = &"HudButtonSelected"
-
 
 [node name="DialogueBox" parent="GameUiShell/ScreenContent" instance=ExtResource("42_dialoguebox")]
 layout_mode = 1

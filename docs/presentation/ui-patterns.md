@@ -680,6 +680,8 @@ Three rules carry to any surface with that shape:
    first made the body scroll and hid an option — and an option the player cannot
    see is an option they do not know exists.
 
+The shelter's Primitive Axe uses the same line (#101): the recipe beside the action, the missing input in its place, and no action at all once the axe exists.
+
 Where the same shape still exists and this line has not been applied: the
 founding-module state of the same panel, which still describes one module at a
 time through `Requirements`; and the citizens roster, whose rows carry a name and

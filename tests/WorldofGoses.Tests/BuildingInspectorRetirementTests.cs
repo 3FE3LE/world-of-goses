@@ -128,21 +128,45 @@ public class BuildingInspectorRetirementTests
     }
 
     [Fact]
-    public void BuildingInspector_TscnIsAnchoredToTheRightSide()
+    public void BuildingInspector_TscnIsAnchoredToTheRightSideAndAsWideAsItsContent()
     {
-        // The inspector sits over the macro on the right edge; its
-        // anchor and offsets in CityPrototype.tscn must reflect that
-        // (no anchor_right = 1.0 alone with offset 0 — instead a
-        // narrower contextual panel).
+        // The inspector sits over the macro on the right edge, sized by a negative
+        // offset_left. A plain Control does not grow to fit its children, so that
+        // width has to hold the composed content plus the safe-area insets on both
+        // sides. It once said 460 against content needing 824, and the shelter's
+        // column and the back button were drawn off the right of the screen (#101).
         string tscn = Path.Combine(TestHelpers.FindRepositoryRoot(),
             "game", "scenes", "CityPrototype.tscn");
         string[] lines = File.ReadAllLines(tscn);
-        bool anchoredRight = lines.Any(l => l.Contains("BuildingInspector\"") && false);
-        // Anchor the inspector with both anchors on the right edge
-        // and a negative offset_left to size the panel.
         int idx = System.Array.FindIndex(lines, l => l.Contains("[node name=\"BuildingInspector\""));
         Assert.True(idx >= 0);
-        Assert.Contains("anchor_left = 1.0", string.Join('\n', lines.Skip(idx).Take(20)));
-        Assert.Contains("offset_left = -460.0", string.Join('\n', lines.Skip(idx).Take(20)));
+        string header = string.Join(' ', lines.Skip(idx).Take(20));
+        Assert.Contains("anchor_left = 1.0", header);
+
+        float width = -ReadFloat(lines.Skip(idx).Take(20), "offset_left = ");
+        int content = System.Array.FindIndex(lines, l => l.StartsWith("[node name=\"Content\"")
+            && l.Contains("parent=\"GameUiShell/ScreenContent/BuildingInspector/SafeArea/Layout\""));
+        Assert.True(content >= 0);
+        string minimum = lines.Skip(content).Take(6)
+            .First(l => l.StartsWith("custom_minimum_size = Vector2("));
+        float contentWidth = float.Parse(
+            minimum["custom_minimum_size = Vector2(".Length..].Split(',')[0],
+            System.Globalization.CultureInfo.InvariantCulture);
+        // Read from the container's source rather than copied: the node needs the
+        // engine to construct, and a copied 8 would stay green if the inset grew.
+        string safeArea = File.ReadAllText(Path.Combine(TestHelpers.FindRepositoryRoot(),
+            "game", "scripts", "Ui", "SafeAreaMarginContainer.cs"));
+        System.Text.RegularExpressions.Match inset = System.Text.RegularExpressions.Regex.Match(
+            safeArea, @"MinimumInset \{ get; set; \} = (\d+);");
+        Assert.True(inset.Success, "SafeAreaMarginContainer.MinimumInset default not found");
+        int safeAreaMinimumInset = int.Parse(inset.Groups[1].Value);
+        Assert.True(
+            width >= contentWidth + 2 * safeAreaMinimumInset,
+            $"inspector is {width} wide but its content needs {contentWidth} plus insets");
     }
+
+    private static float ReadFloat(System.Collections.Generic.IEnumerable<string> lines, string prefix) =>
+        float.Parse(
+            lines.First(l => l.StartsWith(prefix))[prefix.Length..],
+            System.Globalization.CultureInfo.InvariantCulture);
 }

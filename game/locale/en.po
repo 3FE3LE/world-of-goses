@@ -2348,17 +2348,11 @@ msgstr "Primitive axe: stored in the Shelter."
 msgid "ui.tools.primitive_axe_missing"
 msgstr "Primitive axe: not crafted. Trees cannot be cut."
 
-msgid "ui.tools.primitive_axe_owned"
-msgstr "Primitive axe stored"
-
 msgid "ui.tools.craft_primitive_axe"
 msgstr "Craft primitive axe"
 
-msgid "ui.tools.primitive_axe_recipe"
-msgstr "Requires 1 Branch and 1 Small Stone. The tool is durable."
-
-msgid "ui.tools.primitive_axe_missing_resource"
-msgstr "Missing {0}. Recipe: 1 Branch and 1 Small Stone."
+msgid "ui.tools.primitive_axe_needs"
+msgstr "Needs {0}"
 
 msgid "ui.tools.craft_failed"
 msgstr "The primitive axe could not be crafted."
